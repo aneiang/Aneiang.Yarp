@@ -394,3 +394,4 @@ appsettings.*.local.json
 # 本地 dotnet tool manifest（因本机 SDK 版本而异，不入库）
 samples/**/dotnet-tools.json
 /docs/covers
+/docs/articles
