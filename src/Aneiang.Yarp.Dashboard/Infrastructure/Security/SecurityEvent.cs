@@ -16,6 +16,7 @@ public enum SecurityEventType
     AccessDenied,
     TwoFactorEnabled,
     TwoFactorDisabled,
+    PasswordChanged,
     PluginInstalled,
     PluginUninstalled,
     PluginUpgraded,

@@ -26,7 +26,12 @@ public static class DashboardJwtHelper
     /// account up again on every request — and so a role change requires a new login, which is the
     /// behaviour you want for a privilege reduction.
     /// </param>
-    public static string GenerateToken(string username, string secret, DashboardRole? role = null)
+    /// <param name="passwordVersion">
+    /// Credential version read from the store at login time. A password rotation changes it, so
+    /// tokens minted before the rotation stop matching. Null for accounts that never rotated.
+    /// </param>
+    public static string GenerateToken(string username, string secret, DashboardRole? role = null,
+        string? passwordVersion = null)
     {
         var header = JsonSerializer.Serialize(new { alg = "HS256", typ = "JWT" }, _jsonOptions);
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
@@ -39,7 +44,8 @@ public static class DashboardJwtHelper
             // un-signed, so the only way to invalidate a token early is to remember its id.
             jti = Guid.NewGuid().ToString("N"),
             iat = now,
-            exp = now + (long)Lifetime.TotalSeconds
+            exp = now + (long)Lifetime.TotalSeconds,
+            pwd = passwordVersion
         }, _jsonOptions);
 
         var headerB64 = Base64UrlEncode(Encoding.UTF8.GetBytes(header));
@@ -142,6 +148,30 @@ public static class DashboardJwtHelper
         {
             using var doc = JsonDocument.Parse(Base64UrlDecode(parts[1]));
             return doc.RootElement.TryGetProperty("jti", out var jti) ? jti.GetString() : null;
+        }
+        catch (Exception ex) when (ex is JsonException or FormatException or ArgumentException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Reads the credential version a token was issued against.</summary>
+    /// <remarks>
+    /// The value lives in the signed payload, so a caller cannot move an old token forward to
+    /// match a rotated password.
+    /// </remarks>
+    public static string? ReadPasswordVersion(string token)
+    {
+        var parts = token.Split('.');
+        if (parts.Length != 3) return null;
+
+        try
+        {
+            using var doc = JsonDocument.Parse(Base64UrlDecode(parts[1]));
+            return doc.RootElement.TryGetProperty("pwd", out var pwd) &&
+                   pwd.ValueKind == JsonValueKind.String
+                ? pwd.GetString()
+                : null;
         }
         catch (Exception ex) when (ex is JsonException or FormatException or ArgumentException)
         {

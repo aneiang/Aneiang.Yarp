@@ -55,6 +55,22 @@
                     </div>
                 </div>
             </div>
+
+            <div class="settings-panel">
+                <div class="settings-panel-header">
+                    <div class="settings-panel-title">
+                        <span class="settings-panel-icon settings-panel-icon--blue"><i class="bi bi-key"></i></span>
+                        <span data-i18n="settings.password.title">修改登录密码</span>
+                    </div>
+                    <span id="password-status-badge" class="settings-status-badge" data-i18n="common.loading">加载中</span>
+                </div>
+                <div id="password-content" class="settings-panel-body">
+                    <div class="loading-state">
+                        <div class="loading-spinner"></div>
+                        <div class="loading-text" data-i18n="common.loading">加载中...</div>
+                    </div>
+                </div>
+            </div>
         </div>
 
         <!-- TAB: 日志与数据持久化 -->
@@ -807,6 +823,8 @@ async with Client("http://localhost:8090/mcp") as client:
 <script src="/_content/Aneiang.Yarp.Dashboard/js/vendor/qrcode.min.js" onerror="console.warn('[2FA] local qrcode lib failed to load, will fall back to manual secret entry')"></script>
 <!-- Two-factor authentication module (account security card) -->
 <script src="/_content/Aneiang.Yarp.Dashboard/js/modules/dashboard-twofactor.js"></script>
+<!-- Password change module (account security card) -->
+<script src="/_content/Aneiang.Yarp.Dashboard/js/modules/dashboard-password.js"></script>
 @await Html.PartialAsync("_DashboardPageInit")
 <script>
     (async function() {
@@ -820,6 +838,9 @@ async with Client("http://localhost:8090/mcp") as client:
         await SettingsModule.load();
         if (window.TwoFactorModule) {
             TwoFactorModule.load().catch(function() {});
+        }
+        if (window.PasswordModule) {
+            PasswordModule.load().catch(function() {});
         }
         document.dispatchEvent(new CustomEvent('dashboard:ready'));
     })();

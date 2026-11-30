@@ -526,5 +526,20 @@
   "auth.denied.adminRequired": "This operation requires the admin role; this account is {role}.",
   "menu.pluginMarket": "Plugin Market",
   "settings.config.backupBtn": "Backup Database",
-  "common.close": "Close"
+  "common.close": "Close",
+  "settings.password.title": "Change Login Password",
+  "settings.password.available": "Available",
+  "settings.password.notApplicable": "Not applicable",
+  "settings.password.notApplicableDesc": "The current authentication mode does not use a Dashboard login password, so there is nothing to change here.",
+  "settings.password.account": "Account",
+  "settings.password.current": "Current password",
+  "settings.password.new": "New password",
+  "settings.password.confirm": "Confirm new password",
+  "settings.password.changeBtn": "Change password",
+  "settings.password.fillAll": "Enter the current password, new password and confirmation",
+  "settings.password.mismatch": "The two new passwords do not match",
+  "settings.password.signOutNotice": "All signed-in sessions will be invalidated immediately; sign in again with the new password.",
+  "settings.password.changed": "Password changed. Sign in again with the new password.",
+  "settings.password.changeFailed": "Failed to change password",
+  "settings.password.loadFailed": "Failed to load password settings"
 }

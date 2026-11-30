@@ -24,7 +24,6 @@ public class DashboardAuthController : Controller
     private readonly string _defaultLocale;
     private readonly DashboardAuthMode _authMode;
     private readonly string? _jwtSecret;
-    private readonly string? _jwtPassword;
     private readonly string? _jwtUsername;
     private readonly bool _enableTwoFactor;
     private readonly string? _twoFactorSecret;
@@ -34,9 +33,8 @@ public class DashboardAuthController : Controller
     private readonly ISecurityAuditWriter _audit;
     private readonly LoginThrottle _throttle;
     private readonly DashboardTokenRevocationStore _revocations;
-
-    /// <summary>Accounts already warned about, so a plaintext password does not log on every login.</summary>
-    private static readonly ConcurrentDictionary<string, byte> PlaintextWarned = new(StringComparer.OrdinalIgnoreCase);
+    private readonly DashboardCredentialStore _credentials;
+    private readonly DashboardPasswordVerifier _verifier;
 
     private static int _insecureCookieWarned;
 
@@ -53,6 +51,8 @@ public class DashboardAuthController : Controller
         ISecurityAuditWriter audit,
         LoginThrottle throttle,
         DashboardTokenRevocationStore revocations,
+        DashboardCredentialStore credentials,
+        DashboardPasswordVerifier verifier,
         ILogger<DashboardAuthController> logger)
     {
         _authService = authService;
@@ -60,12 +60,13 @@ public class DashboardAuthController : Controller
         _audit = audit;
         _throttle = throttle;
         _revocations = revocations;
+        _credentials = credentials;
+        _verifier = verifier;
 
         var opt = dashboardOptions.Value;
         _defaultLocale = opt.Locale;
         _authMode = opt.Auth.AuthMode;
         _jwtSecret = opt.Auth.JwtSecret;
-        _jwtPassword = opt.Auth.JwtPassword;
         _jwtUsername = opt.Auth.JwtUsername;
         _enableTwoFactor = opt.Auth.EnableTwoFactor;
         _twoFactorSecret = opt.Auth.TwoFactorSecret;
@@ -138,21 +139,15 @@ public class DashboardAuthController : Controller
 
         if (account is not null)
         {
-            valid = VerifyAccountPassword(account, request.Password);
+            valid = _verifier.Verify(request.Username, request.Password, account);
             role = DashboardRoles.Parse(account.Role, DashboardRole.Admin, out roleError);
         }
         else
         {
-            valid = _authMode switch
-            {
-                DashboardAuthMode.CustomJwt =>
-                    PasswordHasher.SecureEquals(request.Username, _jwtUsername) &&
-                    PasswordHasher.SecureEquals(request.Password, _jwtPassword),
-                DashboardAuthMode.DefaultJwt =>
-                    PasswordHasher.SecureEquals(request.Username, "admin") &&
-                    PasswordHasher.SecureEquals(request.Password, _jwtPassword),
-                _ => false
-            };
+            // Auth modes without named accounts never reach the login endpoint, but keep the
+            // guard: a verifier call outside JWT mode would compare against unrelated config.
+            valid = _authMode is DashboardAuthMode.CustomJwt or DashboardAuthMode.DefaultJwt &&
+                    _verifier.Verify(request.Username, request.Password, account: null);
             role = DashboardRole.Admin;
             roleError = null;
         }
@@ -205,7 +200,8 @@ public class DashboardAuthController : Controller
                 SaveTwoFactorState(true, twoFactorSecret, totp.Counter);
         }
 
-        var token = DashboardJwtHelper.GenerateToken(request.Username, _jwtSecret!, role);
+        var token = DashboardJwtHelper.GenerateToken(
+            request.Username, _jwtSecret!, role, _credentials.GetVersion(request.Username));
 
         var secure = Request.IsHttps;
         if (!secure && Interlocked.Exchange(ref _insecureCookieWarned, 1) == 0)
@@ -238,31 +234,55 @@ public class DashboardAuthController : Controller
         return Json(new { code = 200, expiresInSeconds = 8 * 3600 });
     }
 
-    /// <summary>
-    /// Verifies a password against the account's hash, falling back to the legacy plaintext field.
-    /// </summary>
-    private bool VerifyAccountPassword(DashboardUserOptions account, string password)
+    /// <summary>Change the current account's login password.</summary>
+    /// <remarks>
+    /// The route deliberately sits under /api/account/ rather than /api/auth/ or /api/users/:
+    /// DashboardRolePolicy treats writes under those prefixes as admin-only, and an operator must
+    /// be able to rotate their own password.
+    /// </remarks>
+    [HttpPost("api/account/password")]
+    public IActionResult ChangePassword([FromBody] ChangePasswordRequest request)
     {
-        if (PasswordHasher.IsHash(account.PasswordHash))
-            return PasswordHasher.Verify(password, account.PasswordHash!);
+        if (request == null || string.IsNullOrWhiteSpace(request.CurrentPassword) ||
+            string.IsNullOrWhiteSpace(request.NewPassword))
+            return Json(new { code = 400, message = "Current password and new password are required" });
 
-        if (!string.IsNullOrEmpty(account.PasswordHash))
-            _logger.LogWarning(
-                "Account '{Username}' has a PasswordHash that is not in the expected 'pbkdf2-sha256$...' format; falling back to Password.",
-                account.Username);
+        if (!string.Equals(request.NewPassword, request.ConfirmPassword, StringComparison.Ordinal))
+            return Json(new { code = 400, message = "New passwords do not match" });
 
-        if (string.IsNullOrEmpty(account.Password))
-            return false;
+        if (request.NewPassword.Length < _minPasswordLength)
+            return Json(new { code = 400, message = $"Password must be at least {_minPasswordLength} characters" });
 
-        if (PlaintextWarned.TryAdd(account.Username ?? string.Empty, 0))
+        var principal = _authService.ResolvePrincipal(HttpContext);
+        if (principal.Implicit || string.IsNullOrWhiteSpace(principal.Username))
+            return Json(new { code = 400, message = "This session has no named account to update" });
+
+        var account = _authMode is DashboardAuthMode.CustomJwt or DashboardAuthMode.DefaultJwt
+            ? _users.FirstOrDefault(user =>
+                string.Equals(user.Username, principal.Username, StringComparison.OrdinalIgnoreCase))
+            : null;
+
+        var clientIp = ClientIpResolver.GetClientIp(HttpContext);
+        var userAgent = Request.Headers.UserAgent.ToString();
+
+        if (!_verifier.Verify(principal.Username, request.CurrentPassword, account))
         {
-            _logger.LogWarning(
-                "Account '{Username}' stores a plaintext password in configuration. Replace it with PasswordHash " +
-                "(generated by PasswordHasher.Hash) — config files are backed up, copied and pasted far more often than intended.",
-                account.Username);
+            _audit.Write(new SecurityEvent(
+                SecurityEventType.PasswordChanged, principal.Username, principal.Role.ToClaimValue(),
+                clientIp, userAgent, Success: false, Reason: "invalid-current-password"));
+            return Json(new { code = 401, message = "Current password is incorrect" });
         }
 
-        return PasswordHasher.SecureEquals(account.Password, password);
+        // The hash lives in its own file, and the timestamp invalidates every token issued with
+        // the old password — including the one attached to this very request.
+        var changedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        _credentials.SetPassword(principal.Username, PasswordHasher.Hash(request.NewPassword), changedAt);
+
+        _audit.Write(new SecurityEvent(
+            SecurityEventType.PasswordChanged, principal.Username, principal.Role.ToClaimValue(),
+            clientIp, userAgent, Target: principal.Username));
+
+        return Json(new { code = 200, message = "Password changed. Please sign in again." });
     }
 
     /// <summary>Logout — revoke the token and clear the cookie.</summary>
@@ -450,4 +470,17 @@ public class DashboardAuthController : Controller
     }
 
     #endregion
+}
+
+/// <summary>Payload for a self-service password change.</summary>
+public sealed class ChangePasswordRequest
+{
+    /// <summary>The password currently in use, used to prove ownership of the session.</summary>
+    public string? CurrentPassword { get; set; }
+
+    /// <summary>The replacement password.</summary>
+    public string? NewPassword { get; set; }
+
+    /// <summary>Repeat of the replacement, so a typo cannot lock the operator out.</summary>
+    public string? ConfirmPassword { get; set; }
 }

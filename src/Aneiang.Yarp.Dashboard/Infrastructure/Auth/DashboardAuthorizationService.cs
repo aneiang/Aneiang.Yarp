@@ -13,6 +13,7 @@ public sealed class DashboardAuthorizationService : IDashboardAuthorizationServi
     private readonly DashboardOptions _options;
     private readonly ILogger<DashboardAuthorizationService> _logger;
     private readonly DashboardTokenRevocationStore _revocations;
+    private readonly DashboardCredentialStore _credentials;
 
     /// <summary>
     /// Creates the authorization service.
@@ -20,10 +21,12 @@ public sealed class DashboardAuthorizationService : IDashboardAuthorizationServi
     public DashboardAuthorizationService(
         IOptions<DashboardOptions> options,
         DashboardTokenRevocationStore revocations,
+        DashboardCredentialStore credentials,
         ILogger<DashboardAuthorizationService> logger)
     {
         _options = options.Value;
         _revocations = revocations;
+        _credentials = credentials;
         _logger = logger;
     }
 
@@ -96,7 +99,7 @@ public sealed class DashboardAuthorizationService : IDashboardAuthorizationServi
             if (token is not null)
             {
                 var details = DashboardJwtHelper.ValidateTokenDetails(token, secret!);
-                if (details.Valid && !_revocations.IsRevoked(DashboardJwtHelper.ReadTokenId(token)))
+                if (details.Valid && IsTokenUsable(token, details.Username))
                 {
                     var username = details.Username ?? "unknown";
                     var role = details.Role ?? RoleOfConfiguredUser(username);
@@ -157,13 +160,13 @@ public sealed class DashboardAuthorizationService : IDashboardAuthorizationServi
         if (string.IsNullOrEmpty(token))
             return false;
 
-        var (valid, _) = DashboardJwtHelper.ValidateToken(token, secret);
+        var (valid, username) = DashboardJwtHelper.ValidateToken(token, secret);
 
-        // Signature and expiry say "this was issued by us"; the revocation list says "and it is
-        // still allowed to be used", which is the part logout needs.
-        if (valid && _revocations.IsRevoked(DashboardJwtHelper.ReadTokenId(token)))
+        // Signature and expiry say "this was issued by us"; the revocation list and the password
+        // change timestamp say "and it is still allowed to be used".
+        if (valid && !IsTokenUsable(token, username))
         {
-            _logger.LogInformation("Rejected a logged-out dashboard token for {Path}.", context.Request.Path);
+            _logger.LogInformation("Rejected a stale dashboard token for {Path}.", context.Request.Path);
             valid = false;
         }
 
@@ -176,6 +179,27 @@ public sealed class DashboardAuthorizationService : IDashboardAuthorizationServi
         }
 
         return valid;
+    }
+
+    /// <summary>
+    /// A signed token is usable only if it was neither logged out nor issued before its account
+    /// changed its password. Rotating a password therefore invalidates every session that was
+    /// opened with the old one, without rotating the shared signing key and logging out everyone.
+    /// </summary>
+    private bool IsTokenUsable(string token, string? username)
+    {
+        if (_revocations.IsRevoked(DashboardJwtHelper.ReadTokenId(token))) return false;
+
+        var currentVersion = _credentials.GetVersion(username);
+        if (currentVersion is null) return true;
+
+        // A token issued before the rotation carries the old version — or none at all — so it
+        // stops working the moment the new hash is persisted. A version rather than a timestamp
+        // avoids the same-second tie that a clock comparison would have.
+        return string.Equals(
+            DashboardJwtHelper.ReadPasswordVersion(token),
+            currentVersion,
+            StringComparison.Ordinal);
     }
 
     private static string? ExtractJwtToken(HttpContext context)

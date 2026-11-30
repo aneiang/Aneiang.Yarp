@@ -365,6 +365,11 @@ public static class DashboardServiceCollectionExtensions
         // limitation is documented on the type rather than hidden.
         services.TryAddSingleton<DashboardTokenRevocationStore>();
 
+        // Passwords rotated from the panel live in their own file, and both login and the change
+        // endpoint go through one verifier so they cannot disagree about the current credential.
+        services.TryAddSingleton<DashboardCredentialStore>();
+        services.TryAddSingleton<DashboardPasswordVerifier>();
+
         return services;
     }
 

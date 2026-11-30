@@ -526,5 +526,20 @@
   "auth.denied.adminRequired": "该操作需要管理员角色，当前账号为{role}。",
   "menu.pluginMarket": "插件市场",
   "settings.config.backupBtn": "备份数据库",
-  "common.close": "关闭"
+  "common.close": "关闭",
+  "settings.password.title": "修改登录密码",
+  "settings.password.available": "可修改",
+  "settings.password.notApplicable": "当前模式不适用",
+  "settings.password.notApplicableDesc": "当前认证模式不使用 Dashboard 登录密码，无需在此修改。",
+  "settings.password.account": "当前账号",
+  "settings.password.current": "当前密码",
+  "settings.password.new": "新密码",
+  "settings.password.confirm": "确认新密码",
+  "settings.password.changeBtn": "修改密码",
+  "settings.password.fillAll": "请填写当前密码、新密码和确认密码",
+  "settings.password.mismatch": "两次输入的新密码不一致",
+  "settings.password.signOutNotice": "修改成功后，所有登录会话都会立即失效，需要用新密码重新登录。",
+  "settings.password.changed": "密码已修改，请使用新密码重新登录",
+  "settings.password.changeFailed": "修改密码失败",
+  "settings.password.loadFailed": "加载密码设置失败"
 }
