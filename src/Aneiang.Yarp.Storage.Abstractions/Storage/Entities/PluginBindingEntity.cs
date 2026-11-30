@@ -7,6 +7,7 @@ public sealed class PluginBindingEntity
     public string PluginId { get; set; } = string.Empty;
     public string PluginVersion { get; set; } = string.Empty;
     public PluginBindingScope Scope { get; set; }
+
     /// <summary>Legacy mutable RouteId/ClusterId retained for compatibility with existing databases and clients.</summary>
     public string ScopeId { get; set; } = string.Empty;
     public string? RouteUid { get; set; }
@@ -24,5 +25,5 @@ public sealed class PluginBindingEntity
 public enum PluginBindingScope
 {
     Route = 1,
-    Cluster = 2
+    Cluster = 2,
 }

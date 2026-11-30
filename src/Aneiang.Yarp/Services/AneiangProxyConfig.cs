@@ -21,13 +21,16 @@ internal sealed class AneiangProxyConfig : IProxyConfig
     public IReadOnlyList<ClusterConfig> Clusters { get; init; } = Array.Empty<ClusterConfig>();
 
     /// <summary>Change token signalled when this snapshot is superseded.</summary>
-    public IChangeToken ChangeToken { get; init; } = new CancellationChangeToken(CancellationToken.None);
+    public IChangeToken ChangeToken { get; init; } =
+        new CancellationChangeToken(CancellationToken.None);
 
     /// <summary>Route metadata records. Each <c>.Config</c> aliases the matching entry in <see cref="Routes"/>.</summary>
-    public IReadOnlyList<Models.DynamicRouteConfig> DynamicRoutes { get; init; } = Array.Empty<Models.DynamicRouteConfig>();
+    public IReadOnlyList<Models.DynamicRouteConfig> DynamicRoutes { get; init; } =
+        Array.Empty<Models.DynamicRouteConfig>();
 
     /// <summary>Cluster metadata records. Each <c>.Config</c> aliases the matching entry in <see cref="Clusters"/>.</summary>
-    public IReadOnlyList<Models.DynamicClusterConfig> DynamicClusters { get; init; } = Array.Empty<Models.DynamicClusterConfig>();
+    public IReadOnlyList<Models.DynamicClusterConfig> DynamicClusters { get; init; } =
+        Array.Empty<Models.DynamicClusterConfig>();
 
     /// <summary>Monotonically increasing snapshot version.</summary>
     public long Version { get; init; }

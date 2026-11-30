@@ -24,7 +24,8 @@ public interface IGatewaySnapshotCompiler
         IReadOnlyList<ClusterConfig> clusters,
         long version,
         CancellationToken ct = default,
-        IReadOnlyList<PluginBindingEntity>? candidateBindings = null);
+        IReadOnlyList<PluginBindingEntity>? candidateBindings = null
+    );
 }
 
 /// <summary>Atomically publishes compiled gateway snapshots.</summary>

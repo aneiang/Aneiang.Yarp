@@ -14,20 +14,50 @@ public sealed class LogFilter : ILogFilter
 
     private const string ContentRoot = "/_content/Aneiang.Yarp.Dashboard";
 
-    private static readonly HashSet<string> SkippedExtensions = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly HashSet<string> SkippedExtensions = new(
+        StringComparer.OrdinalIgnoreCase
+    )
     {
-        ".js", ".mjs", ".css", ".map",
-        ".png", ".jpg", ".jpeg", ".gif", ".svg", ".ico", ".webp", ".bmp", ".avif",
-        ".woff", ".woff2", ".ttf", ".eot", ".otf",
-        ".mp3", ".mp4", ".wav", ".avi", ".webm", ".ogg",
-        ".pdf", ".zip", ".gz", ".tar", ".rar",
-        ".html", ".htm", ".xml", ".txt"
+        ".js",
+        ".mjs",
+        ".css",
+        ".map",
+        ".png",
+        ".jpg",
+        ".jpeg",
+        ".gif",
+        ".svg",
+        ".ico",
+        ".webp",
+        ".bmp",
+        ".avif",
+        ".woff",
+        ".woff2",
+        ".ttf",
+        ".eot",
+        ".otf",
+        ".mp3",
+        ".mp4",
+        ".wav",
+        ".avi",
+        ".webm",
+        ".ogg",
+        ".pdf",
+        ".zip",
+        ".gz",
+        ".tar",
+        ".rar",
+        ".html",
+        ".htm",
+        ".xml",
+        ".txt",
     };
 
     public LogFilter(
         IOptions<ProxyLogPluginOptions> options,
         ProxyLogRuntimeSettings runtimeSettings,
-        ILogSampler sampler)
+        ILogSampler sampler
+    )
     {
         _dashPrefix = "/" + options.Value.RoutePrefix.Trim('/');
         _runtimeSettings = runtimeSettings;
@@ -39,13 +69,20 @@ public sealed class LogFilter : ILogFilter
         var path = context.Request.Path;
 
         // Skip Dashboard requests
-        if (path.StartsWithSegments(_dashPrefix, StringComparison.OrdinalIgnoreCase) ||
-            path.StartsWithSegments(ContentRoot, StringComparison.OrdinalIgnoreCase))
+        if (
+            path.StartsWithSegments(_dashPrefix, StringComparison.OrdinalIgnoreCase)
+            || path.StartsWithSegments(ContentRoot, StringComparison.OrdinalIgnoreCase)
+        )
             return true;
 
         // Skip gRPC - response body capture breaks HTTP/2 trailer support
-        if (context.Request.ContentType != null &&
-            context.Request.ContentType.StartsWith("application/grpc", StringComparison.OrdinalIgnoreCase))
+        if (
+            context.Request.ContentType != null
+            && context.Request.ContentType.StartsWith(
+                "application/grpc",
+                StringComparison.OrdinalIgnoreCase
+            )
+        )
             return true;
 
         // Skip frontend static resources
@@ -65,7 +102,7 @@ public sealed class LogFilter : ILogFilter
         {
             >= 500 => 3,
             >= 400 => 2,
-            _ => 1
+            _ => 1,
         };
         if (currentLevel < settings.MinLogLevelNumeric)
             return false;

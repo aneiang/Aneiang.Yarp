@@ -29,24 +29,29 @@ public class AuditLogController : Controller
     public IActionResult GetAuditLogs(
         [FromQuery] string? action = null,
         [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 50)
+        [FromQuery] int pageSize = 50
+    )
     {
         var effectivePage = Math.Max(1, page);
         var effectivePageSize = Math.Clamp(pageSize, 1, 200);
         var (entries, total) = _auditLog.GetPage(effectivePage, effectivePageSize, action);
 
-        return Json(new
-        {
-            code = 200,
-            data = new
+        return Json(
+            new
             {
-                entries,
-                total,
-                page = effectivePage,
-                pageSize = effectivePageSize,
-                totalPages = total == 0 ? 0 : (int)Math.Ceiling(total / (double)effectivePageSize),
-                evicted = _auditLog.EvictedCount
+                code = 200,
+                data = new
+                {
+                    entries,
+                    total,
+                    page = effectivePage,
+                    pageSize = effectivePageSize,
+                    totalPages = total == 0
+                        ? 0
+                        : (int)Math.Ceiling(total / (double)effectivePageSize),
+                    evicted = _auditLog.EvictedCount,
+                },
             }
-        });
+        );
     }
 }

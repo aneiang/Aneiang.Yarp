@@ -1,7 +1,7 @@
+using Aneiang.Yarp.Plugins;
 using Aneiang.Yarp.Services;
 using Aneiang.Yarp.Storage;
 using Aneiang.Yarp.Storage.Entities;
-using Aneiang.Yarp.Plugins;
 
 namespace Aneiang.Yarp.Dashboard.Infrastructure.Plugin;
 
@@ -28,7 +28,8 @@ public sealed class PluginBindingMutationService : IPluginBindingMutationService
         IDynamicYarpConfigService dynamicConfig,
         IGatewaySnapshotCompiler snapshotCompiler,
         IGatewaySnapshotPublisher snapshotPublisher,
-        IPluginRuntimeDomainManager runtimeDomains)
+        IPluginRuntimeDomainManager runtimeDomains
+    )
     {
         _repository = repository;
         _pluginManager = pluginManager;
@@ -38,7 +39,10 @@ public sealed class PluginBindingMutationService : IPluginBindingMutationService
         _runtimeDomains = runtimeDomains;
     }
 
-    public async Task UpsertAsync(PluginBindingEntity candidate, CancellationToken cancellationToken = default)
+    public async Task UpsertAsync(
+        PluginBindingEntity candidate,
+        CancellationToken cancellationToken = default
+    )
     {
         await PublishGate.WaitAsync(cancellationToken);
         try
@@ -74,7 +78,10 @@ public sealed class PluginBindingMutationService : IPluginBindingMutationService
         }
     }
 
-    public async Task<bool> DeleteAsync(string bindingId, CancellationToken cancellationToken = default)
+    public async Task<bool> DeleteAsync(
+        string bindingId,
+        CancellationToken cancellationToken = default
+    )
     {
         await PublishGate.WaitAsync(cancellationToken);
         try
@@ -114,22 +121,30 @@ public sealed class PluginBindingMutationService : IPluginBindingMutationService
 
     private Task<GatewaySnapshot> CompileCandidateAsync(
         IReadOnlyList<PluginBindingEntity> bindings,
-        CancellationToken cancellationToken) =>
+        CancellationToken cancellationToken
+    ) =>
         _snapshotCompiler.CompileAsync(
             _dynamicConfig.GetRoutes(),
             _dynamicConfig.GetClusters(),
             _snapshotPublisher.Current.Version + 1,
             cancellationToken,
-            bindings);
+            bindings
+        );
 
     private async Task<PluginRuntimeDomainPreparation> PrepareRuntimeAsync(
         IReadOnlyCollection<PluginBindingEntity> bindings,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        var enabledPluginIds = bindings.Where(binding => binding.Enabled).Select(binding => binding.PluginId)
-            .Concat(_pluginManager.GetAllManifests()
-                .Where(manifest => _pluginManager.IsPluginEnabled(manifest.Id))
-                .Select(manifest => manifest.Id))
+        var enabledPluginIds = bindings
+            .Where(binding => binding.Enabled)
+            .Select(binding => binding.PluginId)
+            .Concat(
+                _pluginManager
+                    .GetAllManifests()
+                    .Where(manifest => _pluginManager.IsPluginEnabled(manifest.Id))
+                    .Select(manifest => manifest.Id)
+            )
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
         var preparation = await _runtimeDomains.PrepareAsync(enabledPluginIds, cancellationToken);
@@ -137,7 +152,9 @@ public sealed class PluginBindingMutationService : IPluginBindingMutationService
         if (health.Status == PluginHealthStatus.Unhealthy)
         {
             await preparation.DisposeAsync();
-            throw new InvalidOperationException(health.Message ?? "Candidate plugin runtime domain is unhealthy.");
+            throw new InvalidOperationException(
+                health.Message ?? "Candidate plugin runtime domain is unhealthy."
+            );
         }
 
         return preparation;

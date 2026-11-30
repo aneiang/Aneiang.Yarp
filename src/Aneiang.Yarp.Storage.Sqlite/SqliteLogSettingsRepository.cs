@@ -15,7 +15,10 @@ public sealed class SqliteLogSettingsRepository : ILogSettingsRepository
     private bool _initialized;
     private readonly SemaphoreSlim _initLock = new(1, 1);
 
-    public SqliteLogSettingsRepository(SqliteConnectionFactory connections, ILogger<SqliteLogSettingsRepository> logger)
+    public SqliteLogSettingsRepository(
+        SqliteConnectionFactory connections,
+        ILogger<SqliteLogSettingsRepository> logger
+    )
     {
         _connections = connections;
         _logger = logger;
@@ -23,15 +26,24 @@ public sealed class SqliteLogSettingsRepository : ILogSettingsRepository
 
     private async ValueTask EnsureInitializedAsync(CancellationToken ct)
     {
-        if (_initialized) return;
+        if (_initialized)
+            return;
         await _initLock.WaitAsync(ct);
         try
         {
-            if (_initialized) return;
-            await SqliteRepositoryInitializer.EnsureTableExistsAsync(_connections, "proxy_log_settings", ct);
+            if (_initialized)
+                return;
+            await SqliteRepositoryInitializer.EnsureTableExistsAsync(
+                _connections,
+                "proxy_log_settings",
+                ct
+            );
             _initialized = true;
         }
-        finally { _initLock.Release(); }
+        finally
+        {
+            _initLock.Release();
+        }
     }
 
     /// <inheritdoc />
@@ -71,7 +83,10 @@ public sealed class SqliteLogSettingsRepository : ILogSettingsRepository
     }
 
     /// <inheritdoc />
-    public async Task SaveBatchAsync(IEnumerable<(string Key, string Value)> pairs, CancellationToken ct = default)
+    public async Task SaveBatchAsync(
+        IEnumerable<(string Key, string Value)> pairs,
+        CancellationToken ct = default
+    )
     {
         await EnsureInitializedAsync(ct);
         await using var conn = _connections.CreateConnection();

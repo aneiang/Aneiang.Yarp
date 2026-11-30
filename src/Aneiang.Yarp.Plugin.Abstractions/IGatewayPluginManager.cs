@@ -20,7 +20,7 @@ public enum ExternalPluginRegistrationStatus
     DependencyUnsatisfied,
     Disabled,
     UnloadPending,
-    Unloaded
+    Unloaded,
 }
 
 /// <summary>Result of a plugin state change operation.</summary>
@@ -39,7 +39,8 @@ public sealed record PluginRuntimeState(
     string Health,
     ExternalPluginRegistrationStatus? RegistrationStatus = null,
     string? RegistrationError = null,
-    DateTimeOffset? EnabledAt = null);
+    DateTimeOffset? EnabledAt = null
+);
 
 /// <summary>
 /// Manages gateway plugins lifecycle: discovery, configuration, and pipeline integration.

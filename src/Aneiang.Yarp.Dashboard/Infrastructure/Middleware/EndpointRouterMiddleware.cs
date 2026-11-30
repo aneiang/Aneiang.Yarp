@@ -28,7 +28,8 @@ public class EndpointRouterMiddleware
         EndpointRoleResolver resolver,
         IOptions<DeploymentOptions> options,
         ILogger<EndpointRouterMiddleware> logger,
-        IOptions<DashboardOptions> dashOptions)
+        IOptions<DashboardOptions> dashOptions
+    )
     {
         _next = next;
         _resolver = resolver;
@@ -54,13 +55,21 @@ public class EndpointRouterMiddleware
         // ProxyOnly / DashboardOnly modes
         if (_options.Mode == DeploymentMode.ProxyOnly)
         {
-            if (IsDashboardPath(path)) { await Reject(context); return; }
+            if (IsDashboardPath(path))
+            {
+                await Reject(context);
+                return;
+            }
             await _next(context);
             return;
         }
         if (_options.Mode == DeploymentMode.DashboardOnly)
         {
-            if (!IsDashboardPath(path) && !IsControlPlaneApiPath(path)) { await Reject(context); return; }
+            if (!IsDashboardPath(path) && !IsControlPlaneApiPath(path))
+            {
+                await Reject(context);
+                return;
+            }
             await _next(context);
             return;
         }
@@ -70,24 +79,33 @@ public class EndpointRouterMiddleware
         var roleMap = _resolver.GetByPort(localPort);
         if (roleMap == null)
         {
-            _logger.LogDebug("Rejecting {Path} on port {Port}: no role mapping found", path, localPort);
+            _logger.LogDebug(
+                "Rejecting {Path} on port {Port}: no role mapping found",
+                path,
+                localPort
+            );
             await Reject(context);
             return;
         }
 
         bool allowed = roleMap.Role switch
         {
-            "All"       => true,
-            "Health"    => IsHealthPath(path),
-            "Admin"     => path.StartsWith("/api/admin", StringComparison.OrdinalIgnoreCase),
+            "All" => true,
+            "Health" => IsHealthPath(path),
+            "Admin" => path.StartsWith("/api/admin", StringComparison.OrdinalIgnoreCase),
             "Dashboard" => IsDashboardPath(path) || IsControlPlaneApiPath(path),
-            "Proxy"     => !IsDashboardPath(path),
-            _           => true
+            "Proxy" => !IsDashboardPath(path),
+            _ => true,
         };
 
         if (!allowed)
         {
-            _logger.LogDebug("Rejecting {Path} on port {Port} (role={Role})", path, localPort, roleMap.Role);
+            _logger.LogDebug(
+                "Rejecting {Path} on port {Port} (role={Role})",
+                path,
+                localPort,
+                roleMap.Role
+            );
             await Reject(context);
             return;
         }
@@ -98,10 +116,10 @@ public class EndpointRouterMiddleware
     private bool IsDashboardPath(string path) =>
         // Segment-boundary match: "/aneiang" or "/aneiang/...", so unrelated paths like
         // the gRPC service path "/aneiang.yarp.v1.GatewayRegistry/..." are not captured.
-        string.Equals(path, _dashPrefix, StringComparison.OrdinalIgnoreCase) ||
-        path.StartsWith(_dashPrefix + "/", StringComparison.OrdinalIgnoreCase) ||
-        path.StartsWith(ContentRoot, StringComparison.OrdinalIgnoreCase) ||
-        path.StartsWith(SignalRPrefix, StringComparison.OrdinalIgnoreCase);
+        string.Equals(path, _dashPrefix, StringComparison.OrdinalIgnoreCase)
+        || path.StartsWith(_dashPrefix + "/", StringComparison.OrdinalIgnoreCase)
+        || path.StartsWith(ContentRoot, StringComparison.OrdinalIgnoreCase)
+        || path.StartsWith(SignalRPrefix, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Core gateway control-plane APIs (route register/unregister/heartbeat/batch).
@@ -112,18 +130,20 @@ public class EndpointRouterMiddleware
         path.StartsWith("/api/gateway", StringComparison.OrdinalIgnoreCase);
 
     private bool IsHealthPath(string path) =>
-        path.Equals(_options.HealthCheck.Path, StringComparison.OrdinalIgnoreCase) ||
-        path.Equals(_options.HealthCheck.ReadyPath, StringComparison.OrdinalIgnoreCase) ||
-        path.Equals(_options.HealthCheck.LivePath, StringComparison.OrdinalIgnoreCase);
+        path.Equals(_options.HealthCheck.Path, StringComparison.OrdinalIgnoreCase)
+        || path.Equals(_options.HealthCheck.ReadyPath, StringComparison.OrdinalIgnoreCase)
+        || path.Equals(_options.HealthCheck.LivePath, StringComparison.OrdinalIgnoreCase);
 
     private static async Task Reject(HttpContext context)
     {
         context.Response.StatusCode = StatusCodes.Status404NotFound;
         context.Response.ContentType = "application/json";
-        await context.Response.WriteAsJsonAsync(new
-        {
-            error = "Not Found",
-            message = "The requested resource is not available on this endpoint."
-        });
+        await context.Response.WriteAsJsonAsync(
+            new
+            {
+                error = "Not Found",
+                message = "The requested resource is not available on this endpoint.",
+            }
+        );
     }
 }

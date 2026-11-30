@@ -16,7 +16,7 @@ public enum ProxyConfigHealthStatus
     /// At least one configuration error is currently known; the running proxy may be serving a
     /// stale configuration or no configuration at all.
     /// </summary>
-    Error = 1
+    Error = 1,
 }
 
 /// <summary>

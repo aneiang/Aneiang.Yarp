@@ -8,7 +8,7 @@ namespace Aneiang.Yarp.Plugin.ProxyLog.Services;
 /// Thread-safe, bounded memory usage, oldest entries are evicted when full.
 /// Default in-memory implementation of IProxyLogStore.
 /// Optimized with bit-masking for power-of-2 capacity.
-/// 
+///
 /// Memory optimization changes (v2.4):
 /// - Buffer capacity reduced (default 50 → aligned to 64 internally)
 /// - Large fields on old entries are set to null when overwritten to release GC pressure
@@ -43,7 +43,8 @@ public sealed class ProxyLogStore : IProxyLogStore
         int capacity = 50,
         int channelCapacity = 1000,
         bool persistenceEnabled = true,
-        ProxyLogRuntimeSettings? runtimeSettings = null)
+        ProxyLogRuntimeSettings? runtimeSettings = null
+    )
     {
         // Round up to next power of 2 for bit-masking optimization
         var actualCapacity = NextPowerOf2(Math.Max(16, capacity));
@@ -60,8 +61,9 @@ public sealed class ProxyLogStore : IProxyLogStore
             {
                 FullMode = BoundedChannelFullMode.Wait,
                 SingleReader = true, // Only AsyncLogPersistenceService reads
-                SingleWriter = false // Multiple middleware threads write
-            });
+                SingleWriter = false, // Multiple middleware threads write
+            }
+        );
     }
 
     /// <summary>
@@ -81,7 +83,8 @@ public sealed class ProxyLogStore : IProxyLogStore
     /// </summary>
     private static int NextPowerOf2(int value)
     {
-        if (value <= 1) return 2;
+        if (value <= 1)
+            return 2;
         value--;
         value |= value >> 1;
         value |= value >> 2;
@@ -117,7 +120,8 @@ public sealed class ProxyLogStore : IProxyLogStore
             Interlocked.Increment(ref _evictedCount);
 
         // Write to persistence Channel only when persistence is enabled.
-        var persistenceEnabled = _runtimeSettings?.Current.PersistenceEnabled ?? _initialPersistenceEnabled;
+        var persistenceEnabled = _runtimeSettings?.Current.PersistenceEnabled
+            ?? _initialPersistenceEnabled;
         if (persistenceEnabled && !_persistenceChannel.Writer.TryWrite(entry))
         {
             // Channel full — entry dropped, increment counter for frontend warning
@@ -154,7 +158,7 @@ public sealed class ProxyLogStore : IProxyLogStore
             EvictedCount = Volatile.Read(ref _evictedCount),
             DroppedCount = Volatile.Read(ref _droppedCount),
             BufferSize = actualCount,
-            BufferCapacity = _bufferLength
+            BufferCapacity = _bufferLength,
         };
     }
 

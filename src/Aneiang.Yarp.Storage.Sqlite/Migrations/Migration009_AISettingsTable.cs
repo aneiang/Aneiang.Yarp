@@ -8,13 +8,23 @@ internal sealed class Migration009_AISettingsTable : ISchemaMigration
 {
     public int Version => 9;
     public string Id => "009_ai_settings_table";
-    public string Description => "Create AI settings table for Dashboard runtime configuration persistence";
+    public string Description =>
+        "Create AI settings table for Dashboard runtime configuration persistence";
 
-    public Task UpAsync(SqliteConnection conn, SqliteTransaction transaction, CancellationToken ct)
-        => ExecuteAsync(conn, transaction, """
+    public Task UpAsync(
+        SqliteConnection conn,
+        SqliteTransaction transaction,
+        CancellationToken ct
+    ) =>
+        ExecuteAsync(
+            conn,
+            transaction,
+            """
             CREATE TABLE IF NOT EXISTS ai_settings (
                 Key             TEXT PRIMARY KEY,
                 Value           TEXT NOT NULL
             );
-            """, ct);
+            """,
+            ct
+        );
 }

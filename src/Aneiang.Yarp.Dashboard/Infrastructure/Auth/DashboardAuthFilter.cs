@@ -31,7 +31,10 @@ internal sealed class DashboardAuthFilter : IAsyncAuthorizationFilter
 
     public async Task OnAuthorizationAsync(AuthorizationFilterContext context)
     {
-        if (context.ActionDescriptor is not ControllerActionDescriptor { ControllerTypeInfo: var ci })
+        if (
+            context.ActionDescriptor
+            is not ControllerActionDescriptor { ControllerTypeInfo: var ci }
+        )
             return;
 
         if (!ci.Namespace?.StartsWith("Aneiang.Yarp.Dashboard.", StringComparison.Ordinal) == true)
@@ -39,8 +42,10 @@ internal sealed class DashboardAuthFilter : IAsyncAuthorizationFilter
 
         // Skip login/logout actions - they are public
         var actionName = ((ControllerActionDescriptor)context.ActionDescriptor).ActionName;
-        if (string.Equals(actionName, "Login", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(actionName, "Logout", StringComparison.OrdinalIgnoreCase))
+        if (
+            string.Equals(actionName, "Login", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(actionName, "Logout", StringComparison.OrdinalIgnoreCase)
+        )
             return;
 
         // Use authorization service for unified check
@@ -60,68 +65,109 @@ internal sealed class DashboardAuthFilter : IAsyncAuthorizationFilter
         // attaches those on its own, so the attack does not exist there.
         if (RequiresCsrfHeader(context.HttpContext) && !HasCsrfHeader(context.HttpContext.Request))
         {
-            WriteAudit(context.HttpContext, principal, SecurityEventType.AccessDenied, "csrf-header-missing");
-            Reject(context, 403,
+            WriteAudit(
+                context.HttpContext,
+                principal,
+                SecurityEventType.AccessDenied,
+                "csrf-header-missing"
+            );
+            Reject(
+                context,
+                403,
                 "This request is missing the X-Requested-With header that the dashboard sends; cross-site form posts are refused.",
-                reason: "csrf-required");
+                reason: "csrf-required"
+            );
             return;
         }
 
         var denial = DashboardRolePolicy.Deny(
-            principal, context.HttpContext.Request.Method, context.HttpContext.Request.Path);
+            principal,
+            context.HttpContext.Request.Method,
+            context.HttpContext.Request.Path
+        );
 
-        if (denial is null) return;
+        if (denial is null)
+            return;
 
         WriteAudit(context.HttpContext, principal, SecurityEventType.AccessDenied, denial);
 
-        var message = denial == DashboardRolePolicy.ReadOnlyDenied
-            ? $"This account is read-only ({principal.Role.ToClaimValue()}); it cannot change anything."
-            : $"This operation requires the admin role; '{principal.Username}' is {principal.Role.ToClaimValue()}.";
+        var message =
+            denial == DashboardRolePolicy.ReadOnlyDenied
+                ? $"This account is read-only ({principal.Role.ToClaimValue()}); it cannot change anything."
+                : $"This operation requires the admin role; '{principal.Username}' is {principal.Role.ToClaimValue()}.";
 
         Reject(context, 403, message, reason: denial);
     }
 
     private static bool RequiresCsrfHeader(HttpContext context)
     {
-        if (DashboardRoles.IsReadOnlyMethod(context.Request.Method)) return false;
+        if (DashboardRoles.IsReadOnlyMethod(context.Request.Method))
+            return false;
 
         // Cookie-authenticated: no Authorization header, so the browser supplied the credential.
         return !context.Request.Headers.ContainsKey("Authorization");
     }
 
     private static bool HasCsrfHeader(HttpRequest request) =>
-        request.Headers.ContainsKey("X-Requested-With") ||
-        request.Headers.ContainsKey("X-CSRF");
+        request.Headers.ContainsKey("X-Requested-With") || request.Headers.ContainsKey("X-CSRF");
 
-    private static void WriteAudit(HttpContext context, DashboardPrincipal principal, SecurityEventType type, string reason)
+    private static void WriteAudit(
+        HttpContext context,
+        DashboardPrincipal principal,
+        SecurityEventType type,
+        string reason
+    )
     {
-        var writer = context.RequestServices.GetService(typeof(ISecurityAuditWriter)) as ISecurityAuditWriter;
-        if (writer is null) return;
+        var writer =
+            context.RequestServices.GetService(typeof(ISecurityAuditWriter))
+            as ISecurityAuditWriter;
+        if (writer is null)
+            return;
 
-        writer.Write(new SecurityEvent(
-            type,
-            Actor: principal.Username,
-            Role: principal.Role.ToClaimValue(),
-            ClientIp: ClientIpResolver.GetClientIp(context),
-            UserAgent: context.Request.Headers.UserAgent.ToString(),
-            Success: false,
-            Reason: reason,
-            Target: context.Request.Path));
+        writer.Write(
+            new SecurityEvent(
+                type,
+                Actor: principal.Username,
+                Role: principal.Role.ToClaimValue(),
+                ClientIp: ClientIpResolver.GetClientIp(context),
+                UserAgent: context.Request.Headers.UserAgent.ToString(),
+                Success: false,
+                Reason: reason,
+                Target: context.Request.Path
+            )
+        );
     }
 
     /// <summary>
     /// Browsers navigating to a page get a redirect; XHR and API calls get JSON. Both branches carry
     /// the same reason code so the UI can say why rather than showing a bare 403.
     /// </summary>
-    private void Reject(AuthorizationFilterContext context, int statusCode, string message, bool redirectToLogin = false, string? reason = null)
+    private void Reject(
+        AuthorizationFilterContext context,
+        int statusCode,
+        string message,
+        bool redirectToLogin = false,
+        string? reason = null
+    )
     {
         var request = context.HttpContext.Request;
-        var isApi = (request.Headers["Accept"].FirstOrDefault()?.Contains("application/json") == true)
+        var isApi =
+            (request.Headers["Accept"].FirstOrDefault()?.Contains("application/json") == true)
             || request.Path.StartsWithSegments($"/{_routePrefix}/api");
 
         if (isApi || !redirectToLogin)
         {
-            context.Result = new JsonResult(new { code = statusCode, message, reason }) { StatusCode = statusCode };
+            context.Result = new JsonResult(
+                new
+                {
+                    code = statusCode,
+                    message,
+                    reason,
+                }
+            )
+            {
+                StatusCode = statusCode,
+            };
             return;
         }
 

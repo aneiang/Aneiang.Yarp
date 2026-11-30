@@ -58,23 +58,24 @@ public sealed class WafRequestView
             DecodedQuery = DecodeQueryString(request.QueryString.Value),
             ClientIp = ClientIpResolver.GetClientIp(context),
             ContentType = request.ContentType,
-            BodySize = request.ContentLength ?? 0
+            BodySize = request.ContentLength ?? 0,
         };
     }
 
     /// <summary>Header value, or empty when absent. Multiple values are joined, which is what a caller wants to match against.</summary>
-    public string Header(string name) => Context.Request.Headers.TryGetValue(name, out var value)
-        ? value.ToString()
-        : "";
+    public string Header(string name) =>
+        Context.Request.Headers.TryGetValue(name, out var value) ? value.ToString() : "";
 
-    public string Cookie(string name) => Context.Request.Cookies.TryGetValue(name, out var value) ? value : "";
+    public string Cookie(string name) =>
+        Context.Request.Cookies.TryGetValue(name, out var value) ? value : "";
 
     private static string Decode(string value) =>
         string.IsNullOrEmpty(value) ? "" : WebUtility.UrlDecode(value);
 
     private static string DecodeQueryString(string? value)
     {
-        if (string.IsNullOrEmpty(value)) return "";
+        if (string.IsNullOrEmpty(value))
+            return "";
         var trimmed = value.TrimStart('?');
         return trimmed.Length == 0 ? "" : WebUtility.UrlDecode(trimmed);
     }

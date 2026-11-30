@@ -14,22 +14,27 @@ public sealed class CircuitBreakerConfigMigrator : IPluginConfigurationMigrator
     public int ToVersion => 2;
 
     public bool TryMigrate(string configJson, out string migratedConfigJson, out string error) =>
-        ConfigMigratorHelper.TryMigrate(configJson, out migratedConfigJson, out error, (doc, writer) =>
-        {
-            foreach (var prop in doc.RootElement.EnumerateObject())
-                prop.WriteTo(writer);
-
-            if (!doc.RootElement.TryGetProperty("circuitOpenStatusCodes", out _))
+        ConfigMigratorHelper.TryMigrate(
+            configJson,
+            out migratedConfigJson,
+            out error,
+            (doc, writer) =>
             {
-                writer.WriteStartArray("circuitOpenStatusCodes");
-                foreach (var code in new[] { 502, 503, 504 })
-                    writer.WriteNumberValue(code);
-                writer.WriteEndArray();
-            }
+                foreach (var prop in doc.RootElement.EnumerateObject())
+                    prop.WriteTo(writer);
 
-            if (!doc.RootElement.TryGetProperty("onOpenWebhookUrl", out _))
-                writer.WriteString("onOpenWebhookUrl", (string?)null);
-        });
+                if (!doc.RootElement.TryGetProperty("circuitOpenStatusCodes", out _))
+                {
+                    writer.WriteStartArray("circuitOpenStatusCodes");
+                    foreach (var code in new[] { 502, 503, 504 })
+                        writer.WriteNumberValue(code);
+                    writer.WriteEndArray();
+                }
+
+                if (!doc.RootElement.TryGetProperty("onOpenWebhookUrl", out _))
+                    writer.WriteString("onOpenWebhookUrl", (string?)null);
+            }
+        );
 }
 
 /// <summary>
@@ -43,35 +48,42 @@ public sealed class RetryConfigMigrator : IPluginConfigurationMigrator
     public int ToVersion => 2;
 
     public bool TryMigrate(string configJson, out string migratedConfigJson, out string error) =>
-        ConfigMigratorHelper.TryMigrate(configJson, out migratedConfigJson, out error, (doc, writer) =>
-        {
-            long? oldBackoffBaseMs = null;
-
-            foreach (var prop in doc.RootElement.EnumerateObject())
+        ConfigMigratorHelper.TryMigrate(
+            configJson,
+            out migratedConfigJson,
+            out error,
+            (doc, writer) =>
             {
-                if (prop.NameEquals("backoffBaseMs"))
+                long? oldBackoffBaseMs = null;
+
+                foreach (var prop in doc.RootElement.EnumerateObject())
                 {
-                    oldBackoffBaseMs = prop.Value.GetInt64();
-                    writer.WriteNumber("initialBackoffMs", oldBackoffBaseMs.Value);
+                    if (prop.NameEquals("backoffBaseMs"))
+                    {
+                        oldBackoffBaseMs = prop.Value.GetInt64();
+                        writer.WriteNumber("initialBackoffMs", oldBackoffBaseMs.Value);
+                    }
+                    else
+                    {
+                        prop.WriteTo(writer);
+                    }
                 }
-                else
+
+                if (
+                    !doc.RootElement.TryGetProperty("initialBackoffMs", out _)
+                    && !doc.RootElement.TryGetProperty("backoffBaseMs", out _)
+                )
                 {
-                    prop.WriteTo(writer);
+                    writer.WriteNumber("initialBackoffMs", 100);
+                }
+
+                if (!doc.RootElement.TryGetProperty("maxBackoffMs", out _))
+                {
+                    var baseMs = oldBackoffBaseMs ?? 100;
+                    writer.WriteNumber("maxBackoffMs", baseMs * 10);
                 }
             }
-
-            if (!doc.RootElement.TryGetProperty("initialBackoffMs", out _)
-                && !doc.RootElement.TryGetProperty("backoffBaseMs", out _))
-            {
-                writer.WriteNumber("initialBackoffMs", 100);
-            }
-
-            if (!doc.RootElement.TryGetProperty("maxBackoffMs", out _))
-            {
-                var baseMs = oldBackoffBaseMs ?? 100;
-                writer.WriteNumber("maxBackoffMs", baseMs * 10);
-            }
-        });
+        );
 }
 
 /// <summary>
@@ -85,20 +97,25 @@ public sealed class WafConfigMigrator : IPluginConfigurationMigrator
     public int ToVersion => 2;
 
     public bool TryMigrate(string configJson, out string migratedConfigJson, out string error) =>
-        ConfigMigratorHelper.TryMigrate(configJson, out migratedConfigJson, out error, (doc, writer) =>
-        {
-            foreach (var prop in doc.RootElement.EnumerateObject())
-                prop.WriteTo(writer);
+        ConfigMigratorHelper.TryMigrate(
+            configJson,
+            out migratedConfigJson,
+            out error,
+            (doc, writer) =>
+            {
+                foreach (var prop in doc.RootElement.EnumerateObject())
+                    prop.WriteTo(writer);
 
-            if (!doc.RootElement.TryGetProperty("enableBotDetection", out _))
-                writer.WriteBoolean("enableBotDetection", false);
+                if (!doc.RootElement.TryGetProperty("enableBotDetection", out _))
+                    writer.WriteBoolean("enableBotDetection", false);
 
-            if (!doc.RootElement.TryGetProperty("enableRateLimitIntegration", out _))
-                writer.WriteBoolean("enableRateLimitIntegration", false);
+                if (!doc.RootElement.TryGetProperty("enableRateLimitIntegration", out _))
+                    writer.WriteBoolean("enableRateLimitIntegration", false);
 
-            if (!doc.RootElement.TryGetProperty("blockedAction", out _))
-                writer.WriteString("blockedAction", "Block");
-        });
+                if (!doc.RootElement.TryGetProperty("blockedAction", out _))
+                    writer.WriteString("blockedAction", "Block");
+            }
+        );
 }
 
 /// <summary>
@@ -112,20 +129,25 @@ public sealed class RateLimitConfigMigrator : IPluginConfigurationMigrator
     public int ToVersion => 2;
 
     public bool TryMigrate(string configJson, out string migratedConfigJson, out string error) =>
-        ConfigMigratorHelper.TryMigrate(configJson, out migratedConfigJson, out error, (doc, writer) =>
-        {
-            foreach (var prop in doc.RootElement.EnumerateObject())
-                prop.WriteTo(writer);
-
-            if (!doc.RootElement.TryGetProperty("ipHeaderName", out _))
-                writer.WriteNull("ipHeaderName");
-
-            if (!doc.RootElement.TryGetProperty("exemptIps", out _))
+        ConfigMigratorHelper.TryMigrate(
+            configJson,
+            out migratedConfigJson,
+            out error,
+            (doc, writer) =>
             {
-                writer.WriteStartArray("exemptIps");
-                writer.WriteEndArray();
+                foreach (var prop in doc.RootElement.EnumerateObject())
+                    prop.WriteTo(writer);
+
+                if (!doc.RootElement.TryGetProperty("ipHeaderName", out _))
+                    writer.WriteNull("ipHeaderName");
+
+                if (!doc.RootElement.TryGetProperty("exemptIps", out _))
+                {
+                    writer.WriteStartArray("exemptIps");
+                    writer.WriteEndArray();
+                }
             }
-        });
+        );
 }
 
 /// <summary>
@@ -139,17 +161,22 @@ public sealed class ProxyLogConfigMigrator : IPluginConfigurationMigrator
     public int ToVersion => 2;
 
     public bool TryMigrate(string configJson, out string migratedConfigJson, out string error) =>
-        ConfigMigratorHelper.TryMigrate(configJson, out migratedConfigJson, out error, (doc, writer) =>
-        {
-            foreach (var prop in doc.RootElement.EnumerateObject())
-                prop.WriteTo(writer);
+        ConfigMigratorHelper.TryMigrate(
+            configJson,
+            out migratedConfigJson,
+            out error,
+            (doc, writer) =>
+            {
+                foreach (var prop in doc.RootElement.EnumerateObject())
+                    prop.WriteTo(writer);
 
-            if (!doc.RootElement.TryGetProperty("captureGrpcMetadata", out _))
-                writer.WriteBoolean("captureGrpcMetadata", false);
+                if (!doc.RootElement.TryGetProperty("captureGrpcMetadata", out _))
+                    writer.WriteBoolean("captureGrpcMetadata", false);
 
-            if (!doc.RootElement.TryGetProperty("redactAuthorizationHeader", out _))
-                writer.WriteBoolean("redactAuthorizationHeader", true);
-        });
+                if (!doc.RootElement.TryGetProperty("redactAuthorizationHeader", out _))
+                    writer.WriteBoolean("redactAuthorizationHeader", true);
+            }
+        );
 }
 
 /// <summary>
@@ -159,7 +186,12 @@ internal static class ConfigMigratorHelper
 {
     public delegate void MigrateAction(JsonDocument doc, Utf8JsonWriter writer);
 
-    public static bool TryMigrate(string configJson, out string migratedConfigJson, out string error, MigrateAction action)
+    public static bool TryMigrate(
+        string configJson,
+        out string migratedConfigJson,
+        out string error,
+        MigrateAction action
+    )
     {
         try
         {

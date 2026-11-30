@@ -19,7 +19,8 @@ public sealed class SqlitePluginRuntimeStateRepository : IPluginRuntimeStateRepo
 
     public SqlitePluginRuntimeStateRepository(
         SqliteConnectionFactory factory,
-        ILogger<SqlitePluginRuntimeStateRepository> logger)
+        ILogger<SqlitePluginRuntimeStateRepository> logger
+    )
     {
         _factory = factory;
         _logger = logger;
@@ -27,8 +28,12 @@ public sealed class SqlitePluginRuntimeStateRepository : IPluginRuntimeStateRepo
 
     /// <inheritdoc />
     public async Task<PluginRuntimeStateEntity?> GetAsync(
-        string pluginId, string targetType, string targetUid, string nodeId,
-        CancellationToken cancellationToken = default)
+        string pluginId,
+        string targetType,
+        string targetUid,
+        string nodeId,
+        CancellationToken cancellationToken = default
+    )
     {
         await using var conn = _factory.CreateConnection();
         await using var cmd = conn.CreateCommand();
@@ -52,7 +57,9 @@ public sealed class SqlitePluginRuntimeStateRepository : IPluginRuntimeStateRepo
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<PluginRuntimeStateEntity>> GetAllByPluginAsync(
-        string pluginId, CancellationToken cancellationToken = default)
+        string pluginId,
+        CancellationToken cancellationToken = default
+    )
     {
         await using var conn = _factory.CreateConnection();
         await using var cmd = conn.CreateCommand();
@@ -73,8 +80,11 @@ public sealed class SqlitePluginRuntimeStateRepository : IPluginRuntimeStateRepo
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<PluginRuntimeStateEntity>> GetByTargetAsync(
-        string pluginId, string targetType, string targetUid,
-        CancellationToken cancellationToken = default)
+        string pluginId,
+        string targetType,
+        string targetUid,
+        CancellationToken cancellationToken = default
+    )
     {
         await using var conn = _factory.CreateConnection();
         await using var cmd = conn.CreateCommand();
@@ -96,7 +106,10 @@ public sealed class SqlitePluginRuntimeStateRepository : IPluginRuntimeStateRepo
     }
 
     /// <inheritdoc />
-    public async Task UpsertAsync(PluginRuntimeStateEntity entity, CancellationToken cancellationToken = default)
+    public async Task UpsertAsync(
+        PluginRuntimeStateEntity entity,
+        CancellationToken cancellationToken = default
+    )
     {
         await using var conn = _factory.CreateConnection();
         await using var cmd = conn.CreateCommand();
@@ -118,8 +131,12 @@ public sealed class SqlitePluginRuntimeStateRepository : IPluginRuntimeStateRepo
 
     /// <inheritdoc />
     public async Task<bool> DeleteAsync(
-        string pluginId, string targetType, string targetUid, string nodeId,
-        CancellationToken cancellationToken = default)
+        string pluginId,
+        string targetType,
+        string targetUid,
+        string nodeId,
+        CancellationToken cancellationToken = default
+    )
     {
         await using var conn = _factory.CreateConnection();
         await using var cmd = conn.CreateCommand();
@@ -137,7 +154,10 @@ public sealed class SqlitePluginRuntimeStateRepository : IPluginRuntimeStateRepo
     }
 
     /// <inheritdoc />
-    public async Task<int> DeleteAllByPluginAsync(string pluginId, CancellationToken cancellationToken = default)
+    public async Task<int> DeleteAllByPluginAsync(
+        string pluginId,
+        CancellationToken cancellationToken = default
+    )
     {
         await using var conn = _factory.CreateConnection();
         await using var cmd = conn.CreateCommand();
@@ -156,7 +176,9 @@ public sealed class SqlitePluginRuntimeStateRepository : IPluginRuntimeStateRepo
             TargetUid = reader.GetString("target_uid"),
             NodeId = reader.GetString("node_id"),
             StateJson = reader.GetString("state_json"),
-            UpdatedAt = DateTime.TryParse(reader.GetString("updated_at"), out var dt) ? dt : DateTime.UtcNow
+            UpdatedAt = DateTime.TryParse(reader.GetString("updated_at"), out var dt)
+                ? dt
+                : DateTime.UtcNow,
         };
     }
 }

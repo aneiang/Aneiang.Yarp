@@ -13,7 +13,8 @@ internal sealed class DashboardViewLocationExpander : IViewLocationExpander
 
     public IEnumerable<string> ExpandViewLocations(
         ViewLocationExpanderContext context,
-        IEnumerable<string> viewLocations)
+        IEnumerable<string> viewLocations
+    )
     {
         // Inject the "views in Dashboard folder" location BEFORE the existing locations
         // so that Views/Dashboard/{0}.cshtml is checked before the controller-name folder.

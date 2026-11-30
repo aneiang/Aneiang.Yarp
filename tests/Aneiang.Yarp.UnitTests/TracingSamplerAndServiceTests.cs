@@ -81,7 +81,11 @@ public class TracingSamplerAndServiceTests
         // A random sampler would occasionally flip here; deriving the decision from the trace id is
         // what keeps retries and repeated exports consistent.
         var traceId = ActivityTraceId.CreateRandom();
-        var parent = new ActivityContext(traceId, ActivitySpanId.CreateRandom(), ActivityTraceFlags.None);
+        var parent = new ActivityContext(
+            traceId,
+            ActivitySpanId.CreateRandom(),
+            ActivityTraceFlags.None
+        );
 
         using var first = source.StartActivity("a", ActivityKind.Server, parent);
         using var second = source.StartActivity("b", ActivityKind.Server, parent);
@@ -96,8 +100,16 @@ public class TracingSamplerAndServiceTests
         using var provider = BuildProvider(sampler);
         using var source = new ActivitySource(SamplerSource);
 
-        var sampledParent = new ActivityContext(ActivityTraceId.CreateRandom(), ActivitySpanId.CreateRandom(), ActivityTraceFlags.Recorded);
-        var unsampledParent = new ActivityContext(ActivityTraceId.CreateRandom(), ActivitySpanId.CreateRandom(), ActivityTraceFlags.None);
+        var sampledParent = new ActivityContext(
+            ActivityTraceId.CreateRandom(),
+            ActivitySpanId.CreateRandom(),
+            ActivityTraceFlags.Recorded
+        );
+        var unsampledParent = new ActivityContext(
+            ActivityTraceId.CreateRandom(),
+            ActivitySpanId.CreateRandom(),
+            ActivityTraceFlags.None
+        );
 
         // Local ratio is 0, but the caller already decided to trace this request: splicing the
         // trace in half at the gateway would be the worst place to do it.
@@ -134,7 +146,7 @@ public class TracingSamplerAndServiceTests
             // Not an absolute URL, which is exactly the typo an operator makes.
             Endpoint = "localhost:4317",
             RecordAspNetCoreSpans = false,
-            RecordHttpClientSpans = false
+            RecordHttpClientSpans = false,
         };
         await using var harness = Harness.Create(options);
 
@@ -158,7 +170,7 @@ public class TracingSamplerAndServiceTests
             RecordHttpClientSpans = false,
             SamplingRatio = 1.0,
             RecentTraceCapacity = 10,
-            MaxSpansPerTrace = 10
+            MaxSpansPerTrace = 10,
         };
         await using var harness = Harness.Create(options);
 
@@ -214,7 +226,7 @@ public class TracingSamplerAndServiceTests
             ExportEnabled = false,
             RecordAspNetCoreSpans = false,
             RecordHttpClientSpans = false,
-            SamplingRatio = 1.0
+            SamplingRatio = 1.0,
         };
         await using var harness = Harness.Create(options);
         await harness.Host.StartAsync(CancellationToken.None);
@@ -239,17 +251,19 @@ public class TracingSamplerAndServiceTests
         Assert.Equal(0, after.TracesEvicted);
     }
 
-    private static TracerProvider BuildProvider(Sampler sampler)
-        => Sdk.CreateTracerProviderBuilder()
-            .SetSampler(sampler)
-            .AddSource(SamplerSource)
-            .Build();
+    private static TracerProvider BuildProvider(Sampler sampler) =>
+        Sdk.CreateTracerProviderBuilder().SetSampler(sampler).AddSource(SamplerSource).Build();
 
     private sealed class Harness : IAsyncDisposable
     {
         private readonly string _authRoot;
 
-        private Harness(GatewayTracingOptions options, GatewayTracingHost host, GatewayTracingService service, string authRoot)
+        private Harness(
+            GatewayTracingOptions options,
+            GatewayTracingHost host,
+            GatewayTracingService service,
+            string authRoot
+        )
         {
             Host = host;
             Service = service;
@@ -266,11 +280,15 @@ public class TracingSamplerAndServiceTests
             var buffer = new TraceRingBuffer(
                 GatewayTracingHost.BufferSources,
                 options.RecentTraceCapacity,
-                options.MaxSpansPerTrace);
+                options.MaxSpansPerTrace
+            );
 
             // Isolated content root per harness: the store caches the override file, so sharing a
             // directory would let one test's headers leak into the next one's status.
-            var authRoot = Path.Combine(Path.GetTempPath(), "yarp-tracing-auth-" + Guid.NewGuid().ToString("N"));
+            var authRoot = Path.Combine(
+                Path.GetTempPath(),
+                "yarp-tracing-auth-" + Guid.NewGuid().ToString("N")
+            );
             var authStore = new TracingAuthStore(authRoot, NullLogger<TracingAuthStore>.Instance);
 
             var host = new GatewayTracingHost(
@@ -279,12 +297,14 @@ public class TracingSamplerAndServiceTests
                 buffer,
                 authStore,
                 Options.Create(new Aneiang.Yarp.Dashboard.Infrastructure.DashboardOptions()),
-                NullLogger<GatewayTracingHost>.Instance);
+                NullLogger<GatewayTracingHost>.Instance
+            );
             return new Harness(
                 options,
                 host,
                 new GatewayTracingService(options, sampler, buffer, host, authStore),
-                authRoot);
+                authRoot
+            );
         }
 
         public async ValueTask DisposeAsync()

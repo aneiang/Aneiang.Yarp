@@ -33,7 +33,9 @@ public sealed class DemoPlaygroundMiddleware
     /// <summary>静默：什么都不做，用来对比「配置在、但我不介入」。</summary>
     public const string ModeSilent = "silent";
 
-    private static readonly JsonSerializerOptions ConfigJsonOptions = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions ConfigJsonOptions = new(
+        JsonSerializerDefaults.Web
+    );
 
     /// <summary>
     /// echo 用的序列化选项。默认的 Web 选项会把中文转成 \uXXXX，回显里全是转义序列就没法读了；
@@ -42,14 +44,19 @@ public sealed class DemoPlaygroundMiddleware
     private static readonly JsonSerializerOptions EchoJsonOptions = new(JsonSerializerDefaults.Web)
     {
         WriteIndented = true,
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
     /// <summary>同上，不缩进。</summary>
-    private static readonly JsonSerializerOptions EchoCompactJsonOptions = new(EchoJsonOptions) { WriteIndented = false };
+    private static readonly JsonSerializerOptions EchoCompactJsonOptions = new(EchoJsonOptions)
+    {
+        WriteIndented = false,
+    };
 
     /// <summary>已经打过一次日志的路由，避免每请求一行。</summary>
-    private readonly ConcurrentDictionary<string, byte> _announced = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, byte> _announced = new(
+        StringComparer.OrdinalIgnoreCase
+    );
 
     private readonly RequestDelegate _next;
     private readonly ILogger<DemoPlaygroundMiddleware> _logger;
@@ -59,7 +66,8 @@ public sealed class DemoPlaygroundMiddleware
     public DemoPlaygroundMiddleware(
         RequestDelegate next,
         ILogger<DemoPlaygroundMiddleware> logger,
-        IGatewaySnapshotPublisher snapshots)
+        IGatewaySnapshotPublisher snapshots
+    )
     {
         _next = next;
         _logger = logger;
@@ -70,7 +78,10 @@ public sealed class DemoPlaygroundMiddleware
     public async Task InvokeAsync(HttpContext context)
     {
         var routeId = context.Features.Get<IReverseProxyFeature>()?.Route?.Config?.RouteId;
-        if (string.IsNullOrEmpty(routeId) || !TryGetConfig(routeId, out var bindingId, out var config))
+        if (
+            string.IsNullOrEmpty(routeId)
+            || !TryGetConfig(routeId, out var bindingId, out var config)
+        )
         {
             await _next(context);
             return;
@@ -133,12 +144,18 @@ public sealed class DemoPlaygroundMiddleware
 
             try
             {
-                config = JsonSerializer.Deserialize<DemoPlaygroundConfig>(binding.ConfigJson, ConfigJsonOptions)
-                    ?? new DemoPlaygroundConfig();
+                config = JsonSerializer.Deserialize<DemoPlaygroundConfig>(
+                    binding.ConfigJson,
+                    ConfigJsonOptions
+                ) ?? new DemoPlaygroundConfig();
             }
             catch (JsonException exception)
             {
-                _logger.LogWarning(exception, "demo-playground: ignoring unreadable config on route {RouteId}", routeId);
+                _logger.LogWarning(
+                    exception,
+                    "demo-playground: ignoring unreadable config on route {RouteId}",
+                    routeId
+                );
                 config = new DemoPlaygroundConfig();
             }
 
@@ -159,7 +176,10 @@ public sealed class DemoPlaygroundMiddleware
         var path = context.Request.Path.Value ?? string.Empty;
         foreach (var prefix in config.SkipPaths)
         {
-            if (!string.IsNullOrWhiteSpace(prefix) && path.StartsWith(prefix.Trim(), StringComparison.OrdinalIgnoreCase))
+            if (
+                !string.IsNullOrWhiteSpace(prefix)
+                && path.StartsWith(prefix.Trim(), StringComparison.OrdinalIgnoreCase)
+            )
                 return true;
         }
 
@@ -167,8 +187,7 @@ public sealed class DemoPlaygroundMiddleware
     }
 
     /// <summary>0 表示全量生效；1-100 表示按比例抽样，用来观察「只有一部分流量被改动」。</summary>
-    private static bool IsSampled(int percent) =>
-        percent <= 0 || Random.Shared.Next(100) < percent;
+    private static bool IsSampled(int percent) => percent <= 0 || Random.Shared.Next(100) < percent;
 
     /// <summary>人为延时；客户端先走了就不必再继续，已经没人接收响应了。</summary>
     private async Task<bool> DelayAsync(HttpContext context, int milliseconds)
@@ -180,7 +199,10 @@ public sealed class DemoPlaygroundMiddleware
         }
         catch (OperationCanceledException)
         {
-            _logger.LogDebug("demo-playground: client aborted during a {Delay} ms delay", milliseconds);
+            _logger.LogDebug(
+                "demo-playground: client aborted during a {Delay} ms delay",
+                milliseconds
+            );
             return false;
         }
     }
@@ -208,19 +230,31 @@ public sealed class DemoPlaygroundMiddleware
                 // 头名称由使用者填写，写错不能把整个响应打掉：跳过并记一条调试日志。
                 headers[entry.Name.Trim()] = entry.Value ?? string.Empty;
             }
-            catch (Exception exception) when (exception is ArgumentException or InvalidOperationException)
+            catch (Exception exception)
+                when (exception is ArgumentException or InvalidOperationException)
             {
-                _logger.LogDebug(exception, "demo-playground: skipped response header '{HeaderName}'", entry.Name);
+                _logger.LogDebug(
+                    exception,
+                    "demo-playground: skipped response header '{HeaderName}'",
+                    entry.Name
+                );
             }
         }
     }
 
     /// <summary>回显模式：把插件真正读到的配置原样返回，用来对照面板里存了什么。</summary>
-    private async Task WriteEchoAsync(HttpContext context, string routeId, string bindingId, DemoPlaygroundConfig config)
+    private async Task WriteEchoAsync(
+        HttpContext context,
+        string routeId,
+        string bindingId,
+        DemoPlaygroundConfig config
+    )
     {
         ApplyHeaders(context, routeId, config);
 
-        context.Response.StatusCode = config.Echo.StatusCode is >= 200 and <= 599 ? config.Echo.StatusCode : StatusCodes.Status200OK;
+        context.Response.StatusCode = config.Echo.StatusCode is >= 200 and <= 599
+            ? config.Echo.StatusCode
+            : StatusCodes.Status200OK;
         context.Response.ContentType = "application/json; charset=utf-8";
 
         var payload = new
@@ -229,12 +263,16 @@ public sealed class DemoPlaygroundMiddleware
             route = routeId,
             binding = bindingId,
             note = "这段 JSON 就是插件从网关快照里读到的绑定配置；改完配置刷新即可看到变化。",
-            config
+            config,
         };
 
         await context.Response.WriteAsync(
-            JsonSerializer.Serialize(payload, config.Echo.Pretty ? EchoJsonOptions : EchoCompactJsonOptions),
-            context.RequestAborted);
+            JsonSerializer.Serialize(
+                payload,
+                config.Echo.Pretty ? EchoJsonOptions : EchoCompactJsonOptions
+            ),
+            context.RequestAborted
+        );
     }
 
     /// <summary>每条路由第一次命中时记一条信息级日志，后面降为调试级。</summary>
@@ -244,7 +282,12 @@ public sealed class DemoPlaygroundMiddleware
         {
             _logger.LogInformation(
                 "demo-playground active on route {RouteId} (binding {BindingId}): mode={Mode}, delay={Delay} ms, sample={Sample}%",
-                routeId, bindingId, config.Mode, config.DelayMs, config.SamplePercent);
+                routeId,
+                bindingId,
+                config.Mode,
+                config.DelayMs,
+                config.SamplePercent
+            );
         }
         else
         {

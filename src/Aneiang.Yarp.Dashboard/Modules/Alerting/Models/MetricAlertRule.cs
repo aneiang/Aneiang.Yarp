@@ -21,7 +21,7 @@ public enum MetricAlertKind
     LatencyP99 = 1,
 
     /// <summary>How many circuit breakers are currently open within the rule's scope.</summary>
-    CircuitOpen = 2
+    CircuitOpen = 2,
 }
 
 /// <summary>How narrowly a rule looks at the traffic.</summary>
@@ -35,7 +35,7 @@ public enum AlertScopeKind
     Cluster = 1,
 
     /// <summary>One route.</summary>
-    Route = 2
+    Route = 2,
 }
 
 /// <summary>Severity, mapped onto the three tiers the notification channels actually render.</summary>
@@ -50,7 +50,7 @@ public enum AlertSeverity
 {
     Info = 0,
     Warning = 1,
-    Critical = 2
+    Critical = 2,
 }
 
 /// <summary>Lifecycle of one rule's current breach.</summary>
@@ -68,7 +68,7 @@ public enum AlertIncidentState
     Firing = 1,
 
     /// <summary>Recovered (or the rule went away). Kept for history.</summary>
-    Resolved = 2
+    Resolved = 2,
 }
 
 /// <summary>

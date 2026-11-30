@@ -15,7 +15,10 @@ internal sealed class BackgroundHostedServiceWrapper : IHostedService
     private readonly string _innerName;
     private Task? _backgroundTask;
 
-    public BackgroundHostedServiceWrapper(IHostedService inner, ILogger<BackgroundHostedServiceWrapper> logger)
+    public BackgroundHostedServiceWrapper(
+        IHostedService inner,
+        ILogger<BackgroundHostedServiceWrapper> logger
+    )
     {
         _inner = inner;
         _logger = logger;
@@ -24,17 +27,20 @@ internal sealed class BackgroundHostedServiceWrapper : IHostedService
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
-        _backgroundTask = Task.Run(async () =>
-        {
-            try
+        _backgroundTask = Task.Run(
+            async () =>
             {
-                await _inner.StartAsync(cancellationToken).ConfigureAwait(false);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "{ServiceName} background startup failed", _innerName);
-            }
-        }, cancellationToken);
+                try
+                {
+                    await _inner.StartAsync(cancellationToken).ConfigureAwait(false);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "{ServiceName} background startup failed", _innerName);
+                }
+            },
+            cancellationToken
+        );
 
         return Task.CompletedTask;
     }
@@ -46,7 +52,10 @@ internal sealed class BackgroundHostedServiceWrapper : IHostedService
             await _inner.StopAsync(cancellationToken).ConfigureAwait(false);
             if (_backgroundTask != null)
             {
-                try { await _backgroundTask.WaitAsync(cancellationToken).ConfigureAwait(false); }
+                try
+                {
+                    await _backgroundTask.WaitAsync(cancellationToken).ConfigureAwait(false);
+                }
                 catch (OperationCanceledException) { }
             }
         }

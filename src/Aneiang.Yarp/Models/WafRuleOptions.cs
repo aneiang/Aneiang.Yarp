@@ -130,7 +130,7 @@ public sealed class WafBodyInspectionOptions
         "application/json",
         "application/x-www-form-urlencoded",
         "application/xml",
-        "application/graphql"
+        "application/graphql",
     ];
 
     /// <summary>Inspect requests with no <c>Content-Type</c> at all. Off by default: the format is unknown, so nothing can be validated.</summary>

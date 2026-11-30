@@ -29,7 +29,8 @@ public sealed partial class EnvironmentsController : ControllerBase
         GatewayEnvironmentRegistry registry,
         IDynamicYarpConfigService dynamicConfig,
         EnvironmentPromotionService promotion,
-        ILogger<EnvironmentsController> logger)
+        ILogger<EnvironmentsController> logger
+    )
     {
         _registry = registry;
         _dynamicConfig = dynamicConfig;
@@ -43,23 +44,29 @@ public sealed partial class EnvironmentsController : ControllerBase
     {
         var current = _registry.CurrentEnvironment;
 
-        return Ok(new
-        {
-            code = 200,
-            data = new
+        return Ok(
+            new
             {
-                runtime = _registry.RuntimeEnvironment,
-                current,
-                isEditingRuntime = _registry.IsEditingRuntime,
-                multiEnvironment = _registry.Environments.Count > 1,
-                environments = _registry.Environments.Select(e => new
+                code = 200,
+                data = new
                 {
-                    name = e.Name,
-                    isRuntime = e.IsRuntime,
-                    isCurrent = string.Equals(e.Name, current, StringComparison.OrdinalIgnoreCase)
-                })
+                    runtime = _registry.RuntimeEnvironment,
+                    current,
+                    isEditingRuntime = _registry.IsEditingRuntime,
+                    multiEnvironment = _registry.Environments.Count > 1,
+                    environments = _registry.Environments.Select(e => new
+                    {
+                        name = e.Name,
+                        isRuntime = e.IsRuntime,
+                        isCurrent = string.Equals(
+                            e.Name,
+                            current,
+                            StringComparison.OrdinalIgnoreCase
+                        ),
+                    }),
+                },
             }
-        });
+        );
     }
 
     /// <summary>
@@ -67,7 +74,10 @@ public sealed partial class EnvironmentsController : ControllerBase
     /// publishes it only when the target is the runtime environment.
     /// </summary>
     [HttpPost("switch")]
-    public async Task<IActionResult> Switch([FromBody] SwitchEnvironmentRequest request, CancellationToken ct)
+    public async Task<IActionResult> Switch(
+        [FromBody] SwitchEnvironmentRequest request,
+        CancellationToken ct
+    )
     {
         if (request is null || string.IsNullOrWhiteSpace(request.Environment))
             return BadRequest(new { code = 400, message = "environment is required" });
@@ -76,19 +86,21 @@ public sealed partial class EnvironmentsController : ControllerBase
         {
             var result = await _dynamicConfig.SwitchEnvironmentAsync(request.Environment, ct);
 
-            return Ok(new
-            {
-                code = 200,
-                data = new
+            return Ok(
+                new
                 {
-                    previous = result.PreviousEnvironment,
-                    current = result.CurrentEnvironment,
-                    runtime = result.RuntimeEnvironment,
-                    published = result.Published,
-                    routeCount = result.RouteCount,
-                    clusterCount = result.ClusterCount
+                    code = 200,
+                    data = new
+                    {
+                        previous = result.PreviousEnvironment,
+                        current = result.CurrentEnvironment,
+                        runtime = result.RuntimeEnvironment,
+                        published = result.Published,
+                        routeCount = result.RouteCount,
+                        clusterCount = result.ClusterCount,
+                    },
                 }
-            });
+            );
         }
         catch (ArgumentException ex)
         {
@@ -97,12 +109,19 @@ public sealed partial class EnvironmentsController : ControllerBase
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to switch environment to {Environment}", request.Environment);
-            return StatusCode(500, new
-            {
-                code = 500,
-                message = "The environment store could not be read. The editing view was left unchanged."
-            });
+            _logger.LogError(
+                ex,
+                "Failed to switch environment to {Environment}",
+                request.Environment
+            );
+            return StatusCode(
+                500,
+                new
+                {
+                    code = 500,
+                    message = "The environment store could not be read. The editing view was left unchanged.",
+                }
+            );
         }
     }
 }
@@ -128,10 +147,20 @@ public sealed partial class EnvironmentsController
     /// The change a promotion would make, source → target. Read-only, no token, safe to call as often as the UI likes.
     /// </summary>
     [HttpGet("diff")]
-    public async Task<IActionResult> Diff([FromQuery] string? source, [FromQuery] string? target, CancellationToken ct)
+    public async Task<IActionResult> Diff(
+        [FromQuery] string? source,
+        [FromQuery] string? target,
+        CancellationToken ct
+    )
     {
         if (_registry.Environments.Count < 2)
-            return BadRequest(new { code = 400, message = "Only one environment is configured; there is nothing to compare." });
+            return BadRequest(
+                new
+                {
+                    code = 400,
+                    message = "Only one environment is configured; there is nothing to compare.",
+                }
+            );
 
         try
         {
@@ -152,14 +181,26 @@ public sealed partial class EnvironmentsController
     /// Validates the change and returns a single-use token. Nothing is written.
     /// </summary>
     [HttpPost("promote/prepare")]
-    public async Task<IActionResult> PreparePromotion([FromBody] PreparePromotionRequest request, CancellationToken ct)
+    public async Task<IActionResult> PreparePromotion(
+        [FromBody] PreparePromotionRequest request,
+        CancellationToken ct
+    )
     {
         if (_registry.Environments.Count < 2)
-            return BadRequest(new { code = 400, message = "Only one environment is configured; there is nothing to promote." });
+            return BadRequest(
+                new
+                {
+                    code = 400,
+                    message = "Only one environment is configured; there is nothing to promote.",
+                }
+            );
 
         try
         {
-            var prepared = await _promotion.PrepareAsync(request ?? new PreparePromotionRequest(), ct);
+            var prepared = await _promotion.PrepareAsync(
+                request ?? new PreparePromotionRequest(),
+                ct
+            );
             return Ok(new { code = 200, data = prepared });
         }
         catch (PromotionException ex)
@@ -177,25 +218,30 @@ public sealed partial class EnvironmentsController
     /// environment, publishes the result.
     /// </summary>
     [HttpPost("promote/apply")]
-    public async Task<IActionResult> ApplyPromotion([FromBody] ApplyPromotionRequest request, CancellationToken ct)
+    public async Task<IActionResult> ApplyPromotion(
+        [FromBody] ApplyPromotionRequest request,
+        CancellationToken ct
+    )
     {
         try
         {
             var clientIp = HttpContext.Connection.RemoteIpAddress?.ToString();
             var result = await _promotion.ApplyAsync(request?.Token ?? string.Empty, clientIp, ct);
 
-            return Ok(new
-            {
-                code = 200,
-                data = new
+            return Ok(
+                new
                 {
-                    source = result.Source,
-                    target = result.Target,
-                    routes = result.Routes,
-                    clusters = result.Clusters,
-                    published = result.Published
+                    code = 200,
+                    data = new
+                    {
+                        source = result.Source,
+                        target = result.Target,
+                        routes = result.Routes,
+                        clusters = result.Clusters,
+                        published = result.Published,
+                    },
                 }
-            });
+            );
         }
         catch (PromotionException ex)
         {

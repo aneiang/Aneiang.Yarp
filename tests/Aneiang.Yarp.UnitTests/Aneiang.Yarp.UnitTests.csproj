@@ -1,5 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-
   <PropertyGroup>
     <!--
       Two runtimes, on purpose: net9.0 proves the net9.0 asset of every library still behaves, and
@@ -30,5 +29,4 @@
   <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
-
 </Project>

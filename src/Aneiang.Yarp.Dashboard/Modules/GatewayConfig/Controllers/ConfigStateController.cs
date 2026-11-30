@@ -28,16 +28,18 @@ public class ConfigStateController : ControllerBase
     {
         var config = _config.GetDynamicConfig();
 
-        return Ok(new
-        {
-            code = 200,
-            data = new
+        return Ok(
+            new
             {
-                version = config?.Version ?? 0,
-                lastModified = config?.LastModified,
-                routes = _config.GetRoutes().Count,
-                clusters = _config.GetClusters().Count
+                code = 200,
+                data = new
+                {
+                    version = config?.Version ?? 0,
+                    lastModified = config?.LastModified,
+                    routes = _config.GetRoutes().Count,
+                    clusters = _config.GetClusters().Count,
+                },
             }
-        });
+        );
     }
 }

@@ -1,18 +1,18 @@
+using System.Buffers;
+using System.Text.Json;
+using Aneiang.Yarp.Infrastructure.Middleware;
+using Aneiang.Yarp.Infrastructure.Resilience;
+using Aneiang.Yarp.Infrastructure.State;
+using Aneiang.Yarp.Plugin.Retry;
+using Aneiang.Yarp.Plugins;
+using Aneiang.Yarp.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Aneiang.Yarp.Infrastructure.Middleware;
-using Aneiang.Yarp.Plugins;
-using Aneiang.Yarp.Infrastructure.State;
-using Aneiang.Yarp.Infrastructure.Resilience;
-using System.Buffers;
-using System.Text.Json;
-using Aneiang.Yarp.Plugin.Retry;
-using Aneiang.Yarp.Services;
 using Microsoft.IO;
 using Yarp.ReverseProxy.Configuration;
-using Yarp.ReverseProxy.Model;
 using Yarp.ReverseProxy.Health;
+using Yarp.ReverseProxy.Model;
 
 namespace Aneiang.Yarp.Plugin.Retry;
 
@@ -20,7 +20,7 @@ namespace Aneiang.Yarp.Plugin.Retry;
 /// Request retry middleware for failed proxy requests.
 /// Retries 502/503/504 responses with exponential backoff + jitter.
 /// Supports cross-destination retry and circuit-breaker awareness.
-/// 
+///
 /// Memory optimization (v2.4): Uses RecyclableMemoryStream for request/response
 /// body buffering in retry loop — eliminates LOH fragmentation from repeated
 /// MemoryStream allocations. Also fixes ArrayPool.Rent + .ToArray() contradiction
@@ -35,9 +35,14 @@ public sealed class RequestRetryMiddleware : GatewayMiddlewareBase
     private readonly ICircuitStateStore _circuitStore;
     private readonly IDestinationCandidateCoordinator _destinationCoordinator;
 
-    private static readonly HashSet<string> NonIdempotentMethods = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly HashSet<string> NonIdempotentMethods = new(
+        StringComparer.OrdinalIgnoreCase
+    )
     {
-        "POST", "PATCH", "PUT", "DELETE"
+        "POST",
+        "PATCH",
+        "PUT",
+        "DELETE",
     };
 
     public RequestRetryMiddleware(
@@ -49,7 +54,8 @@ public sealed class RequestRetryMiddleware : GatewayMiddlewareBase
         ICircuitStateStore circuitStore,
         IDestinationCandidateCoordinator destinationCoordinator,
         GatewayPluginExecutionPlanProvider executionPlans,
-        IDynamicYarpConfigService? yarpConfig = null)
+        IDynamicYarpConfigService? yarpConfig = null
+    )
         : base(next, dashOptions, pluginManager, yarpConfig)
     {
         _logger = logger;
@@ -84,7 +90,9 @@ public sealed class RequestRetryMiddleware : GatewayMiddlewareBase
             return;
         }
 
-        if (!retryConfig.RetryNonIdempotent && NonIdempotentMethods.Contains(context.Request.Method))
+        if (
+            !retryConfig.RetryNonIdempotent && NonIdempotentMethods.Contains(context.Request.Method)
+        )
         {
             await Next(context);
             return;
@@ -114,10 +122,13 @@ public sealed class RequestRetryMiddleware : GatewayMiddlewareBase
                     var candidates = await _destinationCoordinator.ApplyAsync(
                         context,
                         excludeAttempted: attempt > 0 && retryConfig.UseDifferentDestination,
-                        context.RequestAborted);
+                        context.RequestAborted
+                    );
                     if (candidates.Count == 0)
                     {
-                        _logger.LogDebug("No healthy, closed, untried destination is available for retry");
+                        _logger.LogDebug(
+                            "No healthy, closed, untried destination is available for retry"
+                        );
                         break;
                     }
                 }
@@ -125,27 +136,40 @@ public sealed class RequestRetryMiddleware : GatewayMiddlewareBase
                 // Restore request body from pooled buffer for each retry attempt
                 if (requestBodyBuffer != null)
                 {
-                    context.Request.Body = new MemoryStream(requestBodyBuffer, 0, requestBodyLength, writable: false);
+                    context.Request.Body = new MemoryStream(
+                        requestBodyBuffer,
+                        0,
+                        requestBodyLength,
+                        writable: false
+                    );
                     context.Request.ContentLength = requestBodyLength;
                 }
 
                 var originalResponseBody = context.Response.Body;
                 activeOriginalResponseBody = originalResponseBody;
-                using var responseStream = _memoryStreamManager.GetStream("RequestRetry-ResponseBody");
+                using var responseStream = _memoryStreamManager.GetStream(
+                    "RequestRetry-ResponseBody"
+                );
                 context.Response.Body = responseStream;
 
                 Exception? attemptException = null;
-                using var attemptTimeout = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted);
-                attemptTimeout.CancelAfter(TimeSpan.FromSeconds(Math.Clamp(retryConfig.TimeoutSeconds, 1, 300)));
+                using var attemptTimeout = CancellationTokenSource.CreateLinkedTokenSource(
+                    context.RequestAborted
+                );
+                attemptTimeout.CancelAfter(
+                    TimeSpan.FromSeconds(Math.Clamp(retryConfig.TimeoutSeconds, 1, 300))
+                );
                 var originalRequestAborted = context.RequestAborted;
                 context.RequestAborted = attemptTimeout.Token;
                 try
                 {
                     await Next(context);
                 }
-                catch (Exception ex) when (retryConfig.RetryOnExceptions &&
-                                           attempt < retryConfig.MaxRetries &&
-                                           !originalRequestAborted.IsCancellationRequested)
+                catch (Exception ex)
+                    when (retryConfig.RetryOnExceptions
+                        && attempt < retryConfig.MaxRetries
+                        && !originalRequestAborted.IsCancellationRequested
+                    )
                 {
                     attemptException = ex;
                 }
@@ -159,30 +183,48 @@ public sealed class RequestRetryMiddleware : GatewayMiddlewareBase
                 lastStatusCode = attemptException is null ? context.Response.StatusCode : null;
                 var attemptedDestination = proxyFeature?.ProxiedDestination;
                 _destinationCoordinator.MarkAttempted(context, attemptedDestination);
-                if (attemptedDestination is not null && !string.IsNullOrEmpty(clusterId) &&
-                    _executionPlans.Current.CircuitBreakerByCluster.TryGetValue(clusterId, out var circuitConfig) &&
-                    circuitConfig.Enabled)
+                if (
+                    attemptedDestination is not null
+                    && !string.IsNullOrEmpty(clusterId)
+                    && _executionPlans.Current.CircuitBreakerByCluster.TryGetValue(
+                        clusterId,
+                        out var circuitConfig
+                    )
+                    && circuitConfig.Enabled
+                )
                 {
                     _circuitStore.RecordOutcome(
                         clusterId,
                         attemptedDestination.DestinationId,
-                        attemptException is not null || retryConfig.StatusCodes.Contains(context.Response.StatusCode),
-                        config: circuitConfig);
+                        attemptException is not null
+                            || retryConfig.StatusCodes.Contains(context.Response.StatusCode),
+                        config: circuitConfig
+                    );
                 }
 
-                var shouldRetry = attempt < retryConfig.MaxRetries &&
-                                  (attemptException is not null || retryConfig.StatusCodes.Contains(context.Response.StatusCode));
+                var shouldRetry =
+                    attempt < retryConfig.MaxRetries
+                    && (
+                        attemptException is not null
+                        || retryConfig.StatusCodes.Contains(context.Response.StatusCode)
+                    );
                 if (shouldRetry)
                 {
                     attempt++;
                     var baseDelay = retryConfig.BackoffBaseMs * (1 << (attempt - 1));
-                    var jitter = retryConfig.JitterMs > 0 ? Random.Shared.Next(retryConfig.JitterMs) : 0;
+                    var jitter =
+                        retryConfig.JitterMs > 0 ? Random.Shared.Next(retryConfig.JitterMs) : 0;
                     var delayMs = baseDelay + jitter;
 
                     _logger.LogWarning(
                         "Retry {Attempt}/{MaxRetries} for {Method} {Path} (status {StatusCode}, delay {Delay}ms)",
-                        attempt, retryConfig.MaxRetries, context.Request.Method, context.Request.Path,
-                        context.Response.StatusCode, delayMs);
+                        attempt,
+                        retryConfig.MaxRetries,
+                        context.Request.Method,
+                        context.Request.Path,
+                        context.Response.StatusCode,
+                        delayMs
+                    );
 
                     context.Response.Body = originalResponseBody;
                     activeOriginalResponseBody = null;
@@ -193,7 +235,9 @@ public sealed class RequestRetryMiddleware : GatewayMiddlewareBase
                     {
                         _logger.LogDebug(
                             "Cross-destination retry requested for {Method} {Path}; shared destination health is left unchanged",
-                            context.Request.Method, context.Request.Path);
+                            context.Request.Method,
+                            context.Request.Path
+                        );
                     }
 
                     try
@@ -202,8 +246,11 @@ public sealed class RequestRetryMiddleware : GatewayMiddlewareBase
                     }
                     catch (OperationCanceledException)
                     {
-                        _logger.LogDebug("Retry cancelled by client disconnect for {Method} {Path}",
-                            context.Request.Method, context.Request.Path);
+                        _logger.LogDebug(
+                            "Retry cancelled by client disconnect for {Method} {Path}",
+                            context.Request.Method,
+                            context.Request.Path
+                        );
                         break;
                     }
                     continue;
@@ -228,7 +275,11 @@ public sealed class RequestRetryMiddleware : GatewayMiddlewareBase
                 {
                     _logger.LogInformation(
                         "Request succeeded on attempt {Attempt} for {Method} {Path} (status {StatusCode})",
-                        attempt + 1, context.Request.Method, context.Request.Path, context.Response.StatusCode);
+                        attempt + 1,
+                        context.Request.Method,
+                        context.Request.Path,
+                        context.Response.StatusCode
+                    );
                 }
 
                 break;
@@ -248,7 +299,6 @@ public sealed class RequestRetryMiddleware : GatewayMiddlewareBase
     /// <summary>Maximum request body size for retry buffering. Prevents OOM from large uploads.</summary>
     private const int MaxRetryBodySizeBytes = 1024 * 1024; // 1MB hard limit
 
-
     /// <summary>
     /// Read request body into a pooled buffer, returning the buffer and length directly.
     /// Memory optimization (v2.4): No .ToArray() — stores pooled buffer + length marker.
@@ -263,8 +313,11 @@ public sealed class RequestRetryMiddleware : GatewayMiddlewareBase
         // Hard size limit — prevents OOM on multi-GB uploads
         if (request.ContentLength > MaxRetryBodySizeBytes)
         {
-            _logger.LogDebug("Request body ({Size} bytes) exceeds retry buffer limit ({Limit} bytes), skipping retry",
-                request.ContentLength, MaxRetryBodySizeBytes);
+            _logger.LogDebug(
+                "Request body ({Size} bytes) exceeds retry buffer limit ({Limit} bytes), skipping retry",
+                request.ContentLength,
+                MaxRetryBodySizeBytes
+            );
             return default;
         }
 
@@ -275,10 +328,17 @@ public sealed class RequestRetryMiddleware : GatewayMiddlewareBase
         {
             int read = 0;
             int bytesRead;
-            while ((bytesRead = await request.Body.ReadAsync(buffer.AsMemory(read, (int)request.ContentLength - read))) > 0)
+            while (
+                (
+                    bytesRead = await request.Body.ReadAsync(
+                        buffer.AsMemory(read, (int)request.ContentLength - read)
+                    )
+                ) > 0
+            )
             {
                 read += bytesRead;
-                if (read > MaxRetryBodySizeBytes) break;
+                if (read > MaxRetryBodySizeBytes)
+                    break;
             }
             // Reset position for downstream middleware
             request.Body.Position = 0;
@@ -310,16 +370,20 @@ public sealed class RequestRetryMiddleware : GatewayMiddlewareBase
     private bool TryParseRetryConfig(string routeId, out ParsedRetryConfig config)
     {
         config = null!;
-        if (!_executionPlans.Current.RetryByRoute.TryGetValue(routeId, out var configured) || !configured.Enabled)
+        if (
+            !_executionPlans.Current.RetryByRoute.TryGetValue(routeId, out var configured)
+            || !configured.Enabled
+        )
             return false;
 
         const int retryCapacity = 5;
         var delayCapacity = Math.Max(0, configured.BackoffBaseMs);
         var jitterCapacity = Math.Max(0, configured.BackoffJitterMs);
-        var statusCodes = configured.RetryOnStatusCodes
-            .Where(code => code is >= 100 and <= 599)
+        var statusCodes = configured
+            .RetryOnStatusCodes.Where(code => code is >= 100 and <= 599)
             .ToHashSet();
-        if (statusCodes.Count == 0) return false;
+        if (statusCodes.Count == 0)
+            return false;
 
         config = new ParsedRetryConfig(
             true,
@@ -330,7 +394,8 @@ public sealed class RequestRetryMiddleware : GatewayMiddlewareBase
             configured.RetryOnExceptions,
             configured.UseDifferentDestination,
             configured.RetryNonIdempotent,
-            statusCodes);
+            statusCodes
+        );
         return true;
     }
 
@@ -343,5 +408,6 @@ public sealed class RequestRetryMiddleware : GatewayMiddlewareBase
         bool RetryOnExceptions,
         bool UseDifferentDestination,
         bool RetryNonIdempotent,
-        HashSet<int> StatusCodes);
+        HashSet<int> StatusCodes
+    );
 }

@@ -34,7 +34,8 @@ public sealed class WebhookSettingsController : ControllerBase
         IServiceProvider services,
         IConfiguration configuration,
         ISecurityAuditWriter audit,
-        ILogger<WebhookSettingsController> logger)
+        ILogger<WebhookSettingsController> logger
+    )
     {
         _webhooks = webhooks;
         _dispatcher = dispatcher;
@@ -57,9 +58,7 @@ public sealed class WebhookSettingsController : ControllerBase
         var data = new Dictionary<string, object>();
         foreach (var (platform, endpoints) in settings.Platforms)
         {
-            data[platform] = endpoints
-                .Select(e => new { url = e.Url, secret = e.Secret })
-                .ToList();
+            data[platform] = endpoints.Select(e => new { url = e.Url, secret = e.Secret }).ToList();
         }
         // Always include known platforms so the UI can render empty cards.
         foreach (var platform in WebhookPlatforms.All)
@@ -82,7 +81,10 @@ public sealed class WebhookSettingsController : ControllerBase
 
     // POST api/webhook/settings
     [HttpPost("settings")]
-    public async Task<IActionResult> SaveSettings([FromBody] WebhookSettingsSaveRequest request, CancellationToken ct)
+    public async Task<IActionResult> SaveSettings(
+        [FromBody] WebhookSettingsSaveRequest request,
+        CancellationToken ct
+    )
     {
         if (request is null)
             return BadRequest(new { code = 400, message = "Invalid request body" });
@@ -96,18 +98,22 @@ public sealed class WebhookSettingsController : ControllerBase
                 .ToList(),
             CooldownSeconds = Math.Clamp(request.CooldownSeconds ?? 60, 0, 3600),
             RetryCount = Math.Clamp(request.RetryCount ?? 2, 0, 5),
-            TimeoutSeconds = Math.Clamp(request.TimeoutSeconds ?? 10, 3, 60)
+            TimeoutSeconds = Math.Clamp(request.TimeoutSeconds ?? 10, 3, 60),
         };
 
-        foreach (var (platform, platformInput) in request.Platforms ?? new Dictionary<string, WebhookPlatformInput>())
+        foreach (
+            var (platform, platformInput) in request.Platforms
+                ?? new Dictionary<string, WebhookPlatformInput>()
+        )
         {
-            if (string.IsNullOrWhiteSpace(platform)) continue;
+            if (string.IsNullOrWhiteSpace(platform))
+                continue;
 
             var endpoints = (platformInput?.Endpoints ?? [])
                 .Select(e => new WebhookEndpointConfig
                 {
                     Url = (e.Url ?? string.Empty).Trim(),
-                    Secret = string.IsNullOrWhiteSpace(e.Secret) ? null : e.Secret!.Trim()
+                    Secret = string.IsNullOrWhiteSpace(e.Secret) ? null : e.Secret!.Trim(),
                 })
                 .Where(e => e.Url.Length > 0)
                 .GroupBy(e => e.Url, StringComparer.OrdinalIgnoreCase) // dedupe
@@ -119,9 +125,13 @@ public sealed class WebhookSettingsController : ControllerBase
                 settings.Platforms[platform.Trim()] = endpoints;
         }
 
-        foreach (var (platform, events) in request.PlatformEvents ?? new Dictionary<string, List<string>>())
+        foreach (
+            var (platform, events) in request.PlatformEvents
+                ?? new Dictionary<string, List<string>>()
+        )
         {
-            if (string.IsNullOrWhiteSpace(platform)) continue;
+            if (string.IsNullOrWhiteSpace(platform))
+                continue;
             // Empty lists are meaningful: an explicit "subscribe to nothing" that
             // overrides the global fallback (EnabledEvents).
             settings.PlatformEvents[platform.Trim()] = (events ?? [])
@@ -132,13 +142,17 @@ public sealed class WebhookSettingsController : ControllerBase
         }
 
         var refusal = ValidateTargets(settings);
-        if (refusal is not null) return BadRequest(new { code = 400, message = refusal });
+        if (refusal is not null)
+            return BadRequest(new { code = 400, message = refusal });
 
         await _webhooks.SaveSettingsAsync(settings, ct);
         AuditTargetsChanged(settings);
         _logger.LogInformation(
             "Webhook settings saved: {PlatformCount} platform(s), {EventCount} global event(s), {PlatformEventCount} platform subscription(s)",
-            settings.Platforms.Count, settings.EnabledEvents.Count, settings.PlatformEvents.Count);
+            settings.Platforms.Count,
+            settings.EnabledEvents.Count,
+            settings.PlatformEvents.Count
+        );
 
         return Ok(new { code = 200, data = new { saved = true } });
     }
@@ -147,7 +161,10 @@ public sealed class WebhookSettingsController : ControllerBase
     // Saves a single platform's endpoints (per-platform save on the notification page).
     // Other settings (events, cooldown, other platforms) are preserved untouched.
     [HttpPost("platform")]
-    public async Task<IActionResult> SavePlatform([FromBody] WebhookPlatformSaveRequest request, CancellationToken ct)
+    public async Task<IActionResult> SavePlatform(
+        [FromBody] WebhookPlatformSaveRequest request,
+        CancellationToken ct
+    )
     {
         if (request is null || string.IsNullOrWhiteSpace(request.Platform))
             return BadRequest(new { code = 400, message = "platform is required" });
@@ -160,7 +177,7 @@ public sealed class WebhookSettingsController : ControllerBase
             .Select(e => new WebhookEndpointConfig
             {
                 Url = (e.Url ?? string.Empty).Trim(),
-                Secret = string.IsNullOrWhiteSpace(e.Secret) ? null : e.Secret!.Trim()
+                Secret = string.IsNullOrWhiteSpace(e.Secret) ? null : e.Secret!.Trim(),
             })
             .Where(e => e.Url.Length > 0)
             .GroupBy(e => e.Url, StringComparer.OrdinalIgnoreCase) // dedupe
@@ -175,19 +192,37 @@ public sealed class WebhookSettingsController : ControllerBase
             settings.Platforms[platform] = endpoints;
 
         var refusal = ValidateTargets(settings);
-        if (refusal is not null) return BadRequest(new { code = 400, message = refusal });
+        if (refusal is not null)
+            return BadRequest(new { code = 400, message = refusal });
 
         await _webhooks.SaveSettingsAsync(settings, ct);
         AuditTargetsChanged(settings);
         _logger.LogInformation(
-            "Webhook platform '{Platform}' saved: {EndpointCount} endpoint(s)", platform, endpoints.Count);
+            "Webhook platform '{Platform}' saved: {EndpointCount} endpoint(s)",
+            platform,
+            endpoints.Count
+        );
 
-        return Ok(new { code = 200, data = new { saved = true, platform, endpoints = endpoints.Count } });
+        return Ok(
+            new
+            {
+                code = 200,
+                data = new
+                {
+                    saved = true,
+                    platform,
+                    endpoints = endpoints.Count,
+                },
+            }
+        );
     }
 
     // POST api/webhook/test
     [HttpPost("test")]
-    public async Task<IActionResult> Test([FromBody] WebhookTestRequest request, CancellationToken ct)
+    public async Task<IActionResult> Test(
+        [FromBody] WebhookTestRequest request,
+        CancellationToken ct
+    )
     {
         if (request is null || string.IsNullOrWhiteSpace(request.Platform))
             return BadRequest(new { code = 400, message = "platform is required" });
@@ -198,12 +233,12 @@ public sealed class WebhookSettingsController : ControllerBase
         if (request.Endpoints is { Count: > 0 })
         {
             // Inline test: verify endpoints staged in the UI (possibly unsaved) before persisting.
-            var endpoints = request.Endpoints
-                .Where(e => !string.IsNullOrWhiteSpace(e.Url))
+            var endpoints = request
+                .Endpoints.Where(e => !string.IsNullOrWhiteSpace(e.Url))
                 .Select(e => new WebhookEndpointConfig
                 {
                     Url = e.Url!.Trim(),
-                    Secret = string.IsNullOrWhiteSpace(e.Secret) ? null : e.Secret!.Trim()
+                    Secret = string.IsNullOrWhiteSpace(e.Secret) ? null : e.Secret!.Trim(),
                 })
                 .GroupBy(e => e.Url, StringComparer.OrdinalIgnoreCase) // dedupe
                 .Select(g => g.First())
@@ -217,52 +252,61 @@ public sealed class WebhookSettingsController : ControllerBase
             report = await _webhooks.TestPlatformAsync(platform, ct);
         }
 
-        return Ok(new
-        {
-            code = 200,
-            data = new
+        return Ok(
+            new
             {
-                report.Success,
-                report.Total,
-                report.Succeeded,
-                details = report.Details.Select(d => new
+                code = 200,
+                data = new
                 {
-                    d.Platform,
-                    url = MaskUrl(d.Url),
-                    d.Success,
-                    d.Error,
-                    d.Attempts,
-                    d.DurationMs
-                }).ToList()
+                    report.Success,
+                    report.Total,
+                    report.Succeeded,
+                    details = report
+                        .Details.Select(d => new
+                        {
+                            d.Platform,
+                            url = MaskUrl(d.Url),
+                            d.Success,
+                            d.Error,
+                            d.Attempts,
+                            d.DurationMs,
+                        })
+                        .ToList(),
+                },
             }
-        });
+        );
     }
 
     // GET api/webhook/history?limit=200
     [HttpGet("history")]
-    public async Task<IActionResult> GetHistory([FromQuery] int limit = 200, CancellationToken ct = default)
+    public async Task<IActionResult> GetHistory(
+        [FromQuery] int limit = 200,
+        CancellationToken ct = default
+    )
     {
         limit = Math.Clamp(limit, 1, 1000);
         using var scope = _services.CreateScope();
         var repo = scope.ServiceProvider.GetRequiredService<IWebhookDeliveryRecordRepository>();
         var records = await repo.GetRecentAsync(limit, ct);
 
-        return Ok(new
-        {
-            code = 200,
-            data = records.Select(r => new
+        return Ok(
+            new
             {
-                r.Id,
-                r.Platform,
-                eventType = r.EventType,
-                r.Target,
-                r.Success,
-                httpStatus = r.HttpStatusCode,
-                r.Error,
-                r.DurationMs,
-                createdAt = r.CreatedAt.ToString("yyyy-MM-dd HH:mm:ss")
-            })
-        });
+                code = 200,
+                data = records.Select(r => new
+                {
+                    r.Id,
+                    r.Platform,
+                    eventType = r.EventType,
+                    r.Target,
+                    r.Success,
+                    httpStatus = r.HttpStatusCode,
+                    r.Error,
+                    r.DurationMs,
+                    createdAt = r.CreatedAt.ToString("yyyy-MM-dd HH:mm:ss"),
+                }),
+            }
+        );
     }
 
     // DELETE api/webhook/history
@@ -296,26 +340,32 @@ public sealed class WebhookSettingsController : ControllerBase
     /// </remarks>
     private string? ValidateTargets(WebhookSettingsData settings)
     {
-        if (AllowPrivateTargets) return null;
+        if (AllowPrivateTargets)
+            return null;
 
         foreach (var (platform, endpoints) in settings.Platforms)
         {
             foreach (var endpoint in endpoints)
             {
                 var check = OutboundUrlGuard.CheckLiteral(endpoint.Url);
-                if (check.Allowed) continue;
+                if (check.Allowed)
+                    continue;
 
                 _logger.LogWarning(
                     "Webhook target refused on save: platform {Platform}, reason {Reason}",
-                    platform, check.Reason);
+                    platform,
+                    check.Reason
+                );
 
                 return check.Reason switch
                 {
-                    "scheme" => $"Only http and https are allowed ('{WebhookUrlMasker.MaskForDisplay(endpoint.Url)}').",
+                    "scheme" =>
+                        $"Only http and https are allowed ('{WebhookUrlMasker.MaskForDisplay(endpoint.Url)}').",
                     "loopback" or "private" =>
-                        $"'{WebhookUrlMasker.MaskForDisplay(endpoint.Url)}' points at a loopback or private address. " +
-                        "Set Gateway:Notifications:AllowPrivateTargets to allow an internal receiver.",
-                    _ => $"'{WebhookUrlMasker.MaskForDisplay(endpoint.Url)}' is not a valid absolute URL."
+                        $"'{WebhookUrlMasker.MaskForDisplay(endpoint.Url)}' points at a loopback or private address. "
+                            + "Set Gateway:Notifications:AllowPrivateTargets to allow an internal receiver.",
+                    _ =>
+                        $"'{WebhookUrlMasker.MaskForDisplay(endpoint.Url)}' is not a valid absolute URL.",
                 };
             }
         }
@@ -325,16 +375,23 @@ public sealed class WebhookSettingsController : ControllerBase
 
     private void AuditTargetsChanged(WebhookSettingsData settings)
     {
-        var principal = HttpContext.RequestServices.GetService<IDashboardAuthorizationService>()?
-            .ResolvePrincipal(HttpContext);
+        var principal = HttpContext
+            .RequestServices.GetService<IDashboardAuthorizationService>()
+            ?.ResolvePrincipal(HttpContext);
 
-        _audit.Write(new SecurityEvent(
-            SecurityEventType.WebhookTargetChanged,
-            Actor: principal?.Username,
-            Role: principal?.Role.ToClaimValue(),
-            ClientIp: Aneiang.Yarp.Infrastructure.ClientIpResolver.GetClientIp(HttpContext),
-            UserAgent: Request.Headers.UserAgent.ToString(),
-            Target: string.Join(",", settings.Platforms.Keys.OrderBy(k => k, StringComparer.Ordinal))));
+        _audit.Write(
+            new SecurityEvent(
+                SecurityEventType.WebhookTargetChanged,
+                Actor: principal?.Username,
+                Role: principal?.Role.ToClaimValue(),
+                ClientIp: Aneiang.Yarp.Infrastructure.ClientIpResolver.GetClientIp(HttpContext),
+                UserAgent: Request.Headers.UserAgent.ToString(),
+                Target: string.Join(
+                    ",",
+                    settings.Platforms.Keys.OrderBy(k => k, StringComparer.Ordinal)
+                )
+            )
+        );
     }
 }
 

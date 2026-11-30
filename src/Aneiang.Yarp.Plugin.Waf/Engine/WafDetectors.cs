@@ -7,7 +7,8 @@ public readonly record struct WafDetection(bool Matched, string? EventType, stri
 {
     public static WafDetection None => default;
 
-    public static WafDetection Hit(string eventType, string? details) => new(true, eventType, details);
+    public static WafDetection Hit(string eventType, string? details) =>
+        new(true, eventType, details);
 }
 
 /// <summary>
@@ -53,7 +54,8 @@ public static class WafDetectors
         | (?: \b into \s+ outfile \b )
         """,
         RegexOptions.Compiled | RegexOptions.CultureInvariant,
-        RegexTimeout);
+        RegexTimeout
+    );
 
     private static readonly Regex XssPattern = new(
         """
@@ -68,12 +70,14 @@ public static class WafDetectors
                  | animation \w+ | transition \w+ | toggle | show ) \s* =
         """,
         RegexOptions.Compiled | RegexOptions.CultureInvariant,
-        RegexTimeout);
+        RegexTimeout
+    );
 
     private static readonly Regex PathTraversalPattern = new(
         @"(?i)\.\.[\\/]|%2e%2e[\\/%]|%252e%252e|(?:^|[\\/])\.\.(?:[\\/]|$)",
         RegexOptions.Compiled | RegexOptions.CultureInvariant,
-        RegexTimeout);
+        RegexTimeout
+    );
 
     /// <summary>
     /// Builds the compiled patterns up front.
@@ -108,7 +112,8 @@ public static class WafDetectors
     }
 
     /// <summary>SQL injection in the decoded query string or the inspected body.</summary>
-    public static WafDetection ScanSqlInjection(WafRequestView view)    {
+    public static WafDetection ScanSqlInjection(WafRequestView view)
+    {
         var hit = Evaluate(SqlPattern, view.DecodedQuery, SqlInjectionEvent);
         return hit.Matched ? hit : Evaluate(SqlPattern, view.BodyText, SqlInjectionEvent);
     }
@@ -129,31 +134,44 @@ public static class WafDetectors
         foreach (var candidate in new[] { view.RawPath, view.DecodedPath, view.DecodedQuery })
         {
             var hit = Evaluate(PathTraversalPattern, candidate, PathTraversalEvent);
-            if (hit.Matched) return hit;
+            if (hit.Matched)
+                return hit;
         }
 
         return WafDetection.None;
     }
 
     /// <summary>Runs one detector, converting a regex timeout into a hit rather than a bypass.</summary>
-    internal static WafDetection Evaluate(Regex pattern, string? text, string eventType, string? timeoutEvent = null)
+    internal static WafDetection Evaluate(
+        Regex pattern,
+        string? text,
+        string eventType,
+        string? timeoutEvent = null
+    )
     {
-        if (string.IsNullOrEmpty(text)) return WafDetection.None;
+        if (string.IsNullOrEmpty(text))
+            return WafDetection.None;
 
         try
         {
             var match = pattern.Match(text);
-            return match.Success ? WafDetection.Hit(eventType, Excerpt(text, match.Index)) : WafDetection.None;
+            return match.Success
+                ? WafDetection.Hit(eventType, Excerpt(text, match.Index))
+                : WafDetection.None;
         }
         catch (RegexMatchTimeoutException)
         {
-            return WafDetection.Hit(timeoutEvent ?? TimeoutEvent, $"pattern timed out after {RegexTimeout.TotalMilliseconds:0}ms on {text.Length} chars");
+            return WafDetection.Hit(
+                timeoutEvent ?? TimeoutEvent,
+                $"pattern timed out after {RegexTimeout.TotalMilliseconds:0}ms on {text.Length} chars"
+            );
         }
     }
 
     internal static string Excerpt(string text, int index)
     {
-        if (index >= text.Length) return text.Length <= ExcerptLength ? text : text[..ExcerptLength];
+        if (index >= text.Length)
+            return text.Length <= ExcerptLength ? text : text[..ExcerptLength];
         var length = Math.Min(ExcerptLength, text.Length - index);
         return text.Substring(index, length);
     }

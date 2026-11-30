@@ -23,7 +23,8 @@ public class DashboardLogController : Controller
         IDashboardLogQueryService logQuery,
         IProxyLogPersistenceService persistenceService,
         LogSettingsService logSettings,
-        IOptions<DashboardOptions> dashboardOptions)
+        IOptions<DashboardOptions> dashboardOptions
+    )
     {
         _logQuery = logQuery;
         _persistenceService = persistenceService;
@@ -33,11 +34,16 @@ public class DashboardLogController : Controller
 
     /// <summary>Recent YARP proxy logs.</summary>
     [HttpGet("api/logs")]
-    public IActionResult GetLogs([FromQuery] int count = 100, [FromQuery] int? page = null, [FromQuery] int? pageSize = null)
+    public IActionResult GetLogs(
+        [FromQuery] int count = 100,
+        [FromQuery] int? page = null,
+        [FromQuery] int? pageSize = null
+    )
     {
-        var snapshot = page.HasValue || pageSize.HasValue
-            ? _logQuery.GetLogsPage(page ?? 1, pageSize ?? count)
-            : _logQuery.GetLogs(count);
+        var snapshot =
+            page.HasValue || pageSize.HasValue
+                ? _logQuery.GetLogsPage(page ?? 1, pageSize ?? count)
+                : _logQuery.GetLogs(count);
         return Json(new { code = 200, data = snapshot });
     }
 
@@ -51,10 +57,23 @@ public class DashboardLogController : Controller
 
     /// <summary>Historical log metadata from SQLite (paginated, filtered).</summary>
     [HttpGet("api/logs/history")]
-    public async Task<IActionResult> GetLogHistory([FromQuery] ProxyLogSearchRequest request, CancellationToken ct)
+    public async Task<IActionResult> GetLogHistory(
+        [FromQuery] ProxyLogSearchRequest request,
+        CancellationToken ct
+    )
     {
         if (!_options.ProxyLog.LogPersistenceEnabled)
-            return Json(new { code = 200, data = new ProxyLogSearchResult { Items = new List<ProxyLogMetaItem>(), TotalCount = 0 } });
+            return Json(
+                new
+                {
+                    code = 200,
+                    data = new ProxyLogSearchResult
+                    {
+                        Items = new List<ProxyLogMetaItem>(),
+                        TotalCount = 0,
+                    },
+                }
+            );
 
         request.PageSize = Math.Clamp(request.PageSize, 1, 200);
         request.Page = Math.Max(1, request.Page);
@@ -80,17 +99,19 @@ public class DashboardLogController : Controller
     [HttpGet("api/logs/stats")]
     public IActionResult GetLogStats()
     {
-        return Json(new
-        {
-            code = 200,
-            data = new
+        return Json(
+            new
             {
-                droppedCount = _persistenceService.DroppedCount,
-                writtenCount = _persistenceService.WrittenCount,
-                persistenceEnabled = _options.ProxyLog.LogPersistenceEnabled,
-                bufferCapacity = _options.ProxyLog.LogBufferCapacity
+                code = 200,
+                data = new
+                {
+                    droppedCount = _persistenceService.DroppedCount,
+                    writtenCount = _persistenceService.WrittenCount,
+                    persistenceEnabled = _options.ProxyLog.LogPersistenceEnabled,
+                    bufferCapacity = _options.ProxyLog.LogBufferCapacity,
+                },
             }
-        });
+        );
     }
 
     /// <summary>Current hot-reloadable proxy-log settings.</summary>
@@ -112,14 +133,17 @@ public class DashboardLogController : Controller
             EnableAsyncLogging = p.EnableAsyncLogging,
             HeaderBlacklist = p.LogHeaderBlacklist,
             QueryBlacklist = p.LogQueryBlacklist,
-            JsonFieldSanitizeList = p.LogJsonFieldSanitizeList
+            JsonFieldSanitizeList = p.LogJsonFieldSanitizeList,
         };
         return Json(new { code = 200, data });
     }
 
     /// <summary>Update proxy-log settings (hot-reloads and persists).</summary>
     [HttpPut("api/logs/settings")]
-    public async Task<IActionResult> UpdateLogSettings([FromBody] LogSettingsUpdateRequest request, CancellationToken ct)
+    public async Task<IActionResult> UpdateLogSettings(
+        [FromBody] LogSettingsUpdateRequest request,
+        CancellationToken ct
+    )
     {
         var data = await _logSettings.UpdateSettingsAsync(request, ct);
         return Json(new { code = 200, data });
@@ -132,5 +156,4 @@ public class DashboardLogController : Controller
         var data = await _logSettings.ResetSettingsAsync(ct);
         return Json(new { code = 200, data });
     }
-
 }

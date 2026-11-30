@@ -49,7 +49,12 @@ public class TotpReplayTests
         // The guard must not lock the account out: thirty seconds later the next code is fresh.
         var first = TotpHelper.Validate(Secret, TotpHelper.GenerateCode(Secret, Now), null, Now);
         var later = Now.AddSeconds(30);
-        var next = TotpHelper.Validate(Secret, TotpHelper.GenerateCode(Secret, later), first.Counter, later);
+        var next = TotpHelper.Validate(
+            Secret,
+            TotpHelper.GenerateCode(Secret, later),
+            first.Counter,
+            later
+        );
 
         Assert.True(next.Valid);
         Assert.True(next.Counter > first.Counter);
@@ -65,7 +70,12 @@ public class TotpReplayTests
         Assert.True(used.Valid);
 
         var nextStep = Now.AddSeconds(30);
-        var replay = TotpHelper.Validate(Secret, TotpHelper.GenerateCode(Secret, Now), used.Counter, nextStep);
+        var replay = TotpHelper.Validate(
+            Secret,
+            TotpHelper.GenerateCode(Secret, Now),
+            used.Counter,
+            nextStep
+        );
 
         Assert.False(replay.Valid);
     }

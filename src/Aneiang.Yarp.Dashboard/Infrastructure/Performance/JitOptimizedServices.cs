@@ -15,6 +15,7 @@ namespace Aneiang.Yarp.Dashboard.Infrastructure.Performance;
 internal sealed class HotPathAttribute : Attribute
 {
     public string? Description { get; }
+
     public HotPathAttribute(string? description = null) => Description = description;
 }
 
@@ -76,25 +77,28 @@ internal static class JitOptimizedHotPaths
             case 1:
                 return pa == pb;
             case 2:
-                return pa == pb &&
-                       Unsafe.Add(ref pa, 1) == Unsafe.Add(ref pb, 1);
+                return pa == pb && Unsafe.Add(ref pa, 1) == Unsafe.Add(ref pb, 1);
             case 3:
-                return pa == pb &&
-                       Unsafe.Add(ref pa, 1) == Unsafe.Add(ref pb, 1) &&
-                       Unsafe.Add(ref pa, 2) == Unsafe.Add(ref pb, 2);
+                return pa == pb
+                    && Unsafe.Add(ref pa, 1) == Unsafe.Add(ref pb, 1)
+                    && Unsafe.Add(ref pa, 2) == Unsafe.Add(ref pb, 2);
             case 4:
-                return pa == pb &&
-                       Unsafe.Add(ref pa, 1) == Unsafe.Add(ref pb, 1) &&
-                       Unsafe.Add(ref pa, 2) == Unsafe.Add(ref pb, 2) &&
-                       Unsafe.Add(ref pa, 3) == Unsafe.Add(ref pb, 3);
+                return pa == pb
+                    && Unsafe.Add(ref pa, 1) == Unsafe.Add(ref pb, 1)
+                    && Unsafe.Add(ref pa, 2) == Unsafe.Add(ref pb, 2)
+                    && Unsafe.Add(ref pa, 3) == Unsafe.Add(ref pb, 3);
         }
 
         // Process 4 chars at a time using ulong comparison
         int i = 0;
         for (; i <= a.Length - 4; i += 4)
         {
-            ulong va = Unsafe.ReadUnaligned<ulong>(ref Unsafe.As<char, byte>(ref Unsafe.Add(ref pa, i)));
-            ulong vb = Unsafe.ReadUnaligned<ulong>(ref Unsafe.As<char, byte>(ref Unsafe.Add(ref pb, i)));
+            ulong va = Unsafe.ReadUnaligned<ulong>(
+                ref Unsafe.As<char, byte>(ref Unsafe.Add(ref pa, i))
+            );
+            ulong vb = Unsafe.ReadUnaligned<ulong>(
+                ref Unsafe.As<char, byte>(ref Unsafe.Add(ref pb, i))
+            );
             if (va != vb)
                 return false;
         }
@@ -185,11 +189,11 @@ internal static class JitOptimizedHotPaths
             return 0;
 
         // Use string hash code cache if available (.NET 6+)
-        #if NET6_0_OR_GREATER
+#if NET6_0_OR_GREATER
         return str.GetHashCode();
-        #else
+#else
         return FastHash32(MemoryMarshal.AsBytes(str.AsSpan()));
-        #endif
+#endif
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -270,7 +274,7 @@ internal static class JitOptimizedHotPaths
         int mask = (value - min) >> 31;
         value = min + ((value - min) & ~mask);
 
-        // value > max ? max : value  
+        // value > max ? max : value
         mask = (max - value) >> 31;
         value = max - ((max - value) & ~mask);
 
@@ -424,6 +428,3 @@ internal static class JitOptimizationInitializer
         JitWarmup.WarmupCriticalMethods();
     }
 }
-
-
-

@@ -26,7 +26,8 @@ public sealed class MetricAlertSupervisor : BackgroundService
     public MetricAlertSupervisor(
         IMetricAlertService alerts,
         IOptions<MetricAlertOptions> options,
-        ILogger<MetricAlertSupervisor> logger)
+        ILogger<MetricAlertSupervisor> logger
+    )
     {
         _alerts = alerts;
         _options = options.Value;

@@ -18,7 +18,10 @@ public class MetricAlertEvaluatorTests
     [InlineData(0.05, AlertSignalKind.Healthy)]
     [InlineData(0.0501, AlertSignalKind.Breaching)]
     [InlineData(0.5, AlertSignalKind.Breaching)]
-    public void Error_rate_compares_strictly_against_the_threshold(double rate, AlertSignalKind expected)
+    public void Error_rate_compares_strictly_against_the_threshold(
+        double rate,
+        AlertSignalKind expected
+    )
     {
         var rule = Rule(MetricAlertKind.ErrorRate, threshold: 0.05, minSamples: 10);
 
@@ -33,7 +36,10 @@ public class MetricAlertEvaluatorTests
     // reachable — with a strict comparison that setting could never fire.
     [InlineData(1, AlertSignalKind.Breaching)]
     [InlineData(3, AlertSignalKind.Breaching)]
-    public void Circuit_count_breaches_at_or_above_the_threshold(double open, AlertSignalKind expected)
+    public void Circuit_count_breaches_at_or_above_the_threshold(
+        double open,
+        AlertSignalKind expected
+    )
     {
         var rule = Rule(MetricAlertKind.CircuitOpen, threshold: 1, minSamples: 1);
 
@@ -47,10 +53,14 @@ public class MetricAlertEvaluatorTests
     {
         var rule = Rule(MetricAlertKind.LatencyP99, threshold: 1.0, minSamples: 20);
 
-        Assert.Equal(AlertSignalKind.Healthy,
-            MetricAlertEvaluator.Evaluate(rule, new AlertSample(0.98, 500, 60)).Kind);
-        Assert.Equal(AlertSignalKind.Breaching,
-            MetricAlertEvaluator.Evaluate(rule, new AlertSample(1.01, 500, 60)).Kind);
+        Assert.Equal(
+            AlertSignalKind.Healthy,
+            MetricAlertEvaluator.Evaluate(rule, new AlertSample(0.98, 500, 60)).Kind
+        );
+        Assert.Equal(
+            AlertSignalKind.Breaching,
+            MetricAlertEvaluator.Evaluate(rule, new AlertSample(1.01, 500, 60)).Kind
+        );
     }
 
     /// <summary>
@@ -76,7 +86,10 @@ public class MetricAlertEvaluatorTests
     {
         var rule = Rule(MetricAlertKind.ErrorRate, threshold: 0.05, minSamples: 10);
 
-        var signal = MetricAlertEvaluator.Evaluate(rule, new AlertSample(0.9, 5_000, 15, WindowReady: false));
+        var signal = MetricAlertEvaluator.Evaluate(
+            rule,
+            new AlertSample(0.9, 5_000, 15, WindowReady: false)
+        );
 
         Assert.Equal(AlertSignalKind.InsufficientData, signal.Kind);
         Assert.Equal("windowNotReady", signal.Code);
@@ -102,20 +115,24 @@ public class MetricAlertEvaluatorTests
     [InlineData(MetricAlertKind.LatencyP99, 0.32, "320ms")]
     [InlineData(MetricAlertKind.LatencyP99, 2.5, "2.5s")]
     [InlineData(MetricAlertKind.CircuitOpen, 3, "3")]
-    public void Values_are_formatted_in_their_own_unit(MetricAlertKind kind, double value, string expected)
-        => Assert.Equal(expected, MetricAlertEvaluator.Format(kind, value));
+    public void Values_are_formatted_in_their_own_unit(
+        MetricAlertKind kind,
+        double value,
+        string expected
+    ) => Assert.Equal(expected, MetricAlertEvaluator.Format(kind, value));
 
-    private static MetricAlertRule Rule(MetricAlertKind kind, double threshold, int minSamples) => new()
-    {
-        Id = "r1",
-        Name = "test",
-        Kind = kind,
-        ScopeKind = AlertScopeKind.Global,
-        Threshold = threshold,
-        WindowSeconds = 60,
-        ForSeconds = 0,
-        MinSamples = minSamples
-    };
+    private static MetricAlertRule Rule(MetricAlertKind kind, double threshold, int minSamples) =>
+        new()
+        {
+            Id = "r1",
+            Name = "test",
+            Kind = kind,
+            ScopeKind = AlertScopeKind.Global,
+            Threshold = threshold,
+            WindowSeconds = 60,
+            ForSeconds = 0,
+            MinSamples = minSamples,
+        };
 }
 
 /// <summary>
@@ -148,7 +165,7 @@ public class MetricAlertRuleValidatorTests
         {
             Kind = MetricAlertKind.LatencyP99,
             Threshold = 1,
-            MinSamples = 5
+            MinSamples = 5,
         };
 
         var errors = MetricAlertRuleValidator.Validate(rule);
@@ -166,7 +183,7 @@ public class MetricAlertRuleValidatorTests
             Kind = MetricAlertKind.CircuitOpen,
             Threshold = 1,
             ScopeKind = AlertScopeKind.Route,
-            Scope = "orders"
+            Scope = "orders",
         };
 
         var errors = MetricAlertRuleValidator.Validate(rule);
@@ -179,7 +196,9 @@ public class MetricAlertRuleValidatorTests
     {
         var rule = Valid() with { ScopeKind = AlertScopeKind.Global, Scope = "api" };
 
-        Assert.Contains(MetricAlertRuleValidator.Validate(rule), e => e.Contains("must not carry a scope"));
+        Assert.Contains(MetricAlertRuleValidator.Validate(rule), e =>
+            e.Contains("must not carry a scope")
+        );
     }
 
     [Fact]
@@ -187,7 +206,9 @@ public class MetricAlertRuleValidatorTests
     {
         var rule = Valid() with { ScopeKind = AlertScopeKind.Cluster, Scope = null };
 
-        Assert.Contains(MetricAlertRuleValidator.Validate(rule), e => e.Contains("scope is required"));
+        Assert.Contains(MetricAlertRuleValidator.Validate(rule), e =>
+            e.Contains("scope is required")
+        );
     }
 
     [Theory]
@@ -204,21 +225,24 @@ public class MetricAlertRuleValidatorTests
     [Fact]
     public void A_missing_name_is_reported()
     {
-        Assert.Contains(MetricAlertRuleValidator.Validate(Valid() with { Name = " " }), e => e.Contains("name"));
+        Assert.Contains(MetricAlertRuleValidator.Validate(Valid() with { Name = " " }), e =>
+            e.Contains("name")
+        );
     }
 
-    private static MetricAlertRule Valid() => new()
-    {
-        Id = "r1",
-        Name = "API 5xx",
-        Kind = MetricAlertKind.ErrorRate,
-        ScopeKind = AlertScopeKind.Global,
-        Threshold = 0.05,
-        WindowSeconds = 60,
-        ForSeconds = 60,
-        MinSamples = 20,
-        Severity = AlertSeverity.Warning
-    };
+    private static MetricAlertRule Valid() =>
+        new()
+        {
+            Id = "r1",
+            Name = "API 5xx",
+            Kind = MetricAlertKind.ErrorRate,
+            ScopeKind = AlertScopeKind.Global,
+            Threshold = 0.05,
+            WindowSeconds = 60,
+            ForSeconds = 60,
+            MinSamples = 20,
+            Severity = AlertSeverity.Warning,
+        };
 }
 
 /// <summary>
@@ -228,8 +252,8 @@ public class MetricAlertRuleValidatorTests
 public class GatewayMetricsPercentileTests
 {
     [Fact]
-    public void No_observations_yields_zero()
-        => Assert.Equal(0, GatewayMetricsCollector.PercentileFromBuckets(new long[13], 0, 0.99));
+    public void No_observations_yields_zero() =>
+        Assert.Equal(0, GatewayMetricsCollector.PercentileFromBuckets(new long[13], 0, 0.99));
 
     [Fact]
     public void A_uniform_50ms_population_lands_in_the_50ms_bucket()
@@ -239,7 +263,11 @@ public class GatewayMetricsPercentileTests
             collector.OnRequestEnd("r", "c", 200, 0.05);
 
         var series = Assert.Single(collector.GetRouteCounters());
-        var p99 = GatewayMetricsCollector.PercentileFromBuckets(series.BucketsCumulative, series.Count, 0.99);
+        var p99 = GatewayMetricsCollector.PercentileFromBuckets(
+            series.BucketsCumulative,
+            series.Count,
+            0.99
+        );
 
         // Buckets bracket 0.025 and 0.05, so the estimate must sit inside that interval rather than
         // in a neighbouring one.
@@ -272,6 +300,9 @@ public class GatewayMetricsPercentileTests
         collector.WriteRequestMetrics(text);
 
         // The number the alert quotes has to be visible to the operator, or the alert is unfalsifiable.
-        Assert.Contains("gateway_route_failures_total{route=\"orders\",cluster=\"c1\"} 1", text.ToString());
+        Assert.Contains(
+            "gateway_route_failures_total{route=\"orders\",cluster=\"c1\"} 1",
+            text.ToString()
+        );
     }
 }

@@ -18,7 +18,8 @@ public sealed class ProxyConfigErrorsController : ControllerBase
 
     public ProxyConfigErrorsController(
         IProxyConfigErrorStore errorStore,
-        IOverviewSnapshotProvider snapshotProvider)
+        IOverviewSnapshotProvider snapshotProvider
+    )
     {
         _errorStore = errorStore;
         _snapshotProvider = snapshotProvider;
@@ -36,11 +37,19 @@ public sealed class ProxyConfigErrorsController : ControllerBase
     public async Task<IActionResult> GetApplyErrors(
         [FromQuery] string? since,
         [FromQuery] string? scope,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         DateTime? sinceUtc = null;
-        if (!string.IsNullOrWhiteSpace(since)
-            && DateTime.TryParse(since, null, System.Globalization.DateTimeStyles.RoundtripKind, out var parsed))
+        if (
+            !string.IsNullOrWhiteSpace(since)
+            && DateTime.TryParse(
+                since,
+                null,
+                System.Globalization.DateTimeStyles.RoundtripKind,
+                out var parsed
+            )
+        )
         {
             sinceUtc = parsed.Kind == DateTimeKind.Utc ? parsed : parsed.ToUniversalTime();
         }
@@ -63,14 +72,6 @@ public sealed class ProxyConfigErrorsController : ControllerBase
             // Fall back to the store's own health snapshot.
         }
 
-        return Ok(new
-        {
-            code = 200,
-            data = new
-            {
-                health = snapshotHealth ?? health,
-                errors
-            }
-        });
+        return Ok(new { code = 200, data = new { health = snapshotHealth ?? health, errors } });
     }
 }

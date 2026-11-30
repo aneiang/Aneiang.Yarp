@@ -1,5 +1,5 @@
-using Aneiang.Yarp.Services.ProxyConfigHealth;
 using System.Text.Json.Serialization;
+using Aneiang.Yarp.Services.ProxyConfigHealth;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -22,7 +22,8 @@ internal sealed class OverviewBroadcastService : BackgroundService
     public OverviewBroadcastService(
         IHubContext<OverviewHub> hubContext,
         IOverviewSnapshotProvider snapshotProvider,
-        ILogger<OverviewBroadcastService> logger)
+        ILogger<OverviewBroadcastService> logger
+    )
     {
         _hubContext = hubContext;
         _snapshotProvider = snapshotProvider;
@@ -33,7 +34,8 @@ internal sealed class OverviewBroadcastService : BackgroundService
     {
         _logger.LogDebug(
             "OverviewBroadcastService started - broadcasting every {Interval}s",
-            BroadcastInterval.TotalSeconds);
+            BroadcastInterval.TotalSeconds
+        );
 
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -41,10 +43,9 @@ internal sealed class OverviewBroadcastService : BackgroundService
             {
                 await Task.Delay(BroadcastInterval, stoppingToken);
                 var snapshot = await _snapshotProvider.GetSnapshotAsync(stoppingToken);
-                await _hubContext.Clients.Group("overview").SendCoreAsync(
-                    "OverviewUpdate",
-                    new object[] { snapshot },
-                    stoppingToken);
+                await _hubContext
+                    .Clients.Group("overview")
+                    .SendCoreAsync("OverviewUpdate", new object[] { snapshot }, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {

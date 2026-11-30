@@ -30,8 +30,15 @@ public class RouteConfigController : ConfigControllerBase
         IGatewayIdentityService identityService,
         IConfigSnapshotScheduler snapshotScheduler,
         IOptionsMonitor<ConfigHistoryOptions> configHistoryOptions,
-        IConfigurationValidator validator)
-        : base(persistenceService, dynamicConfig, memoryCache, snapshotScheduler, configHistoryOptions)
+        IConfigurationValidator validator
+    )
+        : base(
+            persistenceService,
+            dynamicConfig,
+            memoryCache,
+            snapshotScheduler,
+            configHistoryOptions
+        )
     {
         _logger = logger;
         _identityService = identityService;
@@ -48,7 +55,8 @@ public class RouteConfigController : ConfigControllerBase
         {
             _logger.LogInformation("Save route requested: {RouteId}", routeId);
 
-            if (TryRejectStaleWrite(out var stale)) return stale!;
+            if (TryRejectStaleWrite(out var stale))
+                return stale!;
 
             RouteConfig? route;
             try
@@ -57,11 +65,18 @@ public class RouteConfigController : ConfigControllerBase
             }
             catch (Exception parseEx)
             {
-                var where = parseEx is JsonException jsonEx && !string.IsNullOrEmpty(jsonEx.Path)
-                    ? $" at '{jsonEx.Path}'"
-                    : string.Empty;
+                var where =
+                    parseEx is JsonException jsonEx && !string.IsNullOrEmpty(jsonEx.Path)
+                        ? $" at '{jsonEx.Path}'"
+                        : string.Empty;
                 _logger.LogWarning(parseEx, "Route configuration rejected: {RouteId}", routeId);
-                return BadRequest(new { code = 400, message = $"Invalid route configuration{where}: {parseEx.Message}" });
+                return BadRequest(
+                    new
+                    {
+                        code = 400,
+                        message = $"Invalid route configuration{where}: {parseEx.Message}",
+                    }
+                );
             }
 
             if (route == null)
@@ -72,42 +87,74 @@ public class RouteConfigController : ConfigControllerBase
             if (string.IsNullOrWhiteSpace(route.ClusterId))
                 return BadRequest(new { code = 400, message = "ClusterId is required" });
 
-            if (route.Match == null || (string.IsNullOrWhiteSpace(route.Match.Path) && (route.Match.Hosts == null || route.Match.Hosts.Count == 0)))
-                return BadRequest(new { code = 400, message = "Match.Path or Match.Hosts is required" });
+            if (
+                route.Match == null
+                || (
+                    string.IsNullOrWhiteSpace(route.Match.Path)
+                    && (route.Match.Hosts == null || route.Match.Hosts.Count == 0)
+                )
+            )
+                return BadRequest(
+                    new { code = 400, message = "Match.Path or Match.Hosts is required" }
+                );
 
             // Validate before touching the live config: a policy name that does not resolve,
             // or a cluster that does not exist, used to be accepted here and then fail at
             // request time where nobody can see why.
-            var clusterWillBeCreated = DynamicConfig.GetCluster(route.ClusterId!) == null
-                                       && HasDestinations(config);
+            var clusterWillBeCreated =
+                DynamicConfig.GetCluster(route.ClusterId!) == null && HasDestinations(config);
             var validation = await _validator.ValidateRouteAsync(route, clusterWillBeCreated);
             if (!validation.Ok)
             {
-                _logger.LogWarning("Route configuration rejected by validation: {RouteId} ({Count} error(s))",
-                    routeId, validation.Errors.Count);
-                return BadRequest(new
-                {
-                    code = 400,
-                    message = validation.Errors[0].Message,
-                    validation
-                });
+                _logger.LogWarning(
+                    "Route configuration rejected by validation: {RouteId} ({Count} error(s))",
+                    routeId,
+                    validation.Errors.Count
+                );
+                return BadRequest(
+                    new
+                    {
+                        code = 400,
+                        message = validation.Errors[0].Message,
+                        validation,
+                    }
+                );
             }
 
             await EnsureClusterForRouteAsync(route.ClusterId!, config);
 
             await SnapshotLowRiskMutationAsync($"After route '{routeId}' saved via dashboard");
 
-            var result = await DynamicConfig.TryAddRouteConfig(route, "dashboard", "dashboard-user");
+            var result = await DynamicConfig.TryAddRouteConfig(
+                route,
+                "dashboard",
+                "dashboard-user"
+            );
 
-            if (result.Success) InvalidateQueryCaches();
+            if (result.Success)
+                InvalidateQueryCaches();
             return result.Success
-                ? Ok(new { code = 200, message = result.Message, routeId = routeId })
+                ? Ok(
+                    new
+                    {
+                        code = 200,
+                        message = result.Message,
+                        routeId = routeId,
+                    }
+                )
                 : BadRequest(new { code = 400, message = result.Message });
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to save route: {RouteId}", routeId);
-            return StatusCode(500, new { code = 500, message = SafeErrorMessages.Create(HttpContext, "Save failed", ex) });
+            return StatusCode(
+                500,
+                new
+                {
+                    code = 500,
+                    message = SafeErrorMessages.Create(HttpContext, "Save failed", ex),
+                }
+            );
         }
     }
 
@@ -125,21 +172,40 @@ public class RouteConfigController : ConfigControllerBase
             var enabled = enabledProp.GetBoolean();
             _logger.LogInformation("Set route {RouteId} enabled={Enabled}", routeId, enabled);
 
-            if (TryRejectStaleWrite(out var stale)) return stale!;
+            if (TryRejectStaleWrite(out var stale))
+                return stale!;
 
-            await SnapshotLowRiskMutationAsync($"Before route '{routeId}' {(enabled ? "enabled" : "disabled")} via dashboard");
+            await SnapshotLowRiskMutationAsync(
+                $"Before route '{routeId}' {(enabled ? "enabled" : "disabled")} via dashboard"
+            );
 
             var result = await DynamicConfig.TrySetRouteEnabled(routeId, enabled, "dashboard-user");
 
-            if (result.Success) InvalidateQueryCaches();
+            if (result.Success)
+                InvalidateQueryCaches();
             return result.Success
-                ? Ok(new { code = 200, message = result.Message, routeId = routeId, enabled = enabled })
+                ? Ok(
+                    new
+                    {
+                        code = 200,
+                        message = result.Message,
+                        routeId = routeId,
+                        enabled = enabled,
+                    }
+                )
                 : BadRequest(new { code = 400, message = result.Message });
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to set route enabled: {RouteId}", routeId);
-            return StatusCode(500, new { code = 500, message = SafeErrorMessages.Create(HttpContext, "Toggle failed", ex) });
+            return StatusCode(
+                500,
+                new
+                {
+                    code = 500,
+                    message = SafeErrorMessages.Create(HttpContext, "Toggle failed", ex),
+                }
+            );
         }
     }
 
@@ -147,27 +213,49 @@ public class RouteConfigController : ConfigControllerBase
     /// Delete a route.
     /// </summary>
     [HttpDelete("routes/{routeId}")]
-    public async Task<IActionResult> DeleteRoute(string routeId, [FromQuery] bool removeOrphanedCluster = false)
+    public async Task<IActionResult> DeleteRoute(
+        string routeId,
+        [FromQuery] bool removeOrphanedCluster = false
+    )
     {
         try
         {
             _logger.LogInformation("Delete route requested: {RouteId}", routeId);
 
-            if (TryRejectStaleWrite(out var stale)) return stale!;
+            if (TryRejectStaleWrite(out var stale))
+                return stale!;
 
-            await PersistenceService.SaveSnapshotAsync($"Before route '{routeId}' deleted via dashboard", GetClientIp());
+            await PersistenceService.SaveSnapshotAsync(
+                $"Before route '{routeId}' deleted via dashboard",
+                GetClientIp()
+            );
 
             var result = await DynamicConfig.TryRemoveRoute(routeId, null, removeOrphanedCluster);
 
-            if (result.Success) InvalidateQueryCaches();
+            if (result.Success)
+                InvalidateQueryCaches();
             return result.Success
-                ? Ok(new { code = 200, message = result.Message, routeId = routeId })
+                ? Ok(
+                    new
+                    {
+                        code = 200,
+                        message = result.Message,
+                        routeId = routeId,
+                    }
+                )
                 : BadRequest(new { code = 400, message = result.Message });
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to delete route: {RouteId}", routeId);
-            return StatusCode(500, new { code = 500, message = SafeErrorMessages.Create(HttpContext, "Delete failed", ex) });
+            return StatusCode(
+                500,
+                new
+                {
+                    code = 500,
+                    message = SafeErrorMessages.Create(HttpContext, "Delete failed", ex),
+                }
+            );
         }
     }
 
@@ -181,7 +269,8 @@ public class RouteConfigController : ConfigControllerBase
         {
             _logger.LogInformation("Rename route requested: {OldRouteId}", routeId);
 
-            if (TryRejectStaleWrite(out var stale)) return stale!;
+            if (TryRejectStaleWrite(out var stale))
+                return stale!;
 
             string? newRouteId = null;
             if (config.TryGetProperty("newRouteId", out var newIdProp))
@@ -193,20 +282,31 @@ public class RouteConfigController : ConfigControllerBase
                 return BadRequest(new { code = 400, message = "newRouteId is required" });
 
             if (string.Equals(routeId, newRouteId, StringComparison.OrdinalIgnoreCase))
-                return BadRequest(new { code = 400, message = "New route ID is the same as the old one" });
+                return BadRequest(
+                    new { code = 400, message = "New route ID is the same as the old one" }
+                );
 
             string? matchPath = null;
             string? clusterId = null;
             int? order = null;
             List<Dictionary<string, string>>? transforms = null;
 
-            if (config.TryGetProperty("matchPath", out var mp) || config.TryGetProperty("MatchPath", out mp))
+            if (
+                config.TryGetProperty("matchPath", out var mp)
+                || config.TryGetProperty("MatchPath", out mp)
+            )
                 matchPath = mp.GetString();
-            if (config.TryGetProperty("clusterId", out var ci) || config.TryGetProperty("ClusterId", out ci))
+            if (
+                config.TryGetProperty("clusterId", out var ci)
+                || config.TryGetProperty("ClusterId", out ci)
+            )
                 clusterId = ci.GetString();
             if (config.TryGetProperty("order", out var o) || config.TryGetProperty("Order", out o))
                 order = o.GetInt32();
-            if (config.TryGetProperty("transforms", out var t) || config.TryGetProperty("Transforms", out t))
+            if (
+                config.TryGetProperty("transforms", out var t)
+                || config.TryGetProperty("Transforms", out t)
+            )
                 transforms = t.Deserialize<List<Dictionary<string, string>>>();
 
             var request = new RegisterRouteRequest
@@ -215,23 +315,42 @@ public class RouteConfigController : ConfigControllerBase
                 ClusterName = clusterId ?? string.Empty,
                 MatchPath = matchPath ?? string.Empty,
                 Order = order,
-                Transforms = transforms
+                Transforms = transforms,
             };
 
             var result = await _identityService.RenameRouteAsync(
-                routeId, newRouteId, request,
-                clientIp: GetClientIp(), operatorName: "dashboard-user",
-                ct: HttpContext.RequestAborted);
+                routeId,
+                newRouteId,
+                request,
+                clientIp: GetClientIp(),
+                operatorName: "dashboard-user",
+                ct: HttpContext.RequestAborted
+            );
 
-            if (result.Success) InvalidateQueryCaches();
+            if (result.Success)
+                InvalidateQueryCaches();
             return result.Success
-                ? Ok(new { code = 200, message = result.Message, routeId = newRouteId })
+                ? Ok(
+                    new
+                    {
+                        code = 200,
+                        message = result.Message,
+                        routeId = newRouteId,
+                    }
+                )
                 : BadRequest(new { code = 400, message = result.Message });
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to rename route: {RouteId}", routeId);
-            return StatusCode(500, new { code = 500, message = SafeErrorMessages.Create(HttpContext, "Rename failed", ex) });
+            return StatusCode(
+                500,
+                new
+                {
+                    code = 500,
+                    message = SafeErrorMessages.Create(HttpContext, "Rename failed", ex),
+                }
+            );
         }
     }
 
@@ -243,33 +362,55 @@ public class RouteConfigController : ConfigControllerBase
     public async Task<IActionResult> BatchDeleteRoutes([FromBody] BatchDeleteRoutesRequest request)
     {
         if (request is null || request.RouteIds is null || request.RouteIds.Count == 0)
-            return BadRequest(new { code = 400, message = "routeIds is required and must be non-empty" });
+            return BadRequest(
+                new { code = 400, message = "routeIds is required and must be non-empty" }
+            );
 
         try
         {
-            _logger.LogInformation("Batch delete {Count} route(s) requested", request.RouteIds.Count);
-            await PersistenceService.SaveSnapshotAsync($"Before batch delete {request.RouteIds.Count} route(s) via dashboard", GetClientIp());
+            _logger.LogInformation(
+                "Batch delete {Count} route(s) requested",
+                request.RouteIds.Count
+            );
+            await PersistenceService.SaveSnapshotAsync(
+                $"Before batch delete {request.RouteIds.Count} route(s) via dashboard",
+                GetClientIp()
+            );
 
-            var result = await DynamicConfig.BatchDeleteRoutesAsync(request.RouteIds, request.RemoveOrphanedClusters, "dashboard-user");
-            if (result.Succeeded > 0) InvalidateQueryCaches();
+            var result = await DynamicConfig.BatchDeleteRoutesAsync(
+                request.RouteIds,
+                request.RemoveOrphanedClusters,
+                "dashboard-user"
+            );
+            if (result.Succeeded > 0)
+                InvalidateQueryCaches();
 
-            return Ok(new
-            {
-                code = 200,
-                message = result.Message,
-                data = new
+            return Ok(
+                new
                 {
-                    succeeded = result.Succeeded,
-                    failed = result.Failed,
-                    total = result.Total,
-                    items = result.Items
+                    code = 200,
+                    message = result.Message,
+                    data = new
+                    {
+                        succeeded = result.Succeeded,
+                        failed = result.Failed,
+                        total = result.Total,
+                        items = result.Items,
+                    },
                 }
-            });
+            );
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to batch delete routes");
-            return StatusCode(500, new { code = 500, message = SafeErrorMessages.Create(HttpContext, "Batch delete failed", ex) });
+            return StatusCode(
+                500,
+                new
+                {
+                    code = 500,
+                    message = SafeErrorMessages.Create(HttpContext, "Batch delete failed", ex),
+                }
+            );
         }
     }
 
@@ -277,36 +418,60 @@ public class RouteConfigController : ConfigControllerBase
     /// Batch enable or disable routes in one atomic operation.
     /// </summary>
     [HttpPost("routes/batch-enabled")]
-    public async Task<IActionResult> BatchSetRoutesEnabled([FromBody] BatchSetRoutesEnabledRequest request)
+    public async Task<IActionResult> BatchSetRoutesEnabled(
+        [FromBody] BatchSetRoutesEnabledRequest request
+    )
     {
         if (request is null || request.RouteIds is null || request.RouteIds.Count == 0)
-            return BadRequest(new { code = 400, message = "routeIds is required and must be non-empty" });
+            return BadRequest(
+                new { code = 400, message = "routeIds is required and must be non-empty" }
+            );
 
         try
         {
-            _logger.LogInformation("Batch {Action} {Count} route(s) requested", request.Enabled ? "enable" : "disable", request.RouteIds.Count);
-            await SnapshotLowRiskMutationAsync($"Before batch {(request.Enabled ? "enable" : "disable")} {request.RouteIds.Count} route(s) via dashboard");
+            _logger.LogInformation(
+                "Batch {Action} {Count} route(s) requested",
+                request.Enabled ? "enable" : "disable",
+                request.RouteIds.Count
+            );
+            await SnapshotLowRiskMutationAsync(
+                $"Before batch {(request.Enabled ? "enable" : "disable")} {request.RouteIds.Count} route(s) via dashboard"
+            );
 
-            var result = await DynamicConfig.BatchSetRoutesEnabledAsync(request.RouteIds, request.Enabled, "dashboard-user");
-            if (result.Succeeded > 0) InvalidateQueryCaches();
+            var result = await DynamicConfig.BatchSetRoutesEnabledAsync(
+                request.RouteIds,
+                request.Enabled,
+                "dashboard-user"
+            );
+            if (result.Succeeded > 0)
+                InvalidateQueryCaches();
 
-            return Ok(new
-            {
-                code = 200,
-                message = result.Message,
-                data = new
+            return Ok(
+                new
                 {
-                    succeeded = result.Succeeded,
-                    failed = result.Failed,
-                    total = result.Total,
-                    items = result.Items
+                    code = 200,
+                    message = result.Message,
+                    data = new
+                    {
+                        succeeded = result.Succeeded,
+                        failed = result.Failed,
+                        total = result.Total,
+                        items = result.Items,
+                    },
                 }
-            });
+            );
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to batch set routes enabled");
-            return StatusCode(500, new { code = 500, message = SafeErrorMessages.Create(HttpContext, "Batch toggle failed", ex) });
+            return StatusCode(
+                500,
+                new
+                {
+                    code = 500,
+                    message = SafeErrorMessages.Create(HttpContext, "Batch toggle failed", ex),
+                }
+            );
         }
     }
 }
@@ -316,6 +481,7 @@ public sealed class BatchDeleteRoutesRequest
 {
     /// <summary>Route ids to delete.</summary>
     public List<string> RouteIds { get; set; } = new();
+
     /// <summary>Whether to also delete clusters left orphaned by the removed routes.</summary>
     public bool RemoveOrphanedClusters { get; set; }
 }
@@ -325,6 +491,7 @@ public sealed class BatchSetRoutesEnabledRequest
 {
     /// <summary>Route ids to update.</summary>
     public List<string> RouteIds { get; set; } = new();
+
     /// <summary>True to enable, false to disable.</summary>
     public bool Enabled { get; set; }
 }

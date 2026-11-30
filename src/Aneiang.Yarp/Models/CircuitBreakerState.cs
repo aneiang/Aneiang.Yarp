@@ -1,6 +1,11 @@
 namespace Aneiang.Yarp.Models;
 
-public enum CircuitStatus { Closed, Open, HalfOpen }
+public enum CircuitStatus
+{
+    Closed,
+    Open,
+    HalfOpen,
+}
 
 public class CircuitState
 {
@@ -32,11 +37,15 @@ public class CircuitState
     public void ApplyConfig(CircuitBreakerConfig config)
     {
         FailureThreshold = config.FailureThreshold > 0 ? config.FailureThreshold : 5;
-        RecoveryTimeout = TimeSpan.FromSeconds(config.RecoveryTimeoutSeconds > 0 ? config.RecoveryTimeoutSeconds : 30);
+        RecoveryTimeout = TimeSpan.FromSeconds(
+            config.RecoveryTimeoutSeconds > 0 ? config.RecoveryTimeoutSeconds : 30
+        );
         MaxHalfOpenAttempts = config.HalfOpenMaxAttempts > 0 ? config.HalfOpenMaxAttempts : 1;
         FailureRatio = config.FailureRatio is > 0 and <= 1 ? config.FailureRatio : 0.5;
         MinimumThroughput = config.MinimumThroughput > 0 ? config.MinimumThroughput : 10;
-        SamplingDuration = TimeSpan.FromSeconds(config.SamplingDurationSeconds > 0 ? config.SamplingDurationSeconds : 30);
+        SamplingDuration = TimeSpan.FromSeconds(
+            config.SamplingDurationSeconds > 0 ? config.SamplingDurationSeconds : 30
+        );
     }
 }
 
@@ -60,4 +69,9 @@ public class CircuitStateInfo
 }
 
 /// <summary>Internal action determined by circuit breaker lock evaluation.</summary>
-public enum CircuitAction { Proceed, RejectOpen, RejectHalfOpen }
+public enum CircuitAction
+{
+    Proceed,
+    RejectOpen,
+    RejectHalfOpen,
+}

@@ -14,9 +14,16 @@ internal sealed class Migration013_PluginRuntimeStates : ISchemaMigration
     public string Id => "013_plugin_runtime_states";
     public string Description => "Create plugin_runtime_states table for runtime state persistence";
 
-    public async Task UpAsync(SqliteConnection conn, SqliteTransaction transaction, CancellationToken ct)
+    public async Task UpAsync(
+        SqliteConnection conn,
+        SqliteTransaction transaction,
+        CancellationToken ct
+    )
     {
-        await ExecuteAsync(conn, transaction, """
+        await ExecuteAsync(
+            conn,
+            transaction,
+            """
             CREATE TABLE IF NOT EXISTS plugin_runtime_states (
                 plugin_id    TEXT    NOT NULL,
                 target_type  TEXT    NOT NULL,
@@ -26,11 +33,18 @@ internal sealed class Migration013_PluginRuntimeStates : ISchemaMigration
                 updated_at   TEXT    NOT NULL DEFAULT (datetime('now')),
                 PRIMARY KEY (plugin_id, target_type, target_uid, node_id)
             ) WITHOUT ROWID;
-            """, ct);
+            """,
+            ct
+        );
 
-        await ExecuteAsync(conn, transaction, """
+        await ExecuteAsync(
+            conn,
+            transaction,
+            """
             CREATE INDEX IF NOT EXISTS idx_plugin_runtime_states_plugin
             ON plugin_runtime_states (plugin_id);
-            """, ct);
+            """,
+            ct
+        );
     }
 }

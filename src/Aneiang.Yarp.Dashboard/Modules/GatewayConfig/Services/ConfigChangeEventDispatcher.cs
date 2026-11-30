@@ -19,7 +19,8 @@ internal sealed class ConfigChangeEventDispatcher : BackgroundService
     public ConfigChangeEventDispatcher(
         ConfigChangeAuditLog auditLog,
         NotificationDispatcher dispatcher,
-        ILogger<ConfigChangeEventDispatcher> logger)
+        ILogger<ConfigChangeEventDispatcher> logger
+    )
     {
         _auditLog = auditLog;
         _dispatcher = dispatcher;
@@ -29,8 +30,14 @@ internal sealed class ConfigChangeEventDispatcher : BackgroundService
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         // Give the host and all other services time to finish initializing.
-        try { await Task.Delay(TimeSpan.FromSeconds(3), stoppingToken); }
-        catch (OperationCanceledException) { return; }
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(3), stoppingToken);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
 
         _logger.LogDebug("ConfigChangeEventDispatcher started - all services initialized");
 
@@ -42,16 +49,25 @@ internal sealed class ConfigChangeEventDispatcher : BackgroundService
                 {
                     _logger.LogDebug(
                         "ConfigChangeEventDispatcher: dispatching {EventType} on {Target}",
-                        notification.EventType, notification.Target);
+                        notification.EventType,
+                        notification.Target
+                    );
 
                     // Fire event for external subscribers
                     _auditLog.InvokeOnConfigChanged(
-                        notification.EventType, notification.Target,
-                        notification.Operator, notification.Details);
+                        notification.EventType,
+                        notification.Target,
+                        notification.Operator,
+                        notification.Details
+                    );
 
                     // Enqueue webhook notification on the central dispatcher
                     // (event routing + cooldown handled there; fire-and-forget)
-                    _dispatcher.EnqueueConfigChange(notification.EventType, notification.Target, notification.Operator);
+                    _dispatcher.EnqueueConfigChange(
+                        notification.EventType,
+                        notification.Target,
+                        notification.Operator
+                    );
                 }
                 else
                 {

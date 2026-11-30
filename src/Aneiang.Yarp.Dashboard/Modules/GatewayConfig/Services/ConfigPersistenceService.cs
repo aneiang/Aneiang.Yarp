@@ -20,7 +20,7 @@ public class ConfigPersistenceService : IConfigPersistenceService
     private static readonly JsonSerializerOptions _jsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        WriteIndented = true
+        WriteIndented = true,
     };
 
     private readonly DynamicYarpConfigService? _dynamicConfig;
@@ -39,7 +39,8 @@ public class ConfigPersistenceService : IConfigPersistenceService
         IClusterRepository clusterRepo,
         IOptionsMonitor<ConfigHistoryOptions> options,
         DynamicYarpConfigService? dynamicConfig = null,
-        IConfigurationValidator? validator = null)
+        IConfigurationValidator? validator = null
+    )
     {
         _historyRepo = historyRepo;
         _routeRepo = routeRepo;
@@ -48,8 +49,9 @@ public class ConfigPersistenceService : IConfigPersistenceService
         _logger = logger;
         _dynamicConfig = dynamicConfig;
         _validator = validator;
-        _snapshotManager = new ConfigSnapshotManager(
-            historyRepo, options, logger, () => ExportFullConfigAsync());
+        _snapshotManager = new ConfigSnapshotManager(historyRepo, options, logger, () =>
+            ExportFullConfigAsync()
+        );
     }
 
     public async Task<JsonElement> ExportFullConfigAsync()
@@ -59,14 +61,21 @@ public class ConfigPersistenceService : IConfigPersistenceService
 
         _logger.LogInformation(
             "ExportFullConfigAsync: dynamicConfig={HasSvc}, routes={RouteCount}, clusters={ClusterCount}",
-            _dynamicConfig != null, yarpRoutes.Count, yarpClusters.Count);
+            _dynamicConfig != null,
+            yarpRoutes.Count,
+            yarpClusters.Count
+        );
 
         var routesDict = new Dictionary<string, JsonElement>();
         foreach (var r in yarpRoutes)
         {
             var json = Aneiang.Yarp.Serialization.YarpJsonConfig.SerializeRoute(r);
             var obj = JsonNode.Parse(json)?.AsObject();
-            if (obj != null) { obj.Remove("RouteId"); obj.Remove("routeId"); }
+            if (obj != null)
+            {
+                obj.Remove("RouteId");
+                obj.Remove("routeId");
+            }
             var cleanedJson = obj?.ToJsonString() ?? json;
             using var doc = JsonDocument.Parse(cleanedJson);
             routesDict[r.RouteId ?? string.Empty] = doc.RootElement.Clone();
@@ -77,7 +86,11 @@ public class ConfigPersistenceService : IConfigPersistenceService
         {
             var json = Aneiang.Yarp.Serialization.YarpJsonConfig.SerializeCluster(c);
             var obj = JsonNode.Parse(json)?.AsObject();
-            if (obj != null) { obj.Remove("ClusterId"); obj.Remove("clusterId"); }
+            if (obj != null)
+            {
+                obj.Remove("ClusterId");
+                obj.Remove("clusterId");
+            }
             var cleanedJson = obj?.ToJsonString() ?? json;
             using var doc = JsonDocument.Parse(cleanedJson);
             clustersDict[c.ClusterId ?? string.Empty] = doc.RootElement.Clone();
@@ -88,24 +101,31 @@ public class ConfigPersistenceService : IConfigPersistenceService
             ["ReverseProxy"] = new Dictionary<string, object>
             {
                 ["Routes"] = routesDict,
-                ["Clusters"] = clustersDict
-            }
+                ["Clusters"] = clustersDict,
+            },
         };
 
-        var fullJson = JsonSerializer.Serialize(fullConfig, Aneiang.Yarp.Serialization.YarpJsonConfig.IndentedOptions);
+        var fullJson = JsonSerializer.Serialize(
+            fullConfig,
+            Aneiang.Yarp.Serialization.YarpJsonConfig.IndentedOptions
+        );
         using var fullDoc = JsonDocument.Parse(fullJson);
         return fullDoc.RootElement.Clone();
     }
 
-    public async Task<ImportResult> ImportFullConfigAsync(JsonElement config, string? clientIp = null)
+    public async Task<ImportResult> ImportFullConfigAsync(
+        JsonElement config,
+        string? clientIp = null
+    )
     {
         var result = new ImportResult();
         try
         {
             await SaveSnapshotAsync("Before import", clientIp);
 
-            bool hasReverseProxy = config.TryGetProperty("reverseProxy", out var rpCamel) ||
-                                   config.TryGetProperty("ReverseProxy", out rpCamel);
+            bool hasReverseProxy =
+                config.TryGetProperty("reverseProxy", out var rpCamel)
+                || config.TryGetProperty("ReverseProxy", out rpCamel);
             if (!hasReverseProxy)
             {
                 result.Message = "Missing 'ReverseProxy' section";
@@ -120,10 +140,12 @@ public class ConfigPersistenceService : IConfigPersistenceService
             }
 
             // Count entries first
-            bool hasClusters = reverseProxy.TryGetProperty("clusters", out var cCamel) ||
-                               reverseProxy.TryGetProperty("Clusters", out cCamel);
-            bool hasRoutes = reverseProxy.TryGetProperty("routes", out var rCamel) ||
-                             reverseProxy.TryGetProperty("Routes", out rCamel);
+            bool hasClusters =
+                reverseProxy.TryGetProperty("clusters", out var cCamel)
+                || reverseProxy.TryGetProperty("Clusters", out cCamel);
+            bool hasRoutes =
+                reverseProxy.TryGetProperty("routes", out var rCamel)
+                || reverseProxy.TryGetProperty("Routes", out rCamel);
 
             if (hasClusters)
             {
@@ -143,20 +165,33 @@ public class ConfigPersistenceService : IConfigPersistenceService
             {
                 foreach (var cluster in cCamel.EnumerateObject())
                 {
-                    var clusterConfig = Aneiang.Yarp.Serialization.YarpJsonConfig.DeserializeCluster(cluster.Value);
+                    var clusterConfig =
+                        Aneiang.Yarp.Serialization.YarpJsonConfig.DeserializeCluster(cluster.Value);
                     if (clusterConfig == null)
                     {
                         result.SkippedClusters++;
-                        result.Errors.Add(new ImportItemError
-                            { Type = "Cluster", Name = cluster.Name, Error = "Deserialization failed" });
+                        result.Errors.Add(
+                            new ImportItemError
+                            {
+                                Type = "Cluster",
+                                Name = cluster.Name,
+                                Error = "Deserialization failed",
+                            }
+                        );
                         continue;
                     }
                     clusterConfig = clusterConfig with { ClusterId = cluster.Name };
                     if (clusterConfig.Destinations == null || clusterConfig.Destinations.Count == 0)
                     {
                         result.SkippedClusters++;
-                        result.Errors.Add(new ImportItemError
-                            { Type = "Cluster", Name = cluster.Name, Error = "No destinations" });
+                        result.Errors.Add(
+                            new ImportItemError
+                            {
+                                Type = "Cluster",
+                                Name = cluster.Name,
+                                Error = "No destinations",
+                            }
+                        );
                         continue;
                     }
                     clustersToImport.Add(clusterConfig);
@@ -168,20 +203,34 @@ public class ConfigPersistenceService : IConfigPersistenceService
             {
                 foreach (var route in rCamel.EnumerateObject())
                 {
-                    var routeConfig = Aneiang.Yarp.Serialization.YarpJsonConfig.DeserializeRoute(route.Value);
+                    var routeConfig = Aneiang.Yarp.Serialization.YarpJsonConfig.DeserializeRoute(
+                        route.Value
+                    );
                     if (routeConfig == null)
                     {
                         result.SkippedRoutes++;
-                        result.Errors.Add(new ImportItemError
-                            { Type = "Route", Name = route.Name, Error = "Deserialization failed" });
+                        result.Errors.Add(
+                            new ImportItemError
+                            {
+                                Type = "Route",
+                                Name = route.Name,
+                                Error = "Deserialization failed",
+                            }
+                        );
                         continue;
                     }
                     routeConfig = routeConfig with { RouteId = route.Name };
                     if (string.IsNullOrWhiteSpace(routeConfig.ClusterId))
                     {
                         result.SkippedRoutes++;
-                        result.Errors.Add(new ImportItemError
-                            { Type = "Route", Name = route.Name, Error = "Missing ClusterId" });
+                        result.Errors.Add(
+                            new ImportItemError
+                            {
+                                Type = "Route",
+                                Name = route.Name,
+                                Error = "Missing ClusterId",
+                            }
+                        );
                         continue;
                     }
                     routesToImport.Add(routeConfig);
@@ -197,19 +246,31 @@ public class ConfigPersistenceService : IConfigPersistenceService
                 if (!report.Ok)
                 {
                     result.Message = "Import rejected by validation: " + report.Errors[0].Message;
-                    result.Errors.AddRange(report.Errors.Select(e => new ImportItemError
-                    {
-                        Type = e.Field.StartsWith("Routes.", StringComparison.Ordinal) ? "Route" : "Cluster",
-                        Name = e.Field,
-                        Error = e.Message
-                    }));
+                    result.Errors.AddRange(
+                        report.Errors.Select(e => new ImportItemError
+                        {
+                            Type = e.Field.StartsWith("Routes.", StringComparison.Ordinal)
+                                ? "Route"
+                                : "Cluster",
+                            Name = e.Field,
+                            Error = e.Message,
+                        })
+                    );
                     _logger.LogWarning(
-                        "Configuration import rejected: {ErrorCount} validation errors", report.Errors.Count);
+                        "Configuration import rejected: {ErrorCount} validation errors",
+                        report.Errors.Count
+                    );
                     return result;
                 }
             }
 
-            var batchResult = await _dynamicConfig.ImportBatchAsync(clustersToImport, routesToImport, "import", "dashboard-user");            if (!batchResult.Success)
+            var batchResult = await _dynamicConfig.ImportBatchAsync(
+                clustersToImport,
+                routesToImport,
+                "import",
+                "dashboard-user"
+            );
+            if (!batchResult.Success)
             {
                 result.Message = batchResult.Message;
                 return result;
@@ -218,10 +279,13 @@ public class ConfigPersistenceService : IConfigPersistenceService
             result.ImportedRoutes = routesToImport.Count;
 
             result.Success = true;
-            result.Message = $"Imported {result.ImportedRoutes} routes, {result.ImportedClusters} clusters"
-                + (result.SkippedRoutes > 0 || result.SkippedClusters > 0
-                    ? $" ({result.SkippedRoutes} routes, {result.SkippedClusters} clusters skipped)"
-                    : "");
+            result.Message =
+                $"Imported {result.ImportedRoutes} routes, {result.ImportedClusters} clusters"
+                + (
+                    result.SkippedRoutes > 0 || result.SkippedClusters > 0
+                        ? $" ({result.SkippedRoutes} routes, {result.SkippedClusters} clusters skipped)"
+                        : ""
+                );
 
             _logger.LogInformation("Configuration imported: {Message}", result.Message);
             await SaveSnapshotAsync("After import", clientIp);
@@ -234,17 +298,17 @@ public class ConfigPersistenceService : IConfigPersistenceService
         return result;
     }
 
-    public async Task<ConfigSnapshot> SaveSnapshotAsync(string? description = null, string? clientIp = null)
-        => await _snapshotManager.SaveSnapshotAsync(description, clientIp);
+    public async Task<ConfigSnapshot> SaveSnapshotAsync(
+        string? description = null,
+        string? clientIp = null
+    ) => await _snapshotManager.SaveSnapshotAsync(description, clientIp);
 
-    public async Task<IReadOnlyList<ConfigSnapshot>> GetHistoryAsync()
-        => await _snapshotManager.GetHistoryAsync();
+    public async Task<IReadOnlyList<ConfigSnapshot>> GetHistoryAsync() =>
+        await _snapshotManager.GetHistoryAsync();
 
-    public IReadOnlyList<ConfigSnapshot> GetHistory()
-        => _snapshotManager.GetHistory();
+    public IReadOnlyList<ConfigSnapshot> GetHistory() => _snapshotManager.GetHistory();
 
-    public async Task ClearHistoryAsync()
-        => await _snapshotManager.ClearHistoryAsync();
+    public async Task ClearHistoryAsync() => await _snapshotManager.ClearHistoryAsync();
 
     public async Task<bool> RollbackAsync(string versionId, string? clientIp = null)
     {
@@ -253,7 +317,8 @@ public class ConfigPersistenceService : IConfigPersistenceService
         if (snapshot == null)
         {
             var entity = await _historyRepo.GetConfigHistoryAsync(versionId);
-            if (entity != null) snapshot = entity.ToConfigSnapshot();
+            if (entity != null)
+                snapshot = entity.ToConfigSnapshot();
         }
 
         if (snapshot == null)
@@ -267,34 +332,48 @@ public class ConfigPersistenceService : IConfigPersistenceService
             await SaveSnapshotAsync("Before rollback to " + versionId, clientIp);
 
             var config = snapshot.Config;
-            bool hasReverseProxy = config.TryGetProperty("reverseProxy", out var rpC) || config.TryGetProperty("ReverseProxy", out rpC);
+            bool hasReverseProxy =
+                config.TryGetProperty("reverseProxy", out var rpC)
+                || config.TryGetProperty("ReverseProxy", out rpC);
             if (!hasReverseProxy)
             {
                 _logger.LogWarning(
                     "Rollback aborted: snapshot {VersionId} has no ReverseProxy section, refusing to wipe current config.",
-                    versionId);
+                    versionId
+                );
                 return false;
             }
 
             var yarpRoutes = new List<RouteConfig>();
             var yarpClusters = new List<ClusterConfig>();
             var reverseProxy = rpC;
-            if (reverseProxy.TryGetProperty("routes", out var rC) || reverseProxy.TryGetProperty("Routes", out rC))
+            if (
+                reverseProxy.TryGetProperty("routes", out var rC)
+                || reverseProxy.TryGetProperty("Routes", out rC)
+            )
             {
                 foreach (var route in rC.EnumerateObject())
                 {
-                    var routeConfig = Aneiang.Yarp.Serialization.YarpJsonConfig.DeserializeRoute(route.Value);
-                    if (routeConfig == null) continue;
+                    var routeConfig = Aneiang.Yarp.Serialization.YarpJsonConfig.DeserializeRoute(
+                        route.Value
+                    );
+                    if (routeConfig == null)
+                        continue;
                     yarpRoutes.Add(routeConfig with { RouteId = route.Name });
                 }
             }
 
-            if (reverseProxy.TryGetProperty("clusters", out var clC) || reverseProxy.TryGetProperty("Clusters", out clC))
+            if (
+                reverseProxy.TryGetProperty("clusters", out var clC)
+                || reverseProxy.TryGetProperty("Clusters", out clC)
+            )
             {
                 foreach (var cluster in clC.EnumerateObject())
                 {
-                    var clusterConfig = Aneiang.Yarp.Serialization.YarpJsonConfig.DeserializeCluster(cluster.Value);
-                    if (clusterConfig == null) continue;
+                    var clusterConfig =
+                        Aneiang.Yarp.Serialization.YarpJsonConfig.DeserializeCluster(cluster.Value);
+                    if (clusterConfig == null)
+                        continue;
                     yarpClusters.Add(clusterConfig with { ClusterId = cluster.Name });
                 }
             }
@@ -305,7 +384,8 @@ public class ConfigPersistenceService : IConfigPersistenceService
             {
                 _logger.LogWarning(
                     "Rollback aborted: snapshot {VersionId} contains no routes or clusters, refusing to wipe current config.",
-                    versionId);
+                    versionId
+                );
                 return false;
             }
 
@@ -319,13 +399,21 @@ public class ConfigPersistenceService : IConfigPersistenceService
                 {
                     _logger.LogWarning(
                         "Rollback to {VersionId} rejected: {ErrorCount} validation errors, first: {First}",
-                        versionId, report.Errors.Count, report.Errors[0].Message);
+                        versionId,
+                        report.Errors.Count,
+                        report.Errors[0].Message
+                    );
                     return false;
                 }
             }
 
             if (_dynamicConfig != null)
-                await _dynamicConfig.ReplaceAllConfig(yarpRoutes, yarpClusters, "rollback", "dashboard-user");
+                await _dynamicConfig.ReplaceAllConfig(
+                    yarpRoutes,
+                    yarpClusters,
+                    "rollback",
+                    "dashboard-user"
+                );
             _logger.LogInformation("Rolled back to version: {VersionId}", versionId);
             return true;
         }
@@ -340,12 +428,24 @@ public class ConfigPersistenceService : IConfigPersistenceService
     {
         var errors = new List<string>();
 
-        if (config.TryGetProperty("ReverseProxy", out var reverseProxy) ||
-            config.TryGetProperty("reverseProxy", out reverseProxy))
+        if (
+            config.TryGetProperty("ReverseProxy", out var reverseProxy)
+            || config.TryGetProperty("reverseProxy", out reverseProxy)
+        )
         {
-            if (!(reverseProxy.TryGetProperty("Routes", out _) || reverseProxy.TryGetProperty("routes", out _)))
+            if (
+                !(
+                    reverseProxy.TryGetProperty("Routes", out _)
+                    || reverseProxy.TryGetProperty("routes", out _)
+                )
+            )
                 errors.Add("Missing 'ReverseProxy.Routes'");
-            if (!(reverseProxy.TryGetProperty("Clusters", out _) || reverseProxy.TryGetProperty("clusters", out _)))
+            if (
+                !(
+                    reverseProxy.TryGetProperty("Clusters", out _)
+                    || reverseProxy.TryGetProperty("clusters", out _)
+                )
+            )
                 errors.Add("Missing 'ReverseProxy.Clusters'");
         }
         else
@@ -371,7 +471,7 @@ public class ConfigPersistenceService : IConfigPersistenceService
                 var destEntities = await _clusterRepo.GetDestinationsAsync(ce.ClusterId);
                 dynCluster.Config = dynCluster.Config with
                 {
-                    Destinations = destEntities.ToDestinations()
+                    Destinations = destEntities.ToDestinations(),
                 };
                 config.Clusters.Add(dynCluster);
             }

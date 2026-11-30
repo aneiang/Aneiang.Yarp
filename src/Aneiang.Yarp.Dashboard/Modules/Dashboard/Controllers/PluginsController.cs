@@ -2,10 +2,10 @@ using Aneiang.Yarp.Dashboard.Infrastructure.Auth;
 using Aneiang.Yarp.Dashboard.Infrastructure.I18n;
 using Aneiang.Yarp.Dashboard.Infrastructure.Plugin;
 using Aneiang.Yarp.Dashboard.Infrastructure.Security;
+using Aneiang.Yarp.Plugins;
 using Aneiang.Yarp.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
-using Aneiang.Yarp.Plugins;
 
 namespace Aneiang.Yarp.Dashboard.Modules.Dashboard.Controllers;
 
@@ -23,8 +23,12 @@ public class PluginsController : ControllerBase
     private readonly IPluginResourceLifecycleCoordinator _resourceLifecycle;
     private readonly IPluginRuntimeDomainManager _runtimeDomains;
 
-    public PluginsController(IGatewayPluginManager manager, IDynamicYarpConfigService dynamicConfig,
-        IPluginResourceLifecycleCoordinator resourceLifecycle, IPluginRuntimeDomainManager runtimeDomains)
+    public PluginsController(
+        IGatewayPluginManager manager,
+        IDynamicYarpConfigService dynamicConfig,
+        IPluginResourceLifecycleCoordinator resourceLifecycle,
+        IPluginRuntimeDomainManager runtimeDomains
+    )
     {
         _manager = manager;
         _dynamicConfig = dynamicConfig;
@@ -47,39 +51,47 @@ public class PluginsController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> GetPlugins(CancellationToken cancellationToken)
     {
-        var states = _manager.GetPluginStates().ToDictionary(x => x.Manifest.Id, StringComparer.OrdinalIgnoreCase);
+        var states = _manager
+            .GetPluginStates()
+            .ToDictionary(x => x.Manifest.Id, StringComparer.OrdinalIgnoreCase);
         var plugins = new List<object>();
 
         foreach (var manifest in _manager.GetAllManifests())
         {
             var state = states[manifest.Id];
             var actualResources = _resourceLifecycle.GetRuntimeResources(manifest.Id);
-            var healthProbe = await CheckHealthAsync(_manager.GetPlugin(manifest.Id), state.Enabled, cancellationToken);
-            plugins.Add(new
-            {
-                pluginId = manifest.Id,
-                displayName = Localize($"plugin.name.{manifest.Id}", manifest.Name),
-                version = manifest.Version,
-                description = Localize($"plugin.desc.{manifest.Id}", manifest.Description),
-                scopes = manifest.Scopes,
-                capabilities = manifest.Capabilities,
-                order = manifest.Order,
-                resources = manifest.Resources,
-                declaredResources = GetDeclaredResources(manifest.Resources),
-                runtimeResources = actualResources ?? [],
-                schemas = manifest.Schemas,
-                dependencies = manifest.Dependencies,
-                enabled = state.Enabled,
-                isBuiltIn = state.IsBuiltIn,
-                missingDependencies = state.MissingDependencies,
-                bindingTargets = state.BindingTargets,
-                bindingCount = state.BindingTargets.Count,
-                health = healthProbe?.Status.ToString() ?? state.Health,
-                healthProbe,
-                registrationStatus = state.RegistrationStatus?.ToString(),
-                registrationError = state.RegistrationError,
-                unloadSupported = false
-            });
+            var healthProbe = await CheckHealthAsync(
+                _manager.GetPlugin(manifest.Id),
+                state.Enabled,
+                cancellationToken
+            );
+            plugins.Add(
+                new
+                {
+                    pluginId = manifest.Id,
+                    displayName = Localize($"plugin.name.{manifest.Id}", manifest.Name),
+                    version = manifest.Version,
+                    description = Localize($"plugin.desc.{manifest.Id}", manifest.Description),
+                    scopes = manifest.Scopes,
+                    capabilities = manifest.Capabilities,
+                    order = manifest.Order,
+                    resources = manifest.Resources,
+                    declaredResources = GetDeclaredResources(manifest.Resources),
+                    runtimeResources = actualResources ?? [],
+                    schemas = manifest.Schemas,
+                    dependencies = manifest.Dependencies,
+                    enabled = state.Enabled,
+                    isBuiltIn = state.IsBuiltIn,
+                    missingDependencies = state.MissingDependencies,
+                    bindingTargets = state.BindingTargets,
+                    bindingCount = state.BindingTargets.Count,
+                    health = healthProbe?.Status.ToString() ?? state.Health,
+                    healthProbe,
+                    registrationStatus = state.RegistrationStatus?.ToString(),
+                    registrationError = state.RegistrationError,
+                    unloadSupported = false,
+                }
+            );
         }
 
         return Ok(new { code = 200, data = plugins });
@@ -102,10 +114,15 @@ public class PluginsController : ControllerBase
     private static async Task<PluginHealthProbeResult?> CheckHealthAsync(
         IGatewayPlugin? plugin,
         bool enabled,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (!enabled)
-            return new PluginHealthProbeResult(PluginHealthStatus.Disabled, null, DateTimeOffset.UtcNow);
+            return new PluginHealthProbeResult(
+                PluginHealthStatus.Disabled,
+                null,
+                DateTimeOffset.UtcNow
+            );
         if (plugin is not IPluginHealthProbe probe)
             return null;
 
@@ -119,7 +136,11 @@ public class PluginsController : ControllerBase
         }
         catch (Exception ex)
         {
-            return new PluginHealthProbeResult(PluginHealthStatus.Unhealthy, ex.Message, DateTimeOffset.UtcNow);
+            return new PluginHealthProbeResult(
+                PluginHealthStatus.Unhealthy,
+                ex.Message,
+                DateTimeOffset.UtcNow
+            );
         }
     }
 
@@ -131,23 +152,25 @@ public class PluginsController : ControllerBase
         if (manifest == null)
             return NotFound(new { code = 404, message = $"Plugin '{pluginId}' not found" });
 
-        return Ok(new
-        {
-            code = 200,
-            data = new
+        return Ok(
+            new
             {
-                pluginId = manifest.Id,
-                displayName = Localize($"plugin.name.{manifest.Id}", manifest.Name),
-                version = manifest.Version,
-                description = Localize($"plugin.desc.{manifest.Id}", manifest.Description),
-                scopes = manifest.Scopes,
-                capabilities = manifest.Capabilities,
-                order = manifest.Order,
-                resources = manifest.Resources,
-                schemas = manifest.Schemas,
-                enabled = _manager.IsPluginEnabled(pluginId)
+                code = 200,
+                data = new
+                {
+                    pluginId = manifest.Id,
+                    displayName = Localize($"plugin.name.{manifest.Id}", manifest.Name),
+                    version = manifest.Version,
+                    description = Localize($"plugin.desc.{manifest.Id}", manifest.Description),
+                    scopes = manifest.Scopes,
+                    capabilities = manifest.Capabilities,
+                    order = manifest.Order,
+                    resources = manifest.Resources,
+                    schemas = manifest.Schemas,
+                    enabled = _manager.IsPluginEnabled(pluginId),
+                },
             }
-        });
+        );
     }
 
     /// <summary>Enable or disable a plugin.</summary>
@@ -155,7 +178,8 @@ public class PluginsController : ControllerBase
     public async Task<IActionResult> TogglePlugin(
         string pluginId,
         [FromBody] TogglePluginRequest request,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var manifest = _manager.GetManifest(pluginId);
         if (manifest == null)
@@ -166,19 +190,36 @@ public class PluginsController : ControllerBase
         {
             var previousEnabled = _manager.IsPluginEnabled(pluginId);
             if (previousEnabled == request.Enabled)
-                return Ok(new { code = 200, data = new { pluginId, enabled = previousEnabled, refreshed = false } });
+                return Ok(
+                    new
+                    {
+                        code = 200,
+                        data = new
+                        {
+                            pluginId,
+                            enabled = previousEnabled,
+                            refreshed = false,
+                        },
+                    }
+                );
 
             var validation = _manager.ValidatePluginStateChange(pluginId, request.Enabled);
             if (!validation.Succeeded)
                 return Conflict(new { code = 409, message = validation.Error });
 
-            var targetEnabled = _manager.GetAllManifests()
-                .Where(item => string.Equals(item.Id, pluginId, StringComparison.OrdinalIgnoreCase)
-                    ? request.Enabled
-                    : _manager.IsPluginEnabled(item.Id))
+            var targetEnabled = _manager
+                .GetAllManifests()
+                .Where(item =>
+                    string.Equals(item.Id, pluginId, StringComparison.OrdinalIgnoreCase)
+                        ? request.Enabled
+                        : _manager.IsPluginEnabled(item.Id)
+                )
                 .Select(item => item.Id)
                 .ToArray();
-            await using var preparation = await _runtimeDomains.PrepareAsync(targetEnabled, cancellationToken);
+            await using var preparation = await _runtimeDomains.PrepareAsync(
+                targetEnabled,
+                cancellationToken
+            );
             var health = await preparation.CheckHealthAsync(cancellationToken);
             if (health.Status == PluginHealthStatus.Unhealthy)
                 return Conflict(new { code = 409, message = health.Message });
@@ -196,12 +237,26 @@ public class PluginsController : ControllerBase
             catch
             {
                 _manager.SetPluginEnabled(pluginId, previousEnabled);
-                await _runtimeDomains.TransitionAsync(GetEnabledPluginIds(), CancellationToken.None);
+                await _runtimeDomains.TransitionAsync(
+                    GetEnabledPluginIds(),
+                    CancellationToken.None
+                );
                 await _resourceLifecycle.ReconcileAsync(CancellationToken.None);
                 throw;
             }
 
-            return Ok(new { code = 200, data = new { pluginId, enabled = request.Enabled, refreshed = true } });
+            return Ok(
+                new
+                {
+                    code = 200,
+                    data = new
+                    {
+                        pluginId,
+                        enabled = request.Enabled,
+                        refreshed = true,
+                    },
+                }
+            );
         }
         finally
         {
@@ -217,9 +272,16 @@ public class PluginsController : ControllerBase
         try
         {
             var manifests = _manager.GetAllManifests();
-            var previous = manifests.ToDictionary(item => item.Id, item => _manager.IsPluginEnabled(item.Id), StringComparer.OrdinalIgnoreCase);
+            var previous = manifests.ToDictionary(
+                item => item.Id,
+                item => _manager.IsPluginEnabled(item.Id),
+                StringComparer.OrdinalIgnoreCase
+            );
             var targetEnabled = manifests.Select(item => item.Id).ToArray();
-            await using var preparation = await _runtimeDomains.PrepareAsync(targetEnabled, cancellationToken);
+            await using var preparation = await _runtimeDomains.PrepareAsync(
+                targetEnabled,
+                cancellationToken
+            );
             var health = await preparation.CheckHealthAsync(cancellationToken);
             if (health.Status == PluginHealthStatus.Unhealthy)
                 return Conflict(new { code = 409, message = health.Message });
@@ -243,7 +305,10 @@ public class PluginsController : ControllerBase
             catch
             {
                 RestorePluginStates(previous);
-                await _runtimeDomains.TransitionAsync(GetEnabledPluginIds(), CancellationToken.None);
+                await _runtimeDomains.TransitionAsync(
+                    GetEnabledPluginIds(),
+                    CancellationToken.None
+                );
                 await _resourceLifecycle.ReconcileAsync(CancellationToken.None);
                 throw;
             }
@@ -264,7 +329,12 @@ public class PluginsController : ControllerBase
             return BadRequest(new { code = 400, message = "SourceDirectory is required." });
 
         var result = _manager.InstallPlugin(request.SourceDirectory);
-        Audit(SecurityEventType.PluginInstalled, request.SourceDirectory, result.Succeeded, result.Error);
+        Audit(
+            SecurityEventType.PluginInstalled,
+            request.SourceDirectory,
+            result.Succeeded,
+            result.Error
+        );
 
         if (!result.Succeeded)
             return Conflict(new { code = 409, message = result.Error });
@@ -310,27 +380,36 @@ public class PluginsController : ControllerBase
     /// </summary>
     private void Audit(SecurityEventType type, string? target, bool success, string? error)
     {
-        var writer = HttpContext.RequestServices.GetService(typeof(ISecurityAuditWriter)) as ISecurityAuditWriter;
-        if (writer is null) return;
+        var writer =
+            HttpContext.RequestServices.GetService(typeof(ISecurityAuditWriter))
+            as ISecurityAuditWriter;
+        if (writer is null)
+            return;
 
-        var principal = HttpContext.RequestServices.GetService<IDashboardAuthorizationService>()?
-            .ResolvePrincipal(HttpContext);
+        var principal = HttpContext
+            .RequestServices.GetService<IDashboardAuthorizationService>()
+            ?.ResolvePrincipal(HttpContext);
 
-        writer.Write(new SecurityEvent(
-            type,
-            Actor: principal?.Username,
-            Role: principal?.Role.ToClaimValue(),
-            ClientIp: Aneiang.Yarp.Infrastructure.ClientIpResolver.GetClientIp(HttpContext),
-            UserAgent: Request.Headers.UserAgent.ToString(),
-            Success: success,
-            Reason: success ? null : error,
-            Target: target));
+        writer.Write(
+            new SecurityEvent(
+                type,
+                Actor: principal?.Username,
+                Role: principal?.Role.ToClaimValue(),
+                ClientIp: Aneiang.Yarp.Infrastructure.ClientIpResolver.GetClientIp(HttpContext),
+                UserAgent: Request.Headers.UserAgent.ToString(),
+                Success: success,
+                Reason: success ? null : error,
+                Target: target
+            )
+        );
     }
 
-    private string[] GetEnabledPluginIds() => _manager.GetAllManifests()
-        .Where(item => _manager.IsPluginEnabled(item.Id))
-        .Select(item => item.Id)
-        .ToArray();
+    private string[] GetEnabledPluginIds() =>
+        _manager
+            .GetAllManifests()
+            .Where(item => _manager.IsPluginEnabled(item.Id))
+            .Select(item => item.Id)
+            .ToArray();
 
     private void RestorePluginStates(IReadOnlyDictionary<string, bool> previous)
     {

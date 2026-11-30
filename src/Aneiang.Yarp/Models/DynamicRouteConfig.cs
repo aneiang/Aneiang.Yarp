@@ -14,7 +14,8 @@ public sealed class DynamicRouteConfig
     /// Complete native YARP <see cref="RouteConfig"/>. Carries all fields including advanced
     /// properties (full Match criteria, Auth/Cors/RateLimiter/Timeout policies, MaxRequestBodySize, etc.).
     /// </summary>
-    public RouteConfig Config { get; set; } = new() { RouteId = string.Empty, ClusterId = string.Empty };
+    public RouteConfig Config { get; set; } =
+        new() { RouteId = string.Empty, ClusterId = string.Empty };
 
     /// <summary>Internal immutable route UID.</summary>
     public string RouteUid { get; set; } = Guid.NewGuid().ToString("N");

@@ -11,7 +11,8 @@ public sealed record MetricAlertResult(
     bool Success,
     string Message,
     MetricAlertRule? Rule = null,
-    MetricAlertIncident? Incident = null);
+    MetricAlertIncident? Incident = null
+);
 
 /// <summary>
 /// Evaluates threshold rules against the live metrics and turns breaches into notifications.
@@ -28,13 +29,26 @@ public interface IMetricAlertService
     MetricAlertRule? GetRule(string id);
 
     /// <summary>Creates or replaces a rule. Validation failures come back as <c>Success = false</c>.</summary>
-    Task<MetricAlertResult> SaveRuleAsync(MetricAlertRule rule, string actor, CancellationToken ct = default);
+    Task<MetricAlertResult> SaveRuleAsync(
+        MetricAlertRule rule,
+        string actor,
+        CancellationToken ct = default
+    );
 
     /// <summary>Deletes a rule and closes any incident it left open.</summary>
-    Task<MetricAlertResult> DeleteRuleAsync(string id, string actor, CancellationToken ct = default);
+    Task<MetricAlertResult> DeleteRuleAsync(
+        string id,
+        string actor,
+        CancellationToken ct = default
+    );
 
     /// <summary>Silences one incident for a number of minutes without disarming the rule.</summary>
-    Task<MetricAlertResult> MuteAsync(string incidentId, int minutes, string actor, CancellationToken ct = default);
+    Task<MetricAlertResult> MuteAsync(
+        string incidentId,
+        int minutes,
+        string actor,
+        CancellationToken ct = default
+    );
 
     /// <summary>Sends a synthetic notification so the operator can verify the channel actually works.</summary>
     Task<MetricAlertResult> TestAsync(string ruleId, string actor, CancellationToken ct = default);

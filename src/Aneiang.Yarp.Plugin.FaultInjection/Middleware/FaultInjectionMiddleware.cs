@@ -40,7 +40,9 @@ public sealed class FaultInjectionMiddleware : GatewayMiddlewareBase
     private readonly GatewayPluginExecutionPlanProvider _executionPlans;
 
     /// <summary>Routes already reported once, so a 100% drill cannot flood the log.</summary>
-    private readonly ConcurrentDictionary<string, byte> _announced = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, byte> _announced = new(
+        StringComparer.OrdinalIgnoreCase
+    );
 
     private long _injected;
 
@@ -51,7 +53,8 @@ public sealed class FaultInjectionMiddleware : GatewayMiddlewareBase
         IOptions<GatewayMiddlewareOptions> dashOptions,
         GatewayPluginExecutionPlanProvider executionPlans,
         IGatewayPluginManager? pluginManager = null,
-        IDynamicYarpConfigService? yarpConfig = null)
+        IDynamicYarpConfigService? yarpConfig = null
+    )
         : base(next, dashOptions, pluginManager, yarpConfig)
     {
         _logger = logger;
@@ -71,8 +74,10 @@ public sealed class FaultInjectionMiddleware : GatewayMiddlewareBase
         }
 
         var routeId = context.Features.Get<IReverseProxyFeature>()?.Route?.Config?.RouteId;
-        if (string.IsNullOrWhiteSpace(routeId) ||
-            !_executionPlans.Current.FaultInjectionByRoute.TryGetValue(routeId, out var config))
+        if (
+            string.IsNullOrWhiteSpace(routeId)
+            || !_executionPlans.Current.FaultInjectionByRoute.TryGetValue(routeId, out var config)
+        )
         {
             await Next(context);
             return;
@@ -80,8 +85,12 @@ public sealed class FaultInjectionMiddleware : GatewayMiddlewareBase
 
         var plan = FaultInjectionPlanner.Plan(
             config,
-            name => context.Request.Headers.TryGetValue(name, out var values) ? values.ToString() : null,
-            Random.Shared.NextDouble());
+            name =>
+                context.Request.Headers.TryGetValue(name, out var values)
+                    ? values.ToString()
+                    : null,
+            Random.Shared.NextDouble()
+        );
 
         if (plan.IsNoOp)
         {
@@ -136,7 +145,10 @@ public sealed class FaultInjectionMiddleware : GatewayMiddlewareBase
         {
             // Expected: the caller hung up during the injected delay. Nothing to log at warning
             // level - a drill on a slow route produces this for every client that gives up.
-            _logger.LogDebug("Fault drill: client aborted during an injected {Delay} ms delay", delay.TotalMilliseconds);
+            _logger.LogDebug(
+                "Fault drill: client aborted during an injected {Delay} ms delay",
+                delay.TotalMilliseconds
+            );
             return false;
         }
     }
@@ -149,23 +161,30 @@ public sealed class FaultInjectionMiddleware : GatewayMiddlewareBase
     {
         if (!_announced.TryAdd(routeId, 0))
         {
-            _logger.LogDebug("Fault drill on route {RouteId}: {Description}", routeId, Describe(plan));
+            _logger.LogDebug(
+                "Fault drill on route {RouteId}: {Description}",
+                routeId,
+                Describe(plan)
+            );
             return;
         }
 
         _logger.LogWarning(
             "Fault drill active on route {RouteId}: {Description}. Turn this binding off to stop it.",
-            routeId, Describe(plan));
+            routeId,
+            Describe(plan)
+        );
     }
 
-    private static string Describe(FaultInjectionPlan plan) => plan.Failure switch
-    {
-        FaultInjectionFailure.Abort => plan.Delay > TimeSpan.Zero
-            ? $"delay {plan.Delay.TotalMilliseconds:0} ms then abort"
-            : "abort",
-        FaultInjectionFailure.StatusCode => plan.Delay > TimeSpan.Zero
-            ? $"delay {plan.Delay.TotalMilliseconds:0} ms then {plan.StatusCode}"
-            : plan.StatusCode.ToString(),
-        _ => $"delay {plan.Delay.TotalMilliseconds:0} ms"
-    };
+    private static string Describe(FaultInjectionPlan plan) =>
+        plan.Failure switch
+        {
+            FaultInjectionFailure.Abort => plan.Delay > TimeSpan.Zero
+                ? $"delay {plan.Delay.TotalMilliseconds:0} ms then abort"
+                : "abort",
+            FaultInjectionFailure.StatusCode => plan.Delay > TimeSpan.Zero
+                ? $"delay {plan.Delay.TotalMilliseconds:0} ms then {plan.StatusCode}"
+                : plan.StatusCode.ToString(),
+            _ => $"delay {plan.Delay.TotalMilliseconds:0} ms",
+        };
 }

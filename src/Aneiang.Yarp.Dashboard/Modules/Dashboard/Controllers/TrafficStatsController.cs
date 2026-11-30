@@ -23,8 +23,8 @@ public class TrafficStatsController : Controller
     {
         var cutoff = DateTime.Now.AddMinutes(-Math.Min(minutes, 10080));
         var snapshot = _logStore.GetRecent(5000);
-        var responses = snapshot.Entries
-            .Where(e => e.EventType == LogEventType.ProxyResponse && e.Timestamp >= cutoff)
+        var responses = snapshot
+            .Entries.Where(e => e.EventType == LogEventType.ProxyResponse && e.Timestamp >= cutoff)
             .ToList();
 
         var total = responses.Count;
@@ -44,14 +44,24 @@ public class TrafficStatsController : Controller
         {
             var bucketStart = DateTime.Now.AddMinutes(-(i + 1) * bucketSize);
             var bucketEnd = DateTime.Now.AddMinutes(-i * bucketSize);
-            var bucketEntries = responses.Where(e => e.Timestamp >= bucketStart && e.Timestamp < bucketEnd).ToList();
-            buckets.Add(new TrafficBucket
-            {
-                Time = bucketStart.ToString("HH:mm"),
-                Requests = bucketEntries.Count,
-                Errors = bucketEntries.Count(e => e.StatusCode.HasValue && e.StatusCode.Value >= 400),
-                AvgLatency = bucketEntries.Where(e => e.ElapsedMs.HasValue).Select(e => e.ElapsedMs!.Value).DefaultIfEmpty(0).Average()
-            });
+            var bucketEntries = responses
+                .Where(e => e.Timestamp >= bucketStart && e.Timestamp < bucketEnd)
+                .ToList();
+            buckets.Add(
+                new TrafficBucket
+                {
+                    Time = bucketStart.ToString("HH:mm"),
+                    Requests = bucketEntries.Count,
+                    Errors = bucketEntries.Count(e =>
+                        e.StatusCode.HasValue && e.StatusCode.Value >= 400
+                    ),
+                    AvgLatency = bucketEntries
+                        .Where(e => e.ElapsedMs.HasValue)
+                        .Select(e => e.ElapsedMs!.Value)
+                        .DefaultIfEmpty(0)
+                        .Average(),
+                }
+            );
         }
 
         // Status code distribution
@@ -72,7 +82,15 @@ public class TrafficStatsController : Controller
             .GroupBy(r => r.RouteId!)
             .OrderByDescending(g => g.Count())
             .Take(10)
-            .Select(g => new TopItem { Name = g.Key, Count = g.Count(), AvgLatency = g.Where(e => e.ElapsedMs.HasValue).Select(e => e.ElapsedMs!.Value).DefaultIfEmpty(0).Average() })
+            .Select(g => new TopItem
+            {
+                Name = g.Key,
+                Count = g.Count(),
+                AvgLatency = g.Where(e => e.ElapsedMs.HasValue)
+                    .Select(e => e.ElapsedMs!.Value)
+                    .DefaultIfEmpty(0)
+                    .Average(),
+            })
             .ToList();
 
         // Top clusters
@@ -81,34 +99,54 @@ public class TrafficStatsController : Controller
             .GroupBy(r => r.ClusterId!)
             .OrderByDescending(g => g.Count())
             .Take(10)
-            .Select(g => new TopItem { Name = g.Key, Count = g.Count(), AvgLatency = g.Where(e => e.ElapsedMs.HasValue).Select(e => e.ElapsedMs!.Value).DefaultIfEmpty(0).Average() })
+            .Select(g => new TopItem
+            {
+                Name = g.Key,
+                Count = g.Count(),
+                AvgLatency = g.Where(e => e.ElapsedMs.HasValue)
+                    .Select(e => e.ElapsedMs!.Value)
+                    .DefaultIfEmpty(0)
+                    .Average(),
+            })
             .ToList();
 
-        return Json(new
-        {
-            code = 200,
-            data = new
+        return Json(
+            new
             {
-                totalRequests = total,
-                successRate = total > 0 ? Math.Round((double)success / total * 100, 1) : 0,
-                errorCount = errors,
-                avgLatency = latencyValues.Count > 0 ? Math.Round(latencyValues.Average(), 1) : 0,
-                rpm = total > 0 && minutes > 0 ? Math.Round((double)total / minutes, 1) : 0,
-                currentQps = buckets.Count > 0 ? buckets.Last().Requests / (double)bucketSize : 0,
-                buckets,
-                statusCodes = statusGroups,
-                percentiles = new { p50 = Math.Round(p50, 1), p90 = Math.Round(p90, 1), p99 = Math.Round(p99, 1) },
-                topRoutes,
-                topClusters,
-                bufferSize = snapshot.BufferSize,
-                bufferCapacity = snapshot.BufferCapacity
+                code = 200,
+                data = new
+                {
+                    totalRequests = total,
+                    successRate = total > 0 ? Math.Round((double)success / total * 100, 1) : 0,
+                    errorCount = errors,
+                    avgLatency = latencyValues.Count > 0
+                        ? Math.Round(latencyValues.Average(), 1)
+                        : 0,
+                    rpm = total > 0 && minutes > 0 ? Math.Round((double)total / minutes, 1) : 0,
+                    currentQps = buckets.Count > 0
+                        ? buckets.Last().Requests / (double)bucketSize
+                        : 0,
+                    buckets,
+                    statusCodes = statusGroups,
+                    percentiles = new
+                    {
+                        p50 = Math.Round(p50, 1),
+                        p90 = Math.Round(p90, 1),
+                        p99 = Math.Round(p99, 1),
+                    },
+                    topRoutes,
+                    topClusters,
+                    bufferSize = snapshot.BufferSize,
+                    bufferCapacity = snapshot.BufferCapacity,
+                },
             }
-        });
+        );
     }
 
     private static double Percentile(List<double> sortedValues, double percentile)
     {
-        if (sortedValues.Count == 0) return 0;
+        if (sortedValues.Count == 0)
+            return 0;
         var index = (int)Math.Ceiling(percentile * sortedValues.Count) - 1;
         return sortedValues[Math.Max(0, Math.Min(index, sortedValues.Count - 1))];
     }

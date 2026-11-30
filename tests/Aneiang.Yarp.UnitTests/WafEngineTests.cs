@@ -24,7 +24,8 @@ public class WafEngineTests
         string? rawPath = null,
         string method = "POST",
         string? contentType = "application/json",
-        string? ip = "127.0.0.1")
+        string? ip = "127.0.0.1"
+    )
     {
         var context = new DefaultHttpContext();
         context.Request.Method = method;
@@ -40,7 +41,7 @@ public class WafEngineTests
             ClientIp = ip,
             ContentType = contentType,
             BodySize = body?.Length ?? 0,
-            BodyText = body
+            BodyText = body,
         };
     }
 
@@ -48,27 +49,28 @@ public class WafEngineTests
     // Every case in this region was either reported against the previous implementation or
     // is the reason it was reported.
 
-    public static TheoryData<string> InnocentPayloads => new()
-    {
-        // A multipart envelope is all `------` boundaries. This is the reported bug: it made
-        // every file upload to a WAF route return 403.
-        "------WebKitFormBoundary7MA4YWxkTrZu0gW",
-        "Content-Disposition: form-data; name=\"file\"; filename=\"a.txt\"\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
-        // Binary uploads, which used to be decoded as UTF-8 and pattern-matched.
-        "%PDF-1.4\n%\u00e2\u00e3\u00cf\u00d3\n1 0 obj\n<< /Type /Catalog >>\nendobj",
-        // SQL keywords used as English.
-        "please select a size from the list",
-        "{\"query\":\"select the plan\",\"note\":\"update later\"}",
-        // CLI-style flags in a query string.
-        "q=--help",
-        "args=--verbose&mode=--dry-run",
-        // Em dashes typed as two hyphens, and comment-looking prose.
-        "well -- known",
-        "// this is fine",
-        "/* not an injection */",
-        // A JSON body containing an apostrophe, which the old `' OR` rule could trip on.
-        "{\"promo\":\"it's a deal\"}",
-    };
+    public static TheoryData<string> InnocentPayloads =>
+        new()
+        {
+            // A multipart envelope is all `------` boundaries. This is the reported bug: it made
+            // every file upload to a WAF route return 403.
+            "------WebKitFormBoundary7MA4YWxkTrZu0gW",
+            "Content-Disposition: form-data; name=\"file\"; filename=\"a.txt\"\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+            // Binary uploads, which used to be decoded as UTF-8 and pattern-matched.
+            "%PDF-1.4\n%\u00e2\u00e3\u00cf\u00d3\n1 0 obj\n<< /Type /Catalog >>\nendobj",
+            // SQL keywords used as English.
+            "please select a size from the list",
+            "{\"query\":\"select the plan\",\"note\":\"update later\"}",
+            // CLI-style flags in a query string.
+            "q=--help",
+            "args=--verbose&mode=--dry-run",
+            // Em dashes typed as two hyphens, and comment-looking prose.
+            "well -- known",
+            "// this is fine",
+            "/* not an injection */",
+            // A JSON body containing an apostrophe, which the old `' OR` rule could trip on.
+            "{\"promo\":\"it's a deal\"}",
+        };
 
     [Theory]
     [MemberData(nameof(InnocentPayloads))]
@@ -79,18 +81,19 @@ public class WafEngineTests
         Assert.False(WafDetectors.ScanSqlInjection(view).Matched);
     }
 
-    public static TheoryData<string> AttackPayloads => new()
-    {
-        "' OR '1'='1",
-        "1' OR '1'='1' --",
-        "admin'--",
-        "UNION SELECT username, password FROM users",
-        "; DROP TABLE users",
-        "SELECT * FROM users WHERE id = 1",
-        "INSERT INTO users (name) VALUES ('x')",
-        "1; WAITFOR DELAY '0:0:5'",
-        "x' AND (SELECT 1 FROM information_schema.tables) --",
-    };
+    public static TheoryData<string> AttackPayloads =>
+        new()
+        {
+            "' OR '1'='1",
+            "1' OR '1'='1' --",
+            "admin'--",
+            "UNION SELECT username, password FROM users",
+            "; DROP TABLE users",
+            "SELECT * FROM users WHERE id = 1",
+            "INSERT INTO users (name) VALUES ('x')",
+            "1; WAITFOR DELAY '0:0:5'",
+            "x' AND (SELECT 1 FROM information_schema.tables) --",
+        };
 
     [Theory]
     [MemberData(nameof(AttackPayloads))]
@@ -154,7 +157,8 @@ public class WafEngineTests
 
         Assert.Equal(
             ["path-traversal", "sql-injection", "xss"],
-            policy.Rules.Select(rule => rule.Id));
+            policy.Rules.Select(rule => rule.Id)
+        );
         Assert.All(policy.Rules, rule => Assert.Equal(WafAction.Block, rule.Action));
         Assert.True(policy.Enforce);
     }
@@ -162,10 +166,14 @@ public class WafEngineTests
     [Fact]
     public void Disabling_the_legacy_switches_leaves_nothing_to_evaluate()
     {
-        var policy = WafPolicyCompiler.Compile(Options("""
-            {"enableSqlInjectionDetection":false,"enableXssDetection":false,"enablePathTraversalDetection":false,
-             "enableIpCheck":false,"enableRequestSizeValidation":false}
-            """));
+        var policy = WafPolicyCompiler.Compile(
+            Options(
+                """
+                {"enableSqlInjectionDetection":false,"enableXssDetection":false,"enablePathTraversalDetection":false,
+                 "enableIpCheck":false,"enableRequestSizeValidation":false}
+                """
+            )
+        );
 
         Assert.Empty(policy.Rules);
         Assert.True(policy.IsNoOp);
@@ -175,9 +183,13 @@ public class WafEngineTests
     [Fact]
     public void An_explicit_rule_list_replaces_the_legacy_switches()
     {
-        var policy = WafPolicyCompiler.Compile(Options("""
-            {"rules":[{"id":"only-ip","conditions":[{"source":"ip","op":"cidr","value":"10.0.0.0/8"}],"action":"block"}]}
-            """));
+        var policy = WafPolicyCompiler.Compile(
+            Options(
+                """
+                {"rules":[{"id":"only-ip","conditions":[{"source":"ip","op":"cidr","value":"10.0.0.0/8"}],"action":"block"}]}
+                """
+            )
+        );
 
         Assert.Single(policy.Rules);
         Assert.Equal(WafBuiltin.None, policy.Rules[0].Builtin);
@@ -187,10 +199,16 @@ public class WafEngineTests
     public void Only_rules_that_read_the_body_make_the_body_worth_reading()
     {
         var sql = WafPolicyCompiler.Compile(Options("""{"rules":[{"builtin":"sql-injection"}]}"""));
-        var traversal = WafPolicyCompiler.Compile(Options("""{"rules":[{"builtin":"path-traversal"}]}"""));
-        var headerOnly = WafPolicyCompiler.Compile(Options("""
-            {"rules":[{"conditions":[{"source":"header","name":"X-Key","value":"v"}],"action":"block"}]}
-            """));
+        var traversal = WafPolicyCompiler.Compile(
+            Options("""{"rules":[{"builtin":"path-traversal"}]}""")
+        );
+        var headerOnly = WafPolicyCompiler.Compile(
+            Options(
+                """
+                {"rules":[{"conditions":[{"source":"header","name":"X-Key","value":"v"}],"action":"block"}]}
+                """
+            )
+        );
 
         Assert.True(sql.RequiresBody);
         Assert.False(traversal.RequiresBody);
@@ -218,10 +236,14 @@ public class WafEngineTests
     [Fact]
     public void A_rule_with_neither_detector_nor_conditions_is_dropped_not_applied_to_everything()
     {
-        var policy = WafPolicyCompiler.Compile(Options("""
-            {"rules":[{"id":"oops","action":"block"}],"enableSqlInjectionDetection":false,
-             "enableXssDetection":false,"enablePathTraversalDetection":false}
-            """));
+        var policy = WafPolicyCompiler.Compile(
+            Options(
+                """
+                {"rules":[{"id":"oops","action":"block"}],"enableSqlInjectionDetection":false,
+                 "enableXssDetection":false,"enablePathTraversalDetection":false}
+                """
+            )
+        );
 
         Assert.Empty(policy.Rules);
         Assert.Contains(policy.Warnings, warning => warning.Contains("oops"));
@@ -230,12 +252,16 @@ public class WafEngineTests
     [Fact]
     public void A_broken_regex_disables_that_rule_only()
     {
-        var policy = WafPolicyCompiler.Compile(Options("""
-            {"rules":[
-              {"id":"broken","conditions":[{"source":"query","op":"regex","value":"([a-"}],"action":"block"},
-              {"id":"fine","conditions":[{"source":"path","op":"prefix","value":"/admin"}],"action":"block"}
-            ]}
-            """));
+        var policy = WafPolicyCompiler.Compile(
+            Options(
+                """
+                {"rules":[
+                  {"id":"broken","conditions":[{"source":"query","op":"regex","value":"([a-"}],"action":"block"},
+                  {"id":"fine","conditions":[{"source":"path","op":"prefix","value":"/admin"}],"action":"block"}
+                ]}
+                """
+            )
+        );
 
         Assert.Equal(["fine"], policy.Rules.Select(rule => rule.Id));
         Assert.Contains(policy.Warnings, warning => warning.Contains("broken"));
@@ -244,9 +270,13 @@ public class WafEngineTests
     [Fact]
     public void A_tag_rule_without_a_tag_is_dropped()
     {
-        var policy = WafPolicyCompiler.Compile(Options("""
-            {"rules":[{"id":"t","action":"tag","conditions":[{"source":"path","op":"prefix","value":"/a"}]}]}
-            """));
+        var policy = WafPolicyCompiler.Compile(
+            Options(
+                """
+                {"rules":[{"id":"t","action":"tag","conditions":[{"source":"path","op":"prefix","value":"/a"}]}]}
+                """
+            )
+        );
 
         Assert.Empty(policy.Rules);
         Assert.Contains(policy.Warnings, warning => warning.Contains("tag"));
@@ -255,10 +285,14 @@ public class WafEngineTests
     [Fact]
     public void Out_of_range_status_codes_are_reported_and_ignored()
     {
-        var policy = WafPolicyCompiler.Compile(Options("""
-            {"response":{"statusCode":200},"rules":[{"id":"r","action":"block","statusCode":302,
-             "conditions":[{"source":"path","op":"prefix","value":"/a"}]}]}
-            """));
+        var policy = WafPolicyCompiler.Compile(
+            Options(
+                """
+                {"response":{"statusCode":200},"rules":[{"id":"r","action":"block","statusCode":302,
+                 "conditions":[{"source":"path","op":"prefix","value":"/a"}]}]}
+                """
+            )
+        );
 
         Assert.Equal(403, policy.Response.StatusCode);
         Assert.Null(policy.Rules[0].StatusCode);
@@ -268,7 +302,9 @@ public class WafEngineTests
     [Fact]
     public void Body_scanning_is_clamped_to_the_hard_ceiling()
     {
-        var policy = WafPolicyCompiler.Compile(Options("""{"bodyInspection":{"maxBytes":99999999}}"""));
+        var policy = WafPolicyCompiler.Compile(
+            Options("""{"bodyInspection":{"maxBytes":99999999}}""")
+        );
 
         Assert.Equal(WafPolicyCompiler.HardMaxScanBytes, policy.Body.MaxBytes);
         Assert.Contains(policy.Warnings, warning => warning.Contains("maxBytes"));
@@ -285,12 +321,16 @@ public class WafEngineTests
     [Fact]
     public void Duplicate_rule_ids_are_reported_because_logs_cannot_tell_them_apart()
     {
-        var policy = WafPolicyCompiler.Compile(Options("""
-            {"rules":[
-              {"id":"same","conditions":[{"source":"path","op":"prefix","value":"/a"}],"action":"block"},
-              {"id":"same","conditions":[{"source":"path","op":"prefix","value":"/b"}],"action":"block"}
-            ]}
-            """));
+        var policy = WafPolicyCompiler.Compile(
+            Options(
+                """
+                {"rules":[
+                  {"id":"same","conditions":[{"source":"path","op":"prefix","value":"/a"}],"action":"block"},
+                  {"id":"same","conditions":[{"source":"path","op":"prefix","value":"/b"}],"action":"block"}
+                ]}
+                """
+            )
+        );
 
         Assert.Equal(2, policy.Rules.Count);
         Assert.Contains(policy.Warnings, warning => warning.Contains("same"));
@@ -301,29 +341,39 @@ public class WafEngineTests
     [Fact]
     public void Conditions_scope_a_detector_instead_of_replacing_it()
     {
-        var policy = WafPolicyCompiler.Compile(Options("""
-            {"rules":[{"id":"sql-on-api","builtin":"sql-injection",
-                       "conditions":[{"source":"path","op":"prefix","value":"/api/"}]}]}
-            """));
+        var policy = WafPolicyCompiler.Compile(
+            Options(
+                """
+                {"rules":[{"id":"sql-on-api","builtin":"sql-injection",
+                           "conditions":[{"source":"path","op":"prefix","value":"/api/"}]}]}
+                """
+            )
+        );
 
         var rule = policy.Rules[0];
 
         Assert.False(rule.Matches(View(query: "q=' OR '1'='1", path: "/public/x"), out _, out _));
-        Assert.True(rule.Matches(View(query: "q=' OR '1'='1", path: "/api/x"), out var eventType, out _));
+        Assert.True(
+            rule.Matches(View(query: "q=' OR '1'='1", path: "/api/x"), out var eventType, out _)
+        );
         Assert.Equal(WafDetectors.SqlInjectionEvent, eventType);
     }
 
     [Fact]
     public void Match_mode_any_accepts_a_single_condition()
     {
-        var policy = WafPolicyCompiler.Compile(Options("""
-            {"rules":[{
-              "id":"scanner","matchMode":"any","action":"block",
-              "conditions":[
-                {"source":"userAgent","op":"contains","value":"sqlmap"},
-                {"source":"path","op":"prefix","value":"/admin"}
-              ]}]}
-            """));
+        var policy = WafPolicyCompiler.Compile(
+            Options(
+                """
+                {"rules":[{
+                  "id":"scanner","matchMode":"any","action":"block",
+                  "conditions":[
+                    {"source":"userAgent","op":"contains","value":"sqlmap"},
+                    {"source":"path","op":"prefix","value":"/admin"}
+                  ]}]}
+                """
+            )
+        );
 
         var rule = policy.Rules[0];
 
@@ -340,10 +390,14 @@ public class WafEngineTests
     [Fact]
     public void A_header_condition_matches_the_named_header_only()
     {
-        var policy = WafPolicyCompiler.Compile(Options("""
-            {"rules":[{"id":"partner","action":"allow",
-                       "conditions":[{"source":"header","name":"X-Partner","op":"equals","value":"acme"}]}]}
-            """));
+        var policy = WafPolicyCompiler.Compile(
+            Options(
+                """
+                {"rules":[{"id":"partner","action":"allow",
+                           "conditions":[{"source":"header","name":"X-Partner","op":"equals","value":"acme"}]}]}
+                """
+            )
+        );
 
         var rule = policy.Rules[0];
         var view = View(method: "GET");
@@ -358,24 +412,32 @@ public class WafEngineTests
     [Fact]
     public void Body_size_conditions_compare_numbers_not_strings()
     {
-        var policy = WafPolicyCompiler.Compile(Options("""
-            {"rules":[{"id":"big","action":"block",
-                       "conditions":[{"source":"bodySize","op":"greaterThan","value":"9"}]}]}
-            """));
+        var policy = WafPolicyCompiler.Compile(
+            Options(
+                """
+                {"rules":[{"id":"big","action":"block",
+                           "conditions":[{"source":"bodySize","op":"greaterThan","value":"9"}]}]}
+                """
+            )
+        );
 
         var rule = policy.Rules[0];
 
-        Assert.False(rule.Matches(View(body: "123456789"), out _, out _));   // 9 bytes, not > 9
-        Assert.True(rule.Matches(View(body: "1234567890"), out _, out _));   // 10 bytes
+        Assert.False(rule.Matches(View(body: "123456789"), out _, out _)); // 9 bytes, not > 9
+        Assert.True(rule.Matches(View(body: "1234567890"), out _, out _)); // 10 bytes
     }
 
     [Fact]
     public void An_ip_condition_accepts_cidr_and_exact_addresses()
     {
-        var policy = WafPolicyCompiler.Compile(Options("""
-            {"rules":[{"id":"internal","action":"allow",
-                       "conditions":[{"source":"ip","op":"cidr","value":"10.0.0.0/8"}]}]}
-            """));
+        var policy = WafPolicyCompiler.Compile(
+            Options(
+                """
+                {"rules":[{"id":"internal","action":"allow",
+                           "conditions":[{"source":"ip","op":"cidr","value":"10.0.0.0/8"}]}]}
+                """
+            )
+        );
 
         var rule = policy.Rules[0];
 
@@ -386,10 +448,14 @@ public class WafEngineTests
     [Fact]
     public void A_body_condition_never_matches_when_the_body_was_not_inspected()
     {
-        var policy = WafPolicyCompiler.Compile(Options("""
-            {"rules":[{"id":"b","action":"block",
-                       "conditions":[{"source":"body","op":"contains","value":"x"}]}]}
-            """));
+        var policy = WafPolicyCompiler.Compile(
+            Options(
+                """
+                {"rules":[{"id":"b","action":"block",
+                           "conditions":[{"source":"body","op":"contains","value":"x"}]}]}
+                """
+            )
+        );
 
         // BodyText null models "not inspected", which must not be read as "empty and therefore fine".
         Assert.False(policy.Rules[0].Matches(View(body: null), out _, out _));
@@ -400,7 +466,9 @@ public class WafEngineTests
     [Fact]
     public void Duplicate_header_lines_are_legal_and_do_not_trip_the_header_limit()
     {
-        var policy = WafPolicyCompiler.Compile(Options("""{"maxHeaderCount":64,"maxHeaderSize":8192}"""));
+        var policy = WafPolicyCompiler.Compile(
+            Options("""{"maxHeaderCount":64,"maxHeaderSize":8192}""")
+        );
         var view = View(method: "GET");
         view.Context.Request.Headers.Append("Accept", "text/html");
         view.Context.Request.Headers.Append("Accept", "application/json");
@@ -435,12 +503,16 @@ public class WafEngineTests
     [Fact]
     public void A_throttle_compiles_its_quota()
     {
-        var policy = WafPolicyCompiler.Compile(Options("""
-            {"rules":[
-              {"id":"login-throttle","action":"rate-limit",
-               "conditions":[{"source":"path","op":"prefix","value":"/login"}],
-               "rateLimit":{"limit":5,"window":"30s","partition":"ip-path"}}]}
-            """));
+        var policy = WafPolicyCompiler.Compile(
+            Options(
+                """
+                {"rules":[
+                  {"id":"login-throttle","action":"rate-limit",
+                   "conditions":[{"source":"path","op":"prefix","value":"/login"}],
+                   "rateLimit":{"limit":5,"window":"30s","partition":"ip-path"}}]}
+                """
+            )
+        );
 
         var rule = Assert.Single(policy.Rules);
         Assert.Equal(WafAction.RateLimit, rule.Action);
@@ -457,11 +529,15 @@ public class WafEngineTests
     {
         // A throttle nobody configured must not quietly become "60 per minute": it would look
         // like it was working, which is worse than being absent.
-        var policy = WafPolicyCompiler.Compile(Options("""
-            {"rules":[
-              {"id":"login-throttle","action":"rate-limit",
-               "conditions":[{"source":"path","op":"prefix","value":"/login"}]}]}
-            """));
+        var policy = WafPolicyCompiler.Compile(
+            Options(
+                """
+                {"rules":[
+                  {"id":"login-throttle","action":"rate-limit",
+                   "conditions":[{"source":"path","op":"prefix","value":"/login"}]}]}
+                """
+            )
+        );
 
         Assert.Empty(policy.Rules);
         Assert.Contains(policy.Warnings, warning => warning.Contains("rateLimit"));
@@ -471,9 +547,13 @@ public class WafEngineTests
     public void A_blanket_throttle_survives_where_a_blanket_block_would_not()
     {
         var block = WafPolicyCompiler.Compile(Options("""{"rules":[{"action":"block"}]}"""));
-        var throttle = WafPolicyCompiler.Compile(Options("""
-            {"rules":[{"action":"rate-limit","rateLimit":{"limit":10,"window":"1m"}}]}
-            """));
+        var throttle = WafPolicyCompiler.Compile(
+            Options(
+                """
+                {"rules":[{"action":"rate-limit","rateLimit":{"limit":10,"window":"1m"}}]}
+                """
+            )
+        );
 
         Assert.Empty(block.Rules);
         Assert.Single(throttle.Rules);
@@ -482,9 +562,13 @@ public class WafEngineTests
     [Fact]
     public void An_unreadable_window_falls_back_to_one_minute_with_a_warning()
     {
-        var policy = WafPolicyCompiler.Compile(Options("""
-            {"rules":[{"action":"rate-limit","rateLimit":{"limit":3,"window":"300"}}]}
-            """));
+        var policy = WafPolicyCompiler.Compile(
+            Options(
+                """
+                {"rules":[{"action":"rate-limit","rateLimit":{"limit":3,"window":"300"}}]}
+                """
+            )
+        );
 
         // A bare number is minutes in the rate-limit plugin. Here it is rejected on purpose:
         // "300" silently meaning five hours on a login throttle is a lockout, not a limit.
@@ -495,9 +579,13 @@ public class WafEngineTests
     [Fact]
     public void An_unknown_partition_falls_back_to_ip_with_a_warning()
     {
-        var policy = WafPolicyCompiler.Compile(Options("""
-            {"rules":[{"action":"rate-limit","rateLimit":{"limit":3,"window":"1m","partition":"tenant"}}]}
-            """));
+        var policy = WafPolicyCompiler.Compile(
+            Options(
+                """
+                {"rules":[{"action":"rate-limit","rateLimit":{"limit":3,"window":"1m","partition":"tenant"}}]}
+                """
+            )
+        );
 
         Assert.Equal(WafPartition.Ip, policy.Rules[0].RateLimit!.Value.Partition);
         Assert.Contains(policy.Warnings, warning => warning.Contains("partition"));
@@ -508,8 +596,13 @@ public class WafEngineTests
     {
         foreach (var limit in new[] { 0, -1 })
         {
-            var policy = WafPolicyCompiler.Compile(Options(
-                """{"rules":[{"action":"rate-limit","rateLimit":{"limit":""" + limit + """}}]}"""));
+            var policy = WafPolicyCompiler.Compile(
+                Options(
+                    """{"rules":[{"action":"rate-limit","rateLimit":{"limit":"""
+                        + limit
+                        + """}}]}"""
+                )
+            );
 
             Assert.Empty(policy.Rules);
         }
@@ -525,7 +618,9 @@ public class WafEngineTests
         Assert.True(throttle.TryAcquire("route\u001frule\u001f1.2.3.4", quota, out _));
         Assert.True(throttle.TryAcquire("route\u001frule\u001f1.2.3.4", quota, out _));
 
-        Assert.False(throttle.TryAcquire("route\u001frule\u001f1.2.3.4", quota, out var retryAfter));
+        Assert.False(
+            throttle.TryAcquire("route\u001frule\u001f1.2.3.4", quota, out var retryAfter)
+        );
         Assert.InRange(retryAfter, TimeSpan.FromSeconds(1), TimeSpan.FromHours(1));
     }
 

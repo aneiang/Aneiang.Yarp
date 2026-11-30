@@ -39,7 +39,8 @@ public class DynamicYarpConfigService : IDynamicYarpConfigService, IHostedServic
         IGatewaySnapshotPublisher snapshotPublisher,
         IConfigValidator configValidator,
         IProxyConfigErrorStore errorStore,
-        IStorageEnvironmentResolver environments)
+        IStorageEnvironmentResolver environments
+    )
     {
         _auditLog = auditLog;
         _configProvider = configProvider;
@@ -50,8 +51,11 @@ public class DynamicYarpConfigService : IDynamicYarpConfigService, IHostedServic
         _semaphore = new SemaphoreSlim(1, 1);
         _state = new DynamicConfigState();
 
-        _persister = new DynamicConfigPersister(routeRepo, clusterRepo,
-            loggerFactory.CreateLogger<DynamicConfigPersister>());
+        _persister = new DynamicConfigPersister(
+            routeRepo,
+            clusterRepo,
+            loggerFactory.CreateLogger<DynamicConfigPersister>()
+        );
         _publisher = new DynamicConfigPublisher(
             configProvider,
             snapshotCompiler,
@@ -59,12 +63,26 @@ public class DynamicYarpConfigService : IDynamicYarpConfigService, IHostedServic
             configValidator,
             errorStore,
             environments,
-            loggerFactory.CreateLogger<DynamicConfigPublisher>());
+            loggerFactory.CreateLogger<DynamicConfigPublisher>()
+        );
 
-        _routeManager = new RouteConfigManager(_state, _semaphore, _persister, _publisher, auditLog,
-            loggerFactory.CreateLogger<RouteConfigManager>());
-        _clusterManager = new ClusterConfigManager(configProvider, _state, _semaphore, _persister, _publisher, auditLog,
-            loggerFactory.CreateLogger<ClusterConfigManager>());
+        _routeManager = new RouteConfigManager(
+            _state,
+            _semaphore,
+            _persister,
+            _publisher,
+            auditLog,
+            loggerFactory.CreateLogger<RouteConfigManager>()
+        );
+        _clusterManager = new ClusterConfigManager(
+            configProvider,
+            _state,
+            _semaphore,
+            _persister,
+            _publisher,
+            auditLog,
+            loggerFactory.CreateLogger<ClusterConfigManager>()
+        );
 
         // Capture static config from the provider's initial snapshot.
         var initialConfig = configProvider.GetConfig();
@@ -77,7 +95,8 @@ public class DynamicYarpConfigService : IDynamicYarpConfigService, IHostedServic
     /// <summary>
     /// Initializes a new instance of the <see cref="DynamicYarpConfigService"/> class.
     /// </summary>
-    async Task IHostedService.StartAsync(CancellationToken cancellationToken) => await LoadDynamicConfigAsync();
+    async Task IHostedService.StartAsync(CancellationToken cancellationToken) =>
+        await LoadDynamicConfigAsync();
 
     /// <summary>
     /// Stops the hosted service.
@@ -94,8 +113,11 @@ public class DynamicYarpConfigService : IDynamicYarpConfigService, IHostedServic
             _state.Config = await _persister.LoadAsync();
             await MarkStaticConfigAsync();
             _publisher.Publish(_state.Config, _state.Version);
-            _logger.LogInformation("Loaded {RouteCount} routes and {ClusterCount} clusters (dynamic + static) on startup",
-                _state.Config.Routes.Count, _state.Config.Clusters.Count);
+            _logger.LogInformation(
+                "Loaded {RouteCount} routes and {ClusterCount} clusters (dynamic + static) on startup",
+                _state.Config.Routes.Count,
+                _state.Config.Clusters.Count
+            );
         }
         catch (Exception ex)
         {
@@ -121,19 +143,36 @@ public class DynamicYarpConfigService : IDynamicYarpConfigService, IHostedServic
             // Only remove routes that came from appsettings.json (config source).
             // Routes added via Dashboard/Api (Source="dashboard"/"dynamic") must survive restart.
             _state.Config.Routes.RemoveAll(r =>
-                r.Source == "config" && !thisStartupStaticRoutes.Contains(r.Config.RouteId ?? string.Empty));
+                r.Source == "config"
+                && !thisStartupStaticRoutes.Contains(r.Config.RouteId ?? string.Empty)
+            );
 
             var config = _state.Config;
             foreach (var route in _state.StaticRoutes)
             {
                 var routeId = route.RouteId ?? string.Empty;
                 _state.StaticRouteIds.Add(routeId);
-                var normalizedRoute = route.Order == null ? route with { Order = int.MaxValue } : route;
+                var normalizedRoute =
+                    route.Order == null ? route with { Order = int.MaxValue } : route;
                 var existing = config.Routes.FirstOrDefault(r =>
-                    string.Equals(r.Config.RouteId, routeId, StringComparison.OrdinalIgnoreCase));
+                    string.Equals(r.Config.RouteId, routeId, StringComparison.OrdinalIgnoreCase)
+                );
                 if (existing == null)
-                    config.Routes.Add(new DynamicRouteConfig { Config = normalizedRoute, ClusterUid = _state.ResolveClusterUid(route.ClusterId ?? string.Empty), Source = "config", CreatedAt = DateTime.Now, CreatedBy = "appsettings.json" });
-                else { existing.Config = normalizedRoute; existing.ClusterUid = _state.ResolveClusterUid(route.ClusterId ?? string.Empty); }
+                    config.Routes.Add(
+                        new DynamicRouteConfig
+                        {
+                            Config = normalizedRoute,
+                            ClusterUid = _state.ResolveClusterUid(route.ClusterId ?? string.Empty),
+                            Source = "config",
+                            CreatedAt = DateTime.Now,
+                            CreatedBy = "appsettings.json",
+                        }
+                    );
+                else
+                {
+                    existing.Config = normalizedRoute;
+                    existing.ClusterUid = _state.ResolveClusterUid(route.ClusterId ?? string.Empty);
+                }
             }
 
             foreach (var cluster in _state.StaticClusters)
@@ -141,24 +180,44 @@ public class DynamicYarpConfigService : IDynamicYarpConfigService, IHostedServic
 
             // Only remove clusters that came from appsettings.json (config source).
             _state.Config.Clusters.RemoveAll(c =>
-                c.Source == "config" && !thisStartupStaticClusters.Contains(c.Config.ClusterId ?? string.Empty));
+                c.Source == "config"
+                && !thisStartupStaticClusters.Contains(c.Config.ClusterId ?? string.Empty)
+            );
 
             foreach (var cluster in _state.StaticClusters)
             {
                 var clusterId = cluster.ClusterId ?? string.Empty;
                 _state.StaticClusterIds.Add(clusterId);
                 var existing = config.Clusters.FirstOrDefault(c =>
-                    string.Equals(c.Config.ClusterId, clusterId, StringComparison.OrdinalIgnoreCase));
+                    string.Equals(c.Config.ClusterId, clusterId, StringComparison.OrdinalIgnoreCase)
+                );
                 if (existing == null)
-                    config.Clusters.Add(new DynamicClusterConfig { Config = cluster, Source = "config", CreatedAt = DateTime.Now, CreatedBy = "appsettings.json" });
-                else existing.Config = cluster;
+                    config.Clusters.Add(
+                        new DynamicClusterConfig
+                        {
+                            Config = cluster,
+                            Source = "config",
+                            CreatedAt = DateTime.Now,
+                            CreatedBy = "appsettings.json",
+                        }
+                    );
+                else
+                    existing.Config = cluster;
             }
 
             await _persister.SaveAsync(_state.Config, "MarkStaticConfig");
-            _logger.LogDebug("Synced {TotalRoutes} routes and {TotalClusters} clusters. Static route IDs: [{StaticRoutes}], Static cluster IDs: [{StaticClusters}]",
-                config.Routes.Count, config.Clusters.Count, string.Join(", ", _state.StaticRouteIds), string.Join(", ", _state.StaticClusterIds));
+            _logger.LogDebug(
+                "Synced {TotalRoutes} routes and {TotalClusters} clusters. Static route IDs: [{StaticRoutes}], Static cluster IDs: [{StaticClusters}]",
+                config.Routes.Count,
+                config.Clusters.Count,
+                string.Join(", ", _state.StaticRouteIds),
+                string.Join(", ", _state.StaticClusterIds)
+            );
         }
-        catch (Exception ex) { _logger.LogWarning(ex, "Failed to mark static config"); }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to mark static config");
+        }
     }
 
     #endregion
@@ -181,7 +240,9 @@ public class DynamicYarpConfigService : IDynamicYarpConfigService, IHostedServic
     /// </para>
     /// </remarks>
     public async Task<EnvironmentSwitchResult> SwitchEnvironmentAsync(
-        string environment, CancellationToken cancellationToken = default)
+        string environment,
+        CancellationToken cancellationToken = default
+    )
     {
         await _semaphore.WaitAsync(cancellationToken);
         var previous = _environments.CurrentEnvironment;
@@ -213,12 +274,22 @@ public class DynamicYarpConfigService : IDynamicYarpConfigService, IHostedServic
 
             _logger.LogInformation(
                 "Environment switch {Previous} → {Current}: {Routes} routes / {Clusters} clusters loaded from that store, published={Published} (serving '{Runtime}')",
-                previous, current, _state.Config.Routes.Count, _state.Config.Clusters.Count,
-                published, _environments.RuntimeEnvironment);
+                previous,
+                current,
+                _state.Config.Routes.Count,
+                _state.Config.Clusters.Count,
+                published,
+                _environments.RuntimeEnvironment
+            );
 
             return new EnvironmentSwitchResult(
-                previous, current, _environments.RuntimeEnvironment, published,
-                _state.Config.Routes.Count, _state.Config.Clusters.Count);
+                previous,
+                current,
+                _environments.RuntimeEnvironment,
+                published,
+                _state.Config.Routes.Count,
+                _state.Config.Clusters.Count
+            );
         }
         finally
         {
@@ -232,46 +303,102 @@ public class DynamicYarpConfigService : IDynamicYarpConfigService, IHostedServic
 
     /// <inheritdoc />
     public IReadOnlyList<RouteConfig> GetRoutes() => _routeManager.GetRoutes();
+
     public IReadOnlyList<ClusterConfig> GetClusters() => _clusterManager.GetClusters();
+
     public ClusterConfig? GetCluster(string clusterId) => _clusterManager.GetCluster(clusterId);
+
     public GatewayDynamicConfig? GetDynamicConfig() => _state.Config;
 
-    public Task<RouteOperationResult> TryAddRoute(RegisterRouteRequest request, string source = "dynamic", string? createdBy = null)
-        => _routeManager.TryAddRoute(request, source, createdBy);
+    public Task<RouteOperationResult> TryAddRoute(
+        RegisterRouteRequest request,
+        string source = "dynamic",
+        string? createdBy = null
+    ) => _routeManager.TryAddRoute(request, source, createdBy);
 
-    public Task<RouteOperationResult> TryAddRouteConfig(RouteConfig route, string source = "dashboard", string? createdBy = "dashboard-user")
-        => _routeManager.TryAddRouteConfig(route, source, createdBy);
+    public Task<RouteOperationResult> TryAddRouteConfig(
+        RouteConfig route,
+        string source = "dashboard",
+        string? createdBy = "dashboard-user"
+    ) => _routeManager.TryAddRouteConfig(route, source, createdBy);
 
-    public Task<RouteOperationResult> TryRemoveRoute(string routeName, string? clientIp = null, bool removeOrphanedCluster = true)
-        => _routeManager.TryRemoveRoute(routeName, clientIp, removeOrphanedCluster);
+    public Task<RouteOperationResult> TryRemoveRoute(
+        string routeName,
+        string? clientIp = null,
+        bool removeOrphanedCluster = true
+    ) => _routeManager.TryRemoveRoute(routeName, clientIp, removeOrphanedCluster);
 
-    public Task<RouteOperationResult> TryRenameRoute(string oldRouteId, string newRouteId, RegisterRouteRequest request, string source = "dashboard", string? createdBy = "dashboard-user")
-        => _routeManager.TryRenameRoute(oldRouteId, newRouteId, request, source, createdBy);
+    public Task<RouteOperationResult> TryRenameRoute(
+        string oldRouteId,
+        string newRouteId,
+        RegisterRouteRequest request,
+        string source = "dashboard",
+        string? createdBy = "dashboard-user"
+    ) => _routeManager.TryRenameRoute(oldRouteId, newRouteId, request, source, createdBy);
 
-    public Task<RouteOperationResult> TrySetRouteEnabled(string routeId, bool enabled, string? createdBy = "dashboard-user")
-        => _routeManager.TrySetRouteEnabled(routeId, enabled, createdBy);
+    public Task<RouteOperationResult> TrySetRouteEnabled(
+        string routeId,
+        bool enabled,
+        string? createdBy = "dashboard-user"
+    ) => _routeManager.TrySetRouteEnabled(routeId, enabled, createdBy);
 
-    public Task<RouteOperationResult> TryAddClusterConfig(ClusterConfig cluster, string source = "dashboard", string? createdBy = "dashboard-user")
-        => _clusterManager.TryAddClusterConfig(cluster, source, createdBy);
+    public Task<RouteOperationResult> TryAddClusterConfig(
+        ClusterConfig cluster,
+        string source = "dashboard",
+        string? createdBy = "dashboard-user"
+    ) => _clusterManager.TryAddClusterConfig(cluster, source, createdBy);
 
-    public Task<RouteOperationResult> TryAddCluster(string clusterId, Dictionary<string, string> destinations,
-        string? loadBalancingPolicy = null, Models.HealthCheckConfig? healthCheck = null, string source = "dynamic", string? createdBy = null,
-        Dictionary<string, string>? metadata = null)
-        => _clusterManager.TryAddCluster(clusterId, destinations, loadBalancingPolicy, healthCheck, source, createdBy, metadata);
+    public Task<RouteOperationResult> TryAddCluster(
+        string clusterId,
+        Dictionary<string, string> destinations,
+        string? loadBalancingPolicy = null,
+        Models.HealthCheckConfig? healthCheck = null,
+        string source = "dynamic",
+        string? createdBy = null,
+        Dictionary<string, string>? metadata = null
+    ) =>
+        _clusterManager.TryAddCluster(
+            clusterId,
+            destinations,
+            loadBalancingPolicy,
+            healthCheck,
+            source,
+            createdBy,
+            metadata
+        );
 
-    public Task<RouteOperationResult> TryAddCluster(CreateClusterRequest request, string source = "dynamic", string? createdBy = null)
-        => _clusterManager.TryAddCluster(request, source, createdBy);
+    public Task<RouteOperationResult> TryAddCluster(
+        CreateClusterRequest request,
+        string source = "dynamic",
+        string? createdBy = null
+    ) => _clusterManager.TryAddCluster(request, source, createdBy);
 
-    public Task<RouteOperationResult> TryUpdateCluster(string clusterId, UpdateClusterRequest request)
-        => _clusterManager.TryUpdateCluster(clusterId, request);
+    public Task<RouteOperationResult> TryUpdateCluster(
+        string clusterId,
+        UpdateClusterRequest request
+    ) => _clusterManager.TryUpdateCluster(clusterId, request);
 
-    public Task<RouteOperationResult> TryRemoveCluster(string clusterId)
-        => _clusterManager.TryRemoveCluster(clusterId);
+    public Task<RouteOperationResult> TryRemoveCluster(string clusterId) =>
+        _clusterManager.TryRemoveCluster(clusterId);
 
-    public Task<RouteOperationResult> TryRenameCluster(string oldClusterId, string newClusterId,
-        Dictionary<string, string> destinations, string? loadBalancingPolicy = null,
-        Models.HealthCheckConfig? healthCheck = null, string source = "dashboard", string? createdBy = "dashboard-user")
-        => _clusterManager.TryRenameCluster(oldClusterId, newClusterId, destinations, loadBalancingPolicy, healthCheck, source, createdBy);
+    public Task<RouteOperationResult> TryRenameCluster(
+        string oldClusterId,
+        string newClusterId,
+        Dictionary<string, string> destinations,
+        string? loadBalancingPolicy = null,
+        Models.HealthCheckConfig? healthCheck = null,
+        string source = "dashboard",
+        string? createdBy = "dashboard-user"
+    ) =>
+        _clusterManager.TryRenameCluster(
+            oldClusterId,
+            newClusterId,
+            destinations,
+            loadBalancingPolicy,
+            healthCheck,
+            source,
+            createdBy
+        );
 
     #endregion
 
@@ -283,8 +410,14 @@ public class DynamicYarpConfigService : IDynamicYarpConfigService, IHostedServic
     public void RefreshConfig()
     {
         _semaphore.Wait();
-        try { _publisher.Publish(_state.Config, _state.Version); }
-        finally { _semaphore.Release(); }
+        try
+        {
+            _publisher.Publish(_state.Config, _state.Version);
+        }
+        finally
+        {
+            _semaphore.Release();
+        }
     }
 
     /// <summary>
@@ -293,8 +426,14 @@ public class DynamicYarpConfigService : IDynamicYarpConfigService, IHostedServic
     public async Task SaveDynamicConfig()
     {
         await _semaphore.WaitAsync();
-        try { await _persister.SaveAsync(_state.Config, "SaveDynamicConfig"); }
-        finally { _semaphore.Release(); }
+        try
+        {
+            await _persister.SaveAsync(_state.Config, "SaveDynamicConfig");
+        }
+        finally
+        {
+            _semaphore.Release();
+        }
     }
 
     #endregion
@@ -306,8 +445,11 @@ public class DynamicYarpConfigService : IDynamicYarpConfigService, IHostedServic
     /// version bump, one publish, and one persistence pass.
     /// </summary>
     public async Task<RouteOperationResult> ImportBatchAsync(
-        IReadOnlyList<ClusterConfig> clusters, IReadOnlyList<RouteConfig> routes,
-        string source = "import", string? createdBy = "dashboard-user")
+        IReadOnlyList<ClusterConfig> clusters,
+        IReadOnlyList<RouteConfig> routes,
+        string source = "import",
+        string? createdBy = "dashboard-user"
+    )
     {
         if (clusters.Count == 0 && routes.Count == 0)
             return new RouteOperationResult(true, "Nothing to import");
@@ -318,7 +460,10 @@ public class DynamicYarpConfigService : IDynamicYarpConfigService, IHostedServic
             _state.EnsureInitialized();
 
             var clusterMap = _state.Config.Clusters.ToDictionary(
-                c => c.Config.ClusterId ?? string.Empty, c => c, StringComparer.OrdinalIgnoreCase);
+                c => c.Config.ClusterId ?? string.Empty,
+                c => c,
+                StringComparer.OrdinalIgnoreCase
+            );
 
             foreach (var cluster in clusters)
             {
@@ -330,14 +475,22 @@ public class DynamicYarpConfigService : IDynamicYarpConfigService, IHostedServic
                 else
                 {
                     var dc = new DynamicClusterConfig
-                        { Config = cluster, Source = source, CreatedAt = DateTime.Now, CreatedBy = createdBy };
+                    {
+                        Config = cluster,
+                        Source = source,
+                        CreatedAt = DateTime.Now,
+                        CreatedBy = createdBy,
+                    };
                     _state.Config.Clusters.Add(dc);
                     clusterMap[id] = dc;
                 }
             }
 
             var routeMap = _state.Config.Routes.ToDictionary(
-                r => r.Config.RouteId ?? string.Empty, r => r, StringComparer.OrdinalIgnoreCase);
+                r => r.Config.RouteId ?? string.Empty,
+                r => r,
+                StringComparer.OrdinalIgnoreCase
+            );
 
             foreach (var route in routes)
             {
@@ -356,7 +509,7 @@ public class DynamicYarpConfigService : IDynamicYarpConfigService, IHostedServic
                         ClusterUid = _state.ResolveClusterUid(normalized.ClusterId),
                         Source = source,
                         CreatedAt = DateTime.Now,
-                        CreatedBy = createdBy
+                        CreatedBy = createdBy,
                     };
                     _state.Config.Routes.Add(dr);
                     routeMap[id] = dr;
@@ -365,19 +518,35 @@ public class DynamicYarpConfigService : IDynamicYarpConfigService, IHostedServic
 
             // Normalize comma-delimited transform values (same as single-route add).
             for (var ri = 0; ri < _state.Config.Routes.Count; ri++)
-                _state.Config.Routes[ri].Config = DynamicYarpConfigHelpers.NormalizeTransforms(_state.Config.Routes[ri].Config);
+                _state.Config.Routes[ri].Config = DynamicYarpConfigHelpers.NormalizeTransforms(
+                    _state.Config.Routes[ri].Config
+                );
 
-            _logger.LogInformation("Batch import applied: {Clusters} cluster(s), {Routes} route(s)",
-                clusters.Count, routes.Count);
-            _auditLog.RecordSuccess("ImportConfig", "full config", createdBy, null, null,
-                new { clusters = clusters.Count, routes = routes.Count });
+            _logger.LogInformation(
+                "Batch import applied: {Clusters} cluster(s), {Routes} route(s)",
+                clusters.Count,
+                routes.Count
+            );
+            _auditLog.RecordSuccess(
+                "ImportConfig",
+                "full config",
+                createdBy,
+                null,
+                null,
+                new { clusters = clusters.Count, routes = routes.Count }
+            );
             _state.IncrementVersion();
             _publisher.Publish(_state.Config, _state.Version);
             await _persister.SaveAsync(_state.Config, "ImportBatchAsync", "full config");
-            return new RouteOperationResult(true,
-                $"Imported {clusters.Count} cluster(s), {routes.Count} route(s)");
+            return new RouteOperationResult(
+                true,
+                $"Imported {clusters.Count} cluster(s), {routes.Count} route(s)"
+            );
         }
-        finally { _semaphore.Release(); }
+        finally
+        {
+            _semaphore.Release();
+        }
     }
 
     #endregion
@@ -386,10 +555,15 @@ public class DynamicYarpConfigService : IDynamicYarpConfigService, IHostedServic
 
     /// <inheritdoc />
     public async Task<BatchOperationResult> BatchDeleteClustersAsync(
-        IReadOnlyList<string> clusterIds, string? createdBy = "dashboard-user")
+        IReadOnlyList<string> clusterIds,
+        string? createdBy = "dashboard-user"
+    )
     {
         if (clusterIds == null || clusterIds.Count == 0)
-            return BatchOperationResult.From(Array.Empty<BatchItemResult>(), "No clusters to delete");
+            return BatchOperationResult.From(
+                Array.Empty<BatchItemResult>(),
+                "No clusters to delete"
+            );
 
         await _semaphore.WaitAsync();
         try
@@ -401,10 +575,11 @@ public class DynamicYarpConfigService : IDynamicYarpConfigService, IHostedServic
             // Pre-resolve route-cluster reference counts so each cluster's
             // decision is independent: referenced → fail, else delete.
             var referencedClusterIds = new HashSet<string>(
-                _state.Config.Routes
-                    .Where(r => !string.IsNullOrWhiteSpace(r.Config.ClusterId))
+                _state
+                    .Config.Routes.Where(r => !string.IsNullOrWhiteSpace(r.Config.ClusterId))
                     .Select(r => r.Config.ClusterId!),
-                StringComparer.OrdinalIgnoreCase);
+                StringComparer.OrdinalIgnoreCase
+            );
 
             foreach (var rawId in clusterIds)
             {
@@ -417,13 +592,24 @@ public class DynamicYarpConfigService : IDynamicYarpConfigService, IHostedServic
 
                 if (referencedClusterIds.Contains(id))
                 {
-                    _auditLog.RecordFailure("RemoveCluster", id, "Cluster is referenced by route(s)");
-                    items.Add(new BatchItemResult(id, false, "Cluster is referenced by route(s); delete routes first"));
+                    _auditLog.RecordFailure(
+                        "RemoveCluster",
+                        id,
+                        "Cluster is referenced by route(s)"
+                    );
+                    items.Add(
+                        new BatchItemResult(
+                            id,
+                            false,
+                            "Cluster is referenced by route(s); delete routes first"
+                        )
+                    );
                     continue;
                 }
 
                 var cluster = _state.Config.Clusters.FirstOrDefault(c =>
-                    string.Equals(c.Config.ClusterId, id, StringComparison.OrdinalIgnoreCase));
+                    string.Equals(c.Config.ClusterId, id, StringComparison.OrdinalIgnoreCase)
+                );
                 if (cluster == null)
                 {
                     items.Add(new BatchItemResult(id, false, "Cluster not found"));
@@ -432,8 +618,14 @@ public class DynamicYarpConfigService : IDynamicYarpConfigService, IHostedServic
 
                 _state.Config.Clusters.Remove(cluster);
                 deletedClusters.Add(cluster);
-                _auditLog.RecordSuccess("RemoveCluster", id, createdBy, null, null,
-                    new { destinations = cluster.Config.Destinations?.Count });
+                _auditLog.RecordSuccess(
+                    "RemoveCluster",
+                    id,
+                    createdBy,
+                    null,
+                    null,
+                    new { destinations = cluster.Config.Destinations?.Count }
+                );
                 items.Add(new BatchItemResult(id, true, $"Cluster '{id}' deleted"));
             }
 
@@ -447,13 +639,18 @@ public class DynamicYarpConfigService : IDynamicYarpConfigService, IHostedServic
 
             return BatchOperationResult.From(items, "Batch delete clusters");
         }
-        finally { _semaphore.Release(); }
+        finally
+        {
+            _semaphore.Release();
+        }
     }
 
     /// <inheritdoc />
     public async Task<BatchOperationResult> BatchDeleteRoutesAsync(
-        IReadOnlyList<string> routeIds, bool removeOrphanedClusters = false,
-        string? createdBy = "dashboard-user")
+        IReadOnlyList<string> routeIds,
+        bool removeOrphanedClusters = false,
+        string? createdBy = "dashboard-user"
+    )
     {
         if (routeIds == null || routeIds.Count == 0)
             return BatchOperationResult.From(Array.Empty<BatchItemResult>(), "No routes to delete");
@@ -477,7 +674,8 @@ public class DynamicYarpConfigService : IDynamicYarpConfigService, IHostedServic
                 }
 
                 var route = _state.Config.Routes.FirstOrDefault(r =>
-                    string.Equals(r.Config.RouteId, id, StringComparison.OrdinalIgnoreCase));
+                    string.Equals(r.Config.RouteId, id, StringComparison.OrdinalIgnoreCase)
+                );
                 if (route == null)
                 {
                     items.Add(new BatchItemResult(id, false, "Route not found"));
@@ -486,16 +684,26 @@ public class DynamicYarpConfigService : IDynamicYarpConfigService, IHostedServic
 
                 var clusterId = route.Config.ClusterId ?? string.Empty;
                 _state.Config.Routes.Remove(route);
-                _auditLog.RecordSuccess("RemoveRoute", id, createdBy, null, null,
-                    new { clusterId });
+                _auditLog.RecordSuccess(
+                    "RemoveRoute",
+                    id,
+                    createdBy,
+                    null,
+                    null,
+                    new { clusterId }
+                );
                 items.Add(new BatchItemResult(id, true, $"Route '{id}' deleted"));
 
                 if (!string.IsNullOrWhiteSpace(clusterId))
                 {
                     removedClusterIds.Add(clusterId);
-                    survivors.UnionWith(_state.Config.Routes
-                        .Where(r => !string.IsNullOrWhiteSpace(r.Config.ClusterId))
-                        .Select(r => r.Config.ClusterId!));
+                    survivors.UnionWith(
+                        _state
+                            .Config.Routes.Where(r =>
+                                !string.IsNullOrWhiteSpace(r.Config.ClusterId)
+                            )
+                            .Select(r => r.Config.ClusterId!)
+                    );
                 }
             }
 
@@ -504,8 +712,15 @@ public class DynamicYarpConfigService : IDynamicYarpConfigService, IHostedServic
             {
                 var orphaned = removedClusterIds
                     .Where(cid => !survivors.Contains(cid))
-                    .Select(cid => _state.Config.Clusters.FirstOrDefault(c =>
-                        string.Equals(c.Config.ClusterId, cid, StringComparison.OrdinalIgnoreCase)))
+                    .Select(cid =>
+                        _state.Config.Clusters.FirstOrDefault(c =>
+                            string.Equals(
+                                c.Config.ClusterId,
+                                cid,
+                                StringComparison.OrdinalIgnoreCase
+                            )
+                        )
+                    )
                     .Where(c => c != null)
                     .ToList();
 
@@ -513,15 +728,24 @@ public class DynamicYarpConfigService : IDynamicYarpConfigService, IHostedServic
                 {
                     var cid = orphan!.Config.ClusterId ?? string.Empty;
                     _state.Config.Clusters.Remove(orphan);
-                    _auditLog.RecordSuccess("RemoveCluster", cid, createdBy, null, null,
-                        new { reason = "orphaned-after-batch-route-delete" });
+                    _auditLog.RecordSuccess(
+                        "RemoveCluster",
+                        cid,
+                        createdBy,
+                        null,
+                        null,
+                        new { reason = "orphaned-after-batch-route-delete" }
+                    );
                 }
             }
 
             if (items.Count > 0)
             {
-                _logger.LogInformation("Batch deleted {Count} route(s) (orphan cleanup: {Cleanup})",
-                    items.Count(x => x.Success), removeOrphanedClusters);
+                _logger.LogInformation(
+                    "Batch deleted {Count} route(s) (orphan cleanup: {Cleanup})",
+                    items.Count(x => x.Success),
+                    removeOrphanedClusters
+                );
                 _state.IncrementVersion();
                 _publisher.Publish(_state.Config, _state.Version);
                 await SaveBestEffortAsync("BatchDeleteRoutes");
@@ -529,12 +753,18 @@ public class DynamicYarpConfigService : IDynamicYarpConfigService, IHostedServic
 
             return BatchOperationResult.From(items, "Batch delete routes");
         }
-        finally { _semaphore.Release(); }
+        finally
+        {
+            _semaphore.Release();
+        }
     }
 
     /// <inheritdoc />
     public async Task<BatchOperationResult> BatchSetRoutesEnabledAsync(
-        IReadOnlyList<string> routeIds, bool enabled, string? createdBy = "dashboard-user")
+        IReadOnlyList<string> routeIds,
+        bool enabled,
+        string? createdBy = "dashboard-user"
+    )
     {
         if (routeIds == null || routeIds.Count == 0)
             return BatchOperationResult.From(Array.Empty<BatchItemResult>(), "No routes to update");
@@ -557,7 +787,8 @@ public class DynamicYarpConfigService : IDynamicYarpConfigService, IHostedServic
                 }
 
                 var route = _state.Config.Routes.FirstOrDefault(r =>
-                    string.Equals(r.Config.RouteId, id, StringComparison.OrdinalIgnoreCase));
+                    string.Equals(r.Config.RouteId, id, StringComparison.OrdinalIgnoreCase)
+                );
                 if (route == null)
                 {
                     items.Add(new BatchItemResult(id, false, "Route not found"));
@@ -571,8 +802,14 @@ public class DynamicYarpConfigService : IDynamicYarpConfigService, IHostedServic
                 }
 
                 route.Enabled = enabled;
-                _auditLog.RecordSuccess("SetRouteEnabled", id, createdBy, null, null,
-                    new { enabled });
+                _auditLog.RecordSuccess(
+                    "SetRouteEnabled",
+                    id,
+                    createdBy,
+                    null,
+                    null,
+                    new { enabled }
+                );
                 items.Add(new BatchItemResult(id, true, $"Route '{id}' {action}"));
             }
 
@@ -587,7 +824,10 @@ public class DynamicYarpConfigService : IDynamicYarpConfigService, IHostedServic
 
             return BatchOperationResult.From(items, $"Batch {action} routes");
         }
-        finally { _semaphore.Release(); }
+        finally
+        {
+            _semaphore.Release();
+        }
     }
 
     /// <summary>
@@ -619,37 +859,91 @@ public class DynamicYarpConfigService : IDynamicYarpConfigService, IHostedServic
     /// <param name="source">The source.</param>
     /// <param name="createdBy">The created by.</param>
     /// <returns>A Task.</returns>
-    public async Task ReplaceAllConfig(IReadOnlyList<RouteConfig> newRoutes, IReadOnlyList<ClusterConfig> newClusters,
-        string source = "rollback", string? createdBy = "dashboard-user")
+    public async Task ReplaceAllConfig(
+        IReadOnlyList<RouteConfig> newRoutes,
+        IReadOnlyList<ClusterConfig> newClusters,
+        string source = "rollback",
+        string? createdBy = "dashboard-user"
+    )
     {
         await _semaphore.WaitAsync();
         try
         {
             _state.EnsureInitialized();
-            var existingClusters = _state.Config.Clusters.ToDictionary(c => c.Config.ClusterId ?? string.Empty, c => c, StringComparer.OrdinalIgnoreCase);
-            var existingRoutes = _state.Config.Routes.ToDictionary(r => r.Config.RouteId ?? string.Empty, r => r, StringComparer.OrdinalIgnoreCase);
+            var existingClusters = _state.Config.Clusters.ToDictionary(
+                c => c.Config.ClusterId ?? string.Empty,
+                c => c,
+                StringComparer.OrdinalIgnoreCase
+            );
+            var existingRoutes = _state.Config.Routes.ToDictionary(
+                r => r.Config.RouteId ?? string.Empty,
+                r => r,
+                StringComparer.OrdinalIgnoreCase
+            );
             _state.Config.Routes.Clear();
             _state.Config.Clusters.Clear();
 
             foreach (var cluster in newClusters)
             {
-                if (existingClusters.TryGetValue(cluster.ClusterId ?? string.Empty, out var ec)) { ec.Config = cluster; _state.Config.Clusters.Add(ec); }
-                else _state.Config.Clusters.Add(new DynamicClusterConfig { Config = cluster, Source = source, CreatedAt = DateTime.Now, CreatedBy = createdBy });
+                if (existingClusters.TryGetValue(cluster.ClusterId ?? string.Empty, out var ec))
+                {
+                    ec.Config = cluster;
+                    _state.Config.Clusters.Add(ec);
+                }
+                else
+                    _state.Config.Clusters.Add(
+                        new DynamicClusterConfig
+                        {
+                            Config = cluster,
+                            Source = source,
+                            CreatedAt = DateTime.Now,
+                            CreatedBy = createdBy,
+                        }
+                    );
             }
             foreach (var route in newRoutes)
             {
                 var nr = route.Order == null ? route with { Order = int.MaxValue } : route;
-                if (existingRoutes.TryGetValue(route.RouteId ?? string.Empty, out var er)) { er.Config = nr; er.ClusterUid = _state.ResolveClusterUid(route.ClusterId); _state.Config.Routes.Add(er); }
-                else _state.Config.Routes.Add(new DynamicRouteConfig { Config = nr, ClusterUid = _state.ResolveClusterUid(route.ClusterId), Source = source, CreatedAt = DateTime.Now, CreatedBy = createdBy });
+                if (existingRoutes.TryGetValue(route.RouteId ?? string.Empty, out var er))
+                {
+                    er.Config = nr;
+                    er.ClusterUid = _state.ResolveClusterUid(route.ClusterId);
+                    _state.Config.Routes.Add(er);
+                }
+                else
+                    _state.Config.Routes.Add(
+                        new DynamicRouteConfig
+                        {
+                            Config = nr,
+                            ClusterUid = _state.ResolveClusterUid(route.ClusterId),
+                            Source = source,
+                            CreatedAt = DateTime.Now,
+                            CreatedBy = createdBy,
+                        }
+                    );
             }
 
-            _logger.LogInformation("Configuration replaced: {Routes} routes, {Clusters} clusters", newRoutes.Count, newClusters.Count);
-            _auditLog.RecordSuccess("RollbackConfig", "full config", createdBy, null, null, new { routeCount = newRoutes.Count, clusterCount = newClusters.Count });
+            _logger.LogInformation(
+                "Configuration replaced: {Routes} routes, {Clusters} clusters",
+                newRoutes.Count,
+                newClusters.Count
+            );
+            _auditLog.RecordSuccess(
+                "RollbackConfig",
+                "full config",
+                createdBy,
+                null,
+                null,
+                new { routeCount = newRoutes.Count, clusterCount = newClusters.Count }
+            );
             _state.IncrementVersion();
             _publisher.Publish(_state.Config, _state.Version);
             await _persister.SaveAsync(_state.Config, "ReplaceAllConfig", "full config");
         }
-        finally { _semaphore.Release(); }
+        finally
+        {
+            _semaphore.Release();
+        }
     }
 
     #endregion
@@ -668,13 +962,31 @@ public class DynamicYarpConfigService : IDynamicYarpConfigService, IHostedServic
         try
         {
             _state.EnsureInitialized();
-            var route = _state.Config.Routes.FirstOrDefault(r => (r.Config.RouteId ?? string.Empty).Equals(routeName, StringComparison.OrdinalIgnoreCase));
-            if (route == null) return false;
-            var cluster = _state.Config.Clusters.FirstOrDefault(c => (c.Config.ClusterId ?? string.Empty).Equals(route.Config.ClusterId ?? string.Empty, StringComparison.OrdinalIgnoreCase));
-            if (cluster != null) { cluster.LastHeartbeat = DateTime.Now; return true; }
+            var route = _state.Config.Routes.FirstOrDefault(r =>
+                (r.Config.RouteId ?? string.Empty).Equals(
+                    routeName,
+                    StringComparison.OrdinalIgnoreCase
+                )
+            );
+            if (route == null)
+                return false;
+            var cluster = _state.Config.Clusters.FirstOrDefault(c =>
+                (c.Config.ClusterId ?? string.Empty).Equals(
+                    route.Config.ClusterId ?? string.Empty,
+                    StringComparison.OrdinalIgnoreCase
+                )
+            );
+            if (cluster != null)
+            {
+                cluster.LastHeartbeat = DateTime.Now;
+                return true;
+            }
             return false;
         }
-        finally { _semaphore.Release(); }
+        finally
+        {
+            _semaphore.Release();
+        }
     }
 
     #endregion

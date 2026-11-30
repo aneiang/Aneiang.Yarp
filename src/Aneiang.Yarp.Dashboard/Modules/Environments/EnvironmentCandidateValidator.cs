@@ -29,13 +29,18 @@ public static class EnvironmentCandidateValidator
 
         if (config.Routes.Count == 0 && !allowEmptySource)
         {
-            problems.Add("The source environment has no routes. Promoting it would delete every route in the target; " +
-                         "approve replacing the target with an empty configuration if that is really the intent.");
+            problems.Add(
+                "The source environment has no routes. Promoting it would delete every route in the target; "
+                    + "approve replacing the target with an empty configuration if that is really the intent."
+            );
         }
 
         var clusterIds = new HashSet<string>(
-            config.Clusters.Select(c => c.Config.ClusterId ?? string.Empty).Where(id => id.Length > 0),
-            StringComparer.OrdinalIgnoreCase);
+            config
+                .Clusters.Select(c => c.Config.ClusterId ?? string.Empty)
+                .Where(id => id.Length > 0),
+            StringComparer.OrdinalIgnoreCase
+        );
 
         var seenRoutes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -57,11 +62,19 @@ public static class EnvironmentCandidateValidator
             }
             else if (!clusterIds.Contains(route.Config.ClusterId))
             {
-                problems.Add($"Route '{id}' points at cluster '{route.Config.ClusterId}', which does not exist in this environment.");
+                problems.Add(
+                    $"Route '{id}' points at cluster '{route.Config.ClusterId}', which does not exist in this environment."
+                );
             }
 
             var match = route.Config.Match;
-            if (match is null || (string.IsNullOrWhiteSpace(match.Path) && (match.Hosts is null || match.Hosts.Count == 0)))
+            if (
+                match is null
+                || (
+                    string.IsNullOrWhiteSpace(match.Path)
+                    && (match.Hosts is null || match.Hosts.Count == 0)
+                )
+            )
                 problems.Add($"Route '{id}' has no path and no host, so it can never match.");
         }
 
@@ -77,14 +90,21 @@ public static class EnvironmentCandidateValidator
             if (cluster.Config.Destinations is not { Count: > 0 })
                 problems.Add($"Cluster '{id}' has no destinations.");
 
-            foreach (var destination in cluster.Config.Destinations ?? new Dictionary<string, DestinationConfig>())
+            foreach (
+                var destination in cluster.Config.Destinations
+                    ?? new Dictionary<string, DestinationConfig>()
+            )
             {
                 var address = destination.Value?.Address;
-                if (string.IsNullOrWhiteSpace(address) ||
-                    !Uri.TryCreate(address, UriKind.Absolute, out var uri) ||
-                    (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+                if (
+                    string.IsNullOrWhiteSpace(address)
+                    || !Uri.TryCreate(address, UriKind.Absolute, out var uri)
+                    || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
+                )
                 {
-                    problems.Add($"Cluster '{id}' destination '{destination.Key}' has an invalid address '{address}'.");
+                    problems.Add(
+                        $"Cluster '{id}' destination '{destination.Key}' has an invalid address '{address}'."
+                    );
                 }
             }
         }

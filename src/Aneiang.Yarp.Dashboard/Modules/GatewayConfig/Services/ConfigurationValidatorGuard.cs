@@ -23,28 +23,31 @@ public sealed class ConfigurationValidatorGuard : IConfigurationGuard
 
     /// <inheritdoc />
     public async Task<ConfigurationGuardResult> CheckRouteAsync(
-        RouteConfig route, bool clusterWillBeCreated, CancellationToken ct = default)
-        => Convert(await _validator.ValidateRouteAsync(route, clusterWillBeCreated, ct));
+        RouteConfig route,
+        bool clusterWillBeCreated,
+        CancellationToken ct = default
+    ) => Convert(await _validator.ValidateRouteAsync(route, clusterWillBeCreated, ct));
 
     /// <inheritdoc />
     public async Task<ConfigurationGuardResult> CheckClusterAsync(
-        ClusterConfig cluster, CancellationToken ct = default)
-        => Convert(await _validator.ValidateClusterAsync(cluster, ct));
+        ClusterConfig cluster,
+        CancellationToken ct = default
+    ) => Convert(await _validator.ValidateClusterAsync(cluster, ct));
 
     /// <inheritdoc />
     public async Task<ConfigurationGuardResult> CheckBatchAsync(
         IReadOnlyList<RouteConfig> routes,
         IReadOnlyList<ClusterConfig> clusters,
-        CancellationToken ct = default)
-        => Convert(await _validator.ValidateBatchAsync(routes, clusters, ct));
+        CancellationToken ct = default
+    ) => Convert(await _validator.ValidateBatchAsync(routes, clusters, ct));
 
     /// <inheritdoc />
-    public async Task<ConfigurationGuardResult> CheckCurrentAsync(CancellationToken ct = default)
-        => Convert(await _validator.ValidateAllAsync(ct));
+    public async Task<ConfigurationGuardResult> CheckCurrentAsync(CancellationToken ct = default) =>
+        Convert(await _validator.ValidateAllAsync(ct));
 
-    private static ConfigurationGuardResult Convert(ConfigValidationReport report)
-        => ConfigurationGuardResult.From(report.Errors.Concat(report.Warnings).Select(Convert));
+    private static ConfigurationGuardResult Convert(ConfigValidationReport report) =>
+        ConfigurationGuardResult.From(report.Errors.Concat(report.Warnings).Select(Convert));
 
-    private static ConfigurationGuardIssue Convert(ConfigValidationIssue issue)
-        => new(issue.Severity, issue.Field, issue.Message, issue.Hint);
+    private static ConfigurationGuardIssue Convert(ConfigValidationIssue issue) =>
+        new(issue.Severity, issue.Field, issue.Message, issue.Hint);
 }

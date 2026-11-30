@@ -21,19 +21,25 @@ public class WafMiddlewareTests
     private const string RouteId = "r1";
 
     private const string MultipartEnvelope =
-        "------WebKitFormBoundary7MA4YWxkTrZu0gW\r\n" +
-        "Content-Disposition: form-data; name=\"file\"; filename=\"photo.png\"\r\n" +
-        "Content-Type: image/png\r\n\r\n" +
-        "\u0089PNG\r\n\u001a\n\u0000\u0000\u0000\rIHDR....\r\n" +
-        "------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n";
+        "------WebKitFormBoundary7MA4YWxkTrZu0gW\r\n"
+        + "Content-Disposition: form-data; name=\"file\"; filename=\"photo.png\"\r\n"
+        + "Content-Type: image/png\r\n\r\n"
+        + "\u0089PNG\r\n\u001a\n\u0000\u0000\u0000\rIHDR....\r\n"
+        + "------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n";
 
     // ──────────────── The reported bug ────────────────
 
     [Fact]
     public async Task A_multipart_upload_is_forwarded_when_sql_detection_is_on()
     {
-        var (middleware, next, context) = Create("""{"enableSqlInjectionDetection":true,"enableXssDetection":true}""");
-        SetBody(context, MultipartEnvelope, "multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW");
+        var (middleware, next, context) = Create(
+            """{"enableSqlInjectionDetection":true,"enableXssDetection":true}"""
+        );
+        SetBody(
+            context,
+            MultipartEnvelope,
+            "multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW"
+        );
 
         await middleware.InvokeAsync(context);
 
@@ -45,7 +51,11 @@ public class WafMiddlewareTests
     public async Task A_binary_upload_is_not_pattern_matched_as_text()
     {
         var (middleware, next, context) = Create("{}");
-        SetBody(context, "%PDF-1.4\n%\u00e2\u00e3\u00cf\u00d3\n1 0 obj\n<< /Type /Catalog >>", "application/pdf");
+        SetBody(
+            context,
+            "%PDF-1.4\n%\u00e2\u00e3\u00cf\u00d3\n1 0 obj\n<< /Type /Catalog >>",
+            "application/pdf"
+        );
 
         await middleware.InvokeAsync(context);
 
@@ -76,7 +86,10 @@ public class WafMiddlewareTests
 
         Assert.False(next.Called);
         Assert.Equal(403, context.Response.StatusCode);
-        Assert.Equal("sql-injection", context.Response.Headers[WafMiddleware.RuleHeader].ToString());
+        Assert.Equal(
+            "sql-injection",
+            context.Response.Headers[WafMiddleware.RuleHeader].ToString()
+        );
         Assert.Contains("Forbidden", ReadBody(context));
     }
 
@@ -147,13 +160,20 @@ public class WafMiddlewareTests
     [Fact]
     public async Task An_allow_rule_short_circuits_the_detectors_behind_it()
     {
-        var (middleware, next, context) = Create("""
+        var (middleware, next, context) = Create(
+            """
             {"rules":[
               {"id":"uploads-are-opaque","action":"allow",
                "conditions":[{"source":"path","op":"prefix","value":"/upload"}]},
               {"id":"sql","builtin":"sql-injection"}]}
-            """);
-        SetBody(context, """{"user":"admin' OR '1'='1"}""", "application/json", path: "/upload/file");
+            """
+        );
+        SetBody(
+            context,
+            """{"user":"admin' OR '1'='1"}""",
+            "application/json",
+            path: "/upload/file"
+        );
 
         await middleware.InvokeAsync(context);
 
@@ -163,10 +183,12 @@ public class WafMiddlewareTests
     [Fact]
     public async Task A_tag_rule_stamps_the_request_and_keeps_going()
     {
-        var (middleware, next, context) = Create("""
+        var (middleware, next, context) = Create(
+            """
             {"rules":[{"id":"partner","action":"tag","tag":"partner",
                        "conditions":[{"source":"path","op":"prefix","value":"/api"}]}]}
-            """);
+            """
+        );
         context.Request.Method = "GET";
         context.Request.Path = "/api/orders";
 
@@ -179,10 +201,12 @@ public class WafMiddlewareTests
     [Fact]
     public async Task A_log_rule_observes_without_blocking()
     {
-        var (middleware, next, context) = Create("""
+        var (middleware, next, context) = Create(
+            """
             {"rules":[{"id":"audit-admin","action":"log",
                        "conditions":[{"source":"path","op":"prefix","value":"/admin"}]}]}
-            """);
+            """
+        );
         context.Request.Method = "GET";
         context.Request.Path = "/admin/panel";
 
@@ -197,10 +221,12 @@ public class WafMiddlewareTests
     [Fact]
     public async Task A_custom_block_response_is_used_verbatim()
     {
-        var (middleware, next, context) = Create("""
+        var (middleware, next, context) = Create(
+            """
             {"response":{"statusCode":429,"contentType":"text/plain","body":"slow down","headers":{"X-Reason":"waf"}},
              "rules":[{"id":"nope","action":"block","conditions":[{"source":"path","op":"prefix","value":"/api"}]}]}
-            """);
+            """
+        );
         context.Request.Method = "GET";
         context.Request.Path = "/api/orders";
 
@@ -215,10 +241,12 @@ public class WafMiddlewareTests
     [Fact]
     public async Task The_rule_header_can_be_suppressed()
     {
-        var (middleware, _, context) = Create("""
+        var (middleware, _, context) = Create(
+            """
             {"response":{"includeRuleHeader":false},
              "rules":[{"id":"nope","action":"block","conditions":[{"source":"path","op":"prefix","value":"/api"}]}]}
-            """);
+            """
+        );
         context.Request.Method = "GET";
 
         await middleware.InvokeAsync(context);
@@ -270,7 +298,12 @@ public class WafMiddlewareTests
     public async Task The_dashboard_is_never_inspected()
     {
         var (middleware, next, context) = Create("{}");
-        SetBody(context, """{"user":"admin' OR '1'='1"}""", "application/json", path: "/dashboard/plugins");
+        SetBody(
+            context,
+            """{"user":"admin' OR '1'='1"}""",
+            "application/json",
+            path: "/dashboard/plugins"
+        );
 
         await middleware.InvokeAsync(context);
 
@@ -302,7 +335,10 @@ public class WafMiddlewareTests
         await middleware.InvokeAsync(throttled);
 
         Assert.Equal(429, throttled.Response.StatusCode);
-        Assert.Equal("login-throttle", throttled.Response.Headers[WafMiddleware.RuleHeader].ToString());
+        Assert.Equal(
+            "login-throttle",
+            throttled.Response.Headers[WafMiddleware.RuleHeader].ToString()
+        );
         Assert.Equal("3600", throttled.Response.Headers[WafMiddleware.RetryAfterHeader].ToString());
         Assert.Contains("Too many requests", ReadBody(throttled));
         Assert.True(next.Called);
@@ -324,12 +360,14 @@ public class WafMiddlewareTests
     [Fact]
     public async Task Monitor_mode_records_the_throttle_and_lets_the_request_through()
     {
-        var (middleware, next, _) = Create("""
+        var (middleware, next, _) = Create(
+            """
             {"mode":"monitor","rules":[
               {"id":"login-throttle","action":"rate-limit",
                "conditions":[{"source":"path","op":"prefix","value":"/login"}],
                "rateLimit":{"limit":1,"window":"1h","partition":"ip"}}]}
-            """);
+            """
+        );
 
         await middleware.InvokeAsync(NewContext("/login"));
         var second = NewContext("/login");
@@ -341,31 +379,46 @@ public class WafMiddlewareTests
 
     #region Helpers
 
-    private static (WafMiddleware Middleware, RecordingNext Next, HttpContext Context) Create(string? configJson)
+    private static (WafMiddleware Middleware, RecordingNext Next, HttpContext Context) Create(
+        string? configJson
+    )
     {
         var route = new RouteConfig
         {
             RouteId = RouteId,
             ClusterId = "c1",
-            Match = new RouteMatch { Path = "/{**catchAll}" }
+            Match = new RouteMatch { Path = "/{**catchAll}" },
         };
 
         var routePlugins = configJson is null
             ? ImmutableDictionary<string, ImmutableArray<PluginBindingSnapshot>>.Empty
             : ImmutableDictionary<string, ImmutableArray<PluginBindingSnapshot>>.Empty.Add(
                 RouteId,
-                [new PluginBindingSnapshot("b1", "waf", PluginBindingScope.Route, RouteId, configJson, 1, 1, 0)]);
+                [
+                    new PluginBindingSnapshot(
+                        "b1",
+                        "waf",
+                        PluginBindingScope.Route,
+                        RouteId,
+                        configJson,
+                        1,
+                        1,
+                        0
+                    ),
+                ]
+            );
 
         var snapshot = GatewaySnapshot.Empty with
         {
             Version = 1,
             Routes = [route],
-            RoutePlugins = routePlugins
+            RoutePlugins = routePlugins,
         };
 
         var plans = new GatewayPluginExecutionPlanProvider(
             new FakePublisher(snapshot),
-            NullLogger<GatewayPluginExecutionPlanProvider>.Instance);
+            NullLogger<GatewayPluginExecutionPlanProvider>.Instance
+        );
 
         var next = new RecordingNext();
         var middleware = new WafMiddleware(
@@ -373,7 +426,8 @@ public class WafMiddlewareTests
             NullLogger<WafMiddleware>.Instance,
             Options.Create(new GatewayMiddlewareOptions()),
             new UnusedPluginManager(),
-            plans);
+            plans
+        );
 
         var context = new DefaultHttpContext();
         context.Features.Set<IReverseProxyFeature>(new FakeReverseProxyFeature(RouteId));
@@ -396,14 +450,20 @@ public class WafMiddlewareTests
         return context;
     }
 
-    private static void SetBody(HttpContext context, string body, string contentType, string? path = null)
+    private static void SetBody(
+        HttpContext context,
+        string body,
+        string contentType,
+        string? path = null
+    )
     {
         var bytes = Encoding.UTF8.GetBytes(body);
         context.Request.Method = "POST";
         context.Request.Body = new MemoryStream(bytes);
         context.Request.ContentLength = bytes.Length;
         context.Request.ContentType = contentType;
-        if (path is not null) context.Request.Path = path;
+        if (path is not null)
+            context.Request.Path = path;
     }
 
     private static string ReadBody(HttpContext context)
@@ -424,7 +484,8 @@ public class WafMiddlewareTests
         {
             Called = true;
             ObservedTag = context.Request.Headers[WafMiddleware.TagHeader].ToString();
-            if (OnInvoke is not null) await OnInvoke(context);
+            if (OnInvoke is not null)
+                await OnInvoke(context);
         }
     }
 
@@ -447,24 +508,30 @@ public class WafMiddlewareTests
 
         public bool IsPluginEnabled(string pluginId) => true;
 
-        public Aneiang.Yarp.Plugins.PluginStateChangeResult ValidatePluginStateChange(string pluginId, bool enabled)
-            => Aneiang.Yarp.Plugins.PluginStateChangeResult.Success;
+        public Aneiang.Yarp.Plugins.PluginStateChangeResult ValidatePluginStateChange(
+            string pluginId,
+            bool enabled
+        ) => Aneiang.Yarp.Plugins.PluginStateChangeResult.Success;
 
-        public Aneiang.Yarp.Plugins.PluginStateChangeResult SetPluginEnabled(string pluginId, bool enabled)
-            => Aneiang.Yarp.Plugins.PluginStateChangeResult.Success;
+        public Aneiang.Yarp.Plugins.PluginStateChangeResult SetPluginEnabled(
+            string pluginId,
+            bool enabled
+        ) => Aneiang.Yarp.Plugins.PluginStateChangeResult.Success;
 
         public IReadOnlyList<Aneiang.Yarp.Plugins.PluginRuntimeState> GetPluginStates() => [];
 
         public void SaveState() { }
 
-        public Aneiang.Yarp.Plugins.PluginStateChangeResult InstallPlugin(string sourceDirectory)
-            => Aneiang.Yarp.Plugins.PluginStateChangeResult.Success;
+        public Aneiang.Yarp.Plugins.PluginStateChangeResult InstallPlugin(string sourceDirectory) =>
+            Aneiang.Yarp.Plugins.PluginStateChangeResult.Success;
 
-        public Aneiang.Yarp.Plugins.PluginStateChangeResult UninstallPlugin(string pluginId)
-            => Aneiang.Yarp.Plugins.PluginStateChangeResult.Success;
+        public Aneiang.Yarp.Plugins.PluginStateChangeResult UninstallPlugin(string pluginId) =>
+            Aneiang.Yarp.Plugins.PluginStateChangeResult.Success;
 
-        public Aneiang.Yarp.Plugins.PluginStateChangeResult UpgradePlugin(string pluginId, string sourceDirectory)
-            => Aneiang.Yarp.Plugins.PluginStateChangeResult.Success;
+        public Aneiang.Yarp.Plugins.PluginStateChangeResult UpgradePlugin(
+            string pluginId,
+            string sourceDirectory
+        ) => Aneiang.Yarp.Plugins.PluginStateChangeResult.Success;
     }
 
     #endregion

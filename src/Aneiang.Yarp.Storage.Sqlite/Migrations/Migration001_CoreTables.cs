@@ -10,8 +10,15 @@ internal sealed class Migration001_CoreTables : ISchemaMigration
     public string Id => "001_core_tables";
     public string Description => "Create core YARP tables (clusters, routes, destinations)";
 
-    public Task UpAsync(SqliteConnection conn, SqliteTransaction transaction, CancellationToken ct)
-        => ExecuteAsync(conn, transaction, """
+    public Task UpAsync(
+        SqliteConnection conn,
+        SqliteTransaction transaction,
+        CancellationToken ct
+    ) =>
+        ExecuteAsync(
+            conn,
+            transaction,
+            """
             CREATE TABLE IF NOT EXISTS yarp_clusters (
                 cluster_id TEXT PRIMARY KEY,
                 load_balancing_policy TEXT,
@@ -47,5 +54,7 @@ internal sealed class Migration001_CoreTables : ISchemaMigration
                 PRIMARY KEY (cluster_id, destination_id),
                 FOREIGN KEY (cluster_id) REFERENCES yarp_clusters(cluster_id) ON DELETE CASCADE
             );
-            """, ct);
+            """,
+            ct
+        );
 }

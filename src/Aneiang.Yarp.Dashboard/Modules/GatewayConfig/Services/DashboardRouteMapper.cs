@@ -20,22 +20,22 @@ internal static class DashboardRouteMapper
         IReadOnlyDictionary<string, List<Dictionary<string, string>>>? configTransforms,
         IReadOnlyDictionary<string, string>? routeSources,
         IReadOnlyDictionary<string, DynamicRouteConfig>? dynamicRoutes = null,
-        IReadOnlyDictionary<string, DynamicClusterConfig>? dynamicClusters = null)
+        IReadOnlyDictionary<string, DynamicClusterConfig>? dynamicClusters = null
+    )
     {
         var match = route.Match;
 
         // Map destinations using strong-typed struct (no reflection)
         List<RouteDestinationInfo>? destinations = null;
-        if (route.ClusterId != null && clusterDestinations.TryGetValue(route.ClusterId, out var dests))
+        if (
+            route.ClusterId != null
+            && clusterDestinations.TryGetValue(route.ClusterId, out var dests)
+        )
         {
             destinations = new List<RouteDestinationInfo>(dests.Count);
             foreach (var d in dests)
             {
-                destinations.Add(new RouteDestinationInfo
-                {
-                    Name = d.Name,
-                    Address = d.Address
-                });
+                destinations.Add(new RouteDestinationInfo { Name = d.Name, Address = d.Address });
             }
         }
 
@@ -49,7 +49,11 @@ internal static class DashboardRouteMapper
                 transforms.Add(new Dictionary<string, string>(t));
             }
         }
-        else if (configTransforms != null && configTransforms.TryGetValue(route.RouteId, out var ct) && ct != null)
+        else if (
+            configTransforms != null
+            && configTransforms.TryGetValue(route.RouteId, out var ct)
+            && ct != null
+        )
         {
             transforms = ct;
         }
@@ -87,7 +91,7 @@ internal static class DashboardRouteMapper
                 Methods = match?.Methods,
                 Hosts = match?.Hosts,
                 Headers = MapHeaders(match?.Headers),
-                QueryParameters = MapQueryParameters(match?.QueryParameters)
+                QueryParameters = MapQueryParameters(match?.QueryParameters),
             },
             Order = route.Order,
             AuthorizationPolicy = route.AuthorizationPolicy,
@@ -102,7 +106,7 @@ internal static class DashboardRouteMapper
             Metadata = metadataDict,
             Source = source,
             IsEditable = isEditable,
-            Enabled = dynamicRoute?.Enabled ?? true
+            Enabled = dynamicRoute?.Enabled ?? true,
         };
     }
 
@@ -117,13 +121,15 @@ internal static class DashboardRouteMapper
         var result = new List<RouteHeaderInfo>(headers.Count);
         foreach (var h in headers)
         {
-            result.Add(new RouteHeaderInfo
-            {
-                Name = h.Name,
-                Values = h.Values,
-                Mode = h.Mode.ToString(),
-                IsCaseSensitive = h.IsCaseSensitive
-            });
+            result.Add(
+                new RouteHeaderInfo
+                {
+                    Name = h.Name,
+                    Values = h.Values,
+                    Mode = h.Mode.ToString(),
+                    IsCaseSensitive = h.IsCaseSensitive,
+                }
+            );
         }
         return result;
     }
@@ -131,7 +137,9 @@ internal static class DashboardRouteMapper
     /// <summary>
     /// Maps query parameter matches with pre-allocated list capacity for efficiency.
     /// </summary>
-    private static List<RouteQueryParameterInfo>? MapQueryParameters(IReadOnlyList<RouteQueryParameter>? parameters)
+    private static List<RouteQueryParameterInfo>? MapQueryParameters(
+        IReadOnlyList<RouteQueryParameter>? parameters
+    )
     {
         if (parameters == null || parameters.Count == 0)
             return null;
@@ -139,13 +147,15 @@ internal static class DashboardRouteMapper
         var result = new List<RouteQueryParameterInfo>(parameters.Count);
         foreach (var q in parameters)
         {
-            result.Add(new RouteQueryParameterInfo
-            {
-                Name = q.Name,
-                Values = q.Values,
-                Mode = q.Mode.ToString(),
-                IsCaseSensitive = q.IsCaseSensitive
-            });
+            result.Add(
+                new RouteQueryParameterInfo
+                {
+                    Name = q.Name,
+                    Values = q.Values,
+                    Mode = q.Mode.ToString(),
+                    IsCaseSensitive = q.IsCaseSensitive,
+                }
+            );
         }
         return result;
     }
@@ -154,7 +164,10 @@ internal static class DashboardRouteMapper
     /// Determines editability and source for a route.
     /// All routes are editable. Source is preserved for display purposes only.
     /// </summary>
-    private static (bool isEditable, string source) GetRouteEditability(string routeId, IReadOnlyDictionary<string, string>? routeSources)
+    private static (bool isEditable, string source) GetRouteEditability(
+        string routeId,
+        IReadOnlyDictionary<string, string>? routeSources
+    )
     {
         if (routeSources != null && routeSources.TryGetValue(routeId, out var source))
         {

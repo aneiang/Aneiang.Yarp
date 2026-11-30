@@ -27,8 +27,15 @@ public class ConfigHistoryController : ConfigControllerBase
         IMemoryCache memoryCache,
         IConfigSnapshotScheduler snapshotScheduler,
         IOptionsMonitor<ConfigHistoryOptions> configHistoryOptions,
-        IConfigDiffService diffService)
-        : base(persistenceService, dynamicConfig, memoryCache, snapshotScheduler, configHistoryOptions)
+        IConfigDiffService diffService
+    )
+        : base(
+            persistenceService,
+            dynamicConfig,
+            memoryCache,
+            snapshotScheduler,
+            configHistoryOptions
+        )
     {
         _logger = logger;
         _diffService = diffService;
@@ -46,18 +53,27 @@ public class ConfigHistoryController : ConfigControllerBase
         {
             var config = await PersistenceService.ExportFullConfigAsync();
 
-            return Ok(new
-            {
-                code = 200,
-                data = config,
-                format = "yarp-standard",
-                exportedAt = DateTime.Now
-            });
+            return Ok(
+                new
+                {
+                    code = 200,
+                    data = config,
+                    format = "yarp-standard",
+                    exportedAt = DateTime.Now,
+                }
+            );
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to export configuration");
-            return StatusCode(500, new { code = 500, message = SafeErrorMessages.Create(HttpContext, "Export failed", ex) });
+            return StatusCode(
+                500,
+                new
+                {
+                    code = 500,
+                    message = SafeErrorMessages.Create(HttpContext, "Export failed", ex),
+                }
+            );
         }
     }
 
@@ -72,35 +88,51 @@ public class ConfigHistoryController : ConfigControllerBase
             var validationResult = PersistenceService.ValidateConfig(config);
             if (!validationResult.Valid)
             {
-                return BadRequest(new
-                {
-                    code = 400,
-                    message = "Invalid configuration format",
-                    errors = validationResult.Errors
-                });
+                return BadRequest(
+                    new
+                    {
+                        code = 400,
+                        message = "Invalid configuration format",
+                        errors = validationResult.Errors,
+                    }
+                );
             }
 
-            var importResult = await PersistenceService.ImportFullConfigAsync(config, GetClientIp());
+            var importResult = await PersistenceService.ImportFullConfigAsync(
+                config,
+                GetClientIp()
+            );
 
-            if (importResult.Success) InvalidateQueryCaches();
+            if (importResult.Success)
+                InvalidateQueryCaches();
             return importResult.Success
-                ? Ok(new
-                {
-                    code = 200,
-                    message = importResult.Message ?? "Configuration imported successfully",
-                    data = importResult
-                })
-                : BadRequest(new
-                {
-                    code = 400,
-                    message = importResult.Message ?? "Failed to import configuration",
-                    data = importResult
-                });
+                ? Ok(
+                    new
+                    {
+                        code = 200,
+                        message = importResult.Message ?? "Configuration imported successfully",
+                        data = importResult,
+                    }
+                )
+                : BadRequest(
+                    new
+                    {
+                        code = 400,
+                        message = importResult.Message ?? "Failed to import configuration",
+                        data = importResult,
+                    }
+                );
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to import configuration");
-            return BadRequest(new { code = 400, message = SafeErrorMessages.Create(HttpContext, "Import failed", ex) });
+            return BadRequest(
+                new
+                {
+                    code = 400,
+                    message = SafeErrorMessages.Create(HttpContext, "Import failed", ex),
+                }
+            );
         }
     }
 
@@ -116,7 +148,8 @@ public class ConfigHistoryController : ConfigControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 50,
         [FromQuery] string? q = null,
-        [FromQuery] string? changeType = null)
+        [FromQuery] string? changeType = null
+    )
     {
         try
         {
@@ -142,49 +175,64 @@ public class ConfigHistoryController : ConfigControllerBase
                     RouteCount = routeCount,
                     ClusterCount = clusterCount,
                     TotalItems = routeCount + clusterCount,
-                    ConfigSize = s.Config.ValueKind == JsonValueKind.Undefined ? 0 : s.Config.GetRawText().Length,
-                    IsLatest = string.Equals(s.VersionId, latestVersionId, StringComparison.OrdinalIgnoreCase),
-                    ChangeType = resolvedChangeType
+                    ConfigSize = s.Config.ValueKind == JsonValueKind.Undefined
+                        ? 0
+                        : s.Config.GetRawText().Length,
+                    IsLatest = string.Equals(
+                        s.VersionId,
+                        latestVersionId,
+                        StringComparison.OrdinalIgnoreCase
+                    ),
+                    ChangeType = resolvedChangeType,
                 };
             });
 
             if (!string.IsNullOrWhiteSpace(q))
             {
                 allItems = allItems.Where(s =>
-                    (s.Description?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false) ||
-                    s.VersionId.Contains(q, StringComparison.OrdinalIgnoreCase) ||
-                    (s.ClientIp?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false));
+                    (s.Description?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false)
+                    || s.VersionId.Contains(q, StringComparison.OrdinalIgnoreCase)
+                    || (s.ClientIp?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false)
+                );
             }
 
             if (!string.IsNullOrWhiteSpace(changeType))
             {
-                allItems = allItems.Where(s => string.Equals(s.ChangeType, changeType, StringComparison.OrdinalIgnoreCase));
+                allItems = allItems.Where(s =>
+                    string.Equals(s.ChangeType, changeType, StringComparison.OrdinalIgnoreCase)
+                );
             }
 
             var total = allItems.Count();
-            var result = allItems
-                .Skip((page - 1) * pageSize)
-                .Take(pageSize)
-                .ToList();
+            var result = allItems.Skip((page - 1) * pageSize).Take(pageSize).ToList();
 
-            return Ok(new
-            {
-                code = 200,
-                data = result,
-                count = result.Count,
-                pagination = new
+            return Ok(
+                new
                 {
-                    page,
-                    pageSize,
-                    total,
-                    totalPages = total == 0 ? 0 : (int)Math.Ceiling(total / (double)pageSize)
+                    code = 200,
+                    data = result,
+                    count = result.Count,
+                    pagination = new
+                    {
+                        page,
+                        pageSize,
+                        total,
+                        totalPages = total == 0 ? 0 : (int)Math.Ceiling(total / (double)pageSize),
+                    },
                 }
-            });
+            );
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to get configuration history");
-            return StatusCode(500, new { code = 500, message = SafeErrorMessages.Create(HttpContext, "Failed to get history", ex) });
+            return StatusCode(
+                500,
+                new
+                {
+                    code = 500,
+                    message = SafeErrorMessages.Create(HttpContext, "Failed to get history", ex),
+                }
+            );
         }
     }
 
@@ -202,7 +250,14 @@ public class ConfigHistoryController : ConfigControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to clear configuration history");
-            return StatusCode(500, new { code = 500, message = SafeErrorMessages.Create(HttpContext, "Failed to clear history", ex) });
+            return StatusCode(
+                500,
+                new
+                {
+                    code = 500,
+                    message = SafeErrorMessages.Create(HttpContext, "Failed to clear history", ex),
+                }
+            );
         }
     }
 
@@ -220,7 +275,8 @@ public class ConfigHistoryController : ConfigControllerBase
         {
             var success = await PersistenceService.RollbackAsync(versionId, GetClientIp());
 
-            if (success) InvalidateQueryCaches();
+            if (success)
+                InvalidateQueryCaches();
             return success
                 ? Ok(new { code = 200, message = $"Rolled back to version: {versionId}" })
                 : BadRequest(new { code = 400, message = $"Version not found: {versionId}" });
@@ -228,7 +284,14 @@ public class ConfigHistoryController : ConfigControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to rollback to version: {VersionId}", versionId);
-            return StatusCode(500, new { code = 500, message = SafeErrorMessages.Create(HttpContext, "Rollback failed", ex) });
+            return StatusCode(
+                500,
+                new
+                {
+                    code = 500,
+                    message = SafeErrorMessages.Create(HttpContext, "Rollback failed", ex),
+                }
+            );
         }
     }
 
@@ -244,12 +307,30 @@ public class ConfigHistoryController : ConfigControllerBase
         {
             var description = request?.Description ?? "Manual snapshot";
             var snapshot = await PersistenceService.SaveSnapshotAsync(description, GetClientIp());
-            return Ok(new { code = 200, data = new { snapshot.VersionId, snapshot.Description, snapshot.Timestamp } });
+            return Ok(
+                new
+                {
+                    code = 200,
+                    data = new
+                    {
+                        snapshot.VersionId,
+                        snapshot.Description,
+                        snapshot.Timestamp,
+                    },
+                }
+            );
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to create snapshot");
-            return StatusCode(500, new { code = 500, message = SafeErrorMessages.Create(HttpContext, "Snapshot failed", ex) });
+            return StatusCode(
+                500,
+                new
+                {
+                    code = 500,
+                    message = SafeErrorMessages.Create(HttpContext, "Snapshot failed", ex),
+                }
+            );
         }
     }
 
@@ -261,22 +342,24 @@ public class ConfigHistoryController : ConfigControllerBase
     {
         var metrics = SnapshotScheduler.GetMetrics();
         var options = ConfigHistoryOptions.CurrentValue;
-        return Ok(new
-        {
-            code = 200,
-            data = new
+        return Ok(
+            new
             {
-                metrics.QueueLength,
-                metrics.EnqueuedCount,
-                metrics.ProcessedCount,
-                metrics.FailedCount,
-                metrics.DroppedCount,
-                options.AutoSnapshotBeforeMutation,
-                options.AsyncSnapshotForLowRiskMutation,
-                options.MaxSnapshots,
-                options.SnapshotQueueCapacity
+                code = 200,
+                data = new
+                {
+                    metrics.QueueLength,
+                    metrics.EnqueuedCount,
+                    metrics.ProcessedCount,
+                    metrics.FailedCount,
+                    metrics.DroppedCount,
+                    options.AutoSnapshotBeforeMutation,
+                    options.AsyncSnapshotForLowRiskMutation,
+                    options.MaxSnapshots,
+                    options.SnapshotQueueCapacity,
+                },
             }
-        });
+        );
     }
 
     #endregion
@@ -292,8 +375,9 @@ public class ConfigHistoryController : ConfigControllerBase
         try
         {
             var history = await PersistenceService.GetHistoryAsync();
-            var historySnapshot = history
-                .FirstOrDefault(s => string.Equals(s.VersionId, versionId, StringComparison.OrdinalIgnoreCase));
+            var historySnapshot = history.FirstOrDefault(s =>
+                string.Equals(s.VersionId, versionId, StringComparison.OrdinalIgnoreCase)
+            );
 
             if (historySnapshot == null)
                 return NotFound(new { code = 404, message = $"Version '{versionId}' not found" });
@@ -314,19 +398,33 @@ public class ConfigHistoryController : ConfigControllerBase
                 timestamp = historySnapshot.Timestamp,
                 routesChanged = routeDiffs.Count,
                 clustersChanged = clusterDiffs.Count,
-                totalChanges = routeDiffs.Count + clusterDiffs.Count
+                totalChanges = routeDiffs.Count + clusterDiffs.Count,
             };
 
-            return Ok(new
-            {
-                code = 200,
-                data = new { summary, routes = routeDiffs, clusters = clusterDiffs }
-            });
+            return Ok(
+                new
+                {
+                    code = 200,
+                    data = new
+                    {
+                        summary,
+                        routes = routeDiffs,
+                        clusters = clusterDiffs,
+                    },
+                }
+            );
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to diff config for version: {VersionId}", versionId);
-            return StatusCode(500, new { code = 500, message = SafeErrorMessages.Create(HttpContext, "Diff failed", ex) });
+            return StatusCode(
+                500,
+                new
+                {
+                    code = 500,
+                    message = SafeErrorMessages.Create(HttpContext, "Diff failed", ex),
+                }
+            );
         }
     }
 
@@ -341,12 +439,26 @@ public class ConfigHistoryController : ConfigControllerBase
         try
         {
             var result = PersistenceService.ValidateConfig(config);
-            return Ok(new { code = 200, valid = result.Valid, errors = result.Errors });
+            return Ok(
+                new
+                {
+                    code = 200,
+                    valid = result.Valid,
+                    errors = result.Errors,
+                }
+            );
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to validate configuration");
-            return StatusCode(500, new { code = 500, message = SafeErrorMessages.Create(HttpContext, "Validation failed", ex) });
+            return StatusCode(
+                500,
+                new
+                {
+                    code = 500,
+                    message = SafeErrorMessages.Create(HttpContext, "Validation failed", ex),
+                }
+            );
         }
     }
 

@@ -20,21 +20,25 @@ internal static class WafBodyInspector
 {
     public static bool IsScannable(string? contentType, WafBodyInspectionOptions options)
     {
-        if (!options.Enabled || options.MaxBytes <= 0) return false;
+        if (!options.Enabled || options.MaxBytes <= 0)
+            return false;
 
-        if (string.IsNullOrWhiteSpace(contentType)) return options.InspectUnknownContentType;
+        if (string.IsNullOrWhiteSpace(contentType))
+            return options.InspectUnknownContentType;
 
         var value = contentType.Trim();
 
         foreach (var candidate in options.ContentTypes ?? [])
         {
-            if (string.IsNullOrWhiteSpace(candidate)) continue;
-            if (value.StartsWith(candidate.Trim(), StringComparison.OrdinalIgnoreCase)) return true;
+            if (string.IsNullOrWhiteSpace(candidate))
+                continue;
+            if (value.StartsWith(candidate.Trim(), StringComparison.OrdinalIgnoreCase))
+                return true;
         }
 
         // Structured syntax suffixes: application/vnd.api+json, application/soap+xml, ...
-        return value.Contains("+json", StringComparison.OrdinalIgnoreCase) ||
-               value.Contains("+xml", StringComparison.OrdinalIgnoreCase);
+        return value.Contains("+json", StringComparison.OrdinalIgnoreCase)
+            || value.Contains("+xml", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
@@ -48,15 +52,18 @@ internal static class WafBodyInspector
     public static async Task<string?> TryReadAsync(
         HttpContext context,
         WafBodyInspectionOptions options,
-        ILogger logger)
+        ILogger logger
+    )
     {
         var request = context.Request;
 
-        if (request.ContentLength is not { } declared || declared <= 0) return null;
+        if (request.ContentLength is not { } declared || declared <= 0)
+            return null;
 
         // Never truncate: a prefix scan of a large body costs the same as buffering it and finds
         // only what the attacker chose to put at the front.
-        if (declared > options.MaxBytes) return null;
+        if (declared > options.MaxBytes)
+            return null;
 
         var limit = (int)declared;
 
@@ -71,15 +78,22 @@ internal static class WafBodyInspector
             var read = 0;
             while (read < limit)
             {
-                var chunk = await request.Body.ReadAsync(buffer.AsMemory(read, limit - read), context.RequestAborted);
-                if (chunk == 0) break;
+                var chunk = await request.Body.ReadAsync(
+                    buffer.AsMemory(read, limit - read),
+                    context.RequestAborted
+                );
+                if (chunk == 0)
+                    break;
                 read += chunk;
             }
 
             request.Body.Position = 0;
 
             var text = Encoding.UTF8.GetString(buffer, 0, read);
-            if (request.ContentType?.Contains("urlencoded", StringComparison.OrdinalIgnoreCase) == true)
+            if (
+                request.ContentType?.Contains("urlencoded", StringComparison.OrdinalIgnoreCase)
+                == true
+            )
                 text = WebUtility.UrlDecode(text);
 
             return text;
@@ -87,7 +101,10 @@ internal static class WafBodyInspector
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             request.Body.Position = 0;
-            logger.LogDebug(exception, "WAF could not read the request body; the body was not inspected.");
+            logger.LogDebug(
+                exception,
+                "WAF could not read the request body; the body was not inspected."
+            );
             return null;
         }
         finally

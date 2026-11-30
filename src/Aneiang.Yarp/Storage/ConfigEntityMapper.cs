@@ -12,7 +12,7 @@ public static class ConfigEntityMapper
     private static readonly JsonSerializerOptions _jsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        WriteIndented = false
+        WriteIndented = false,
     };
 
     #region Route
@@ -22,21 +22,26 @@ public static class ConfigEntityMapper
     /// </summary>
     /// <param name="route">The route.</param>
     /// <returns>A RouteEntity.</returns>
-    public static RouteEntity ToEntity(this DynamicRouteConfig route) => new()
-    {
-        RouteUid = string.IsNullOrWhiteSpace(route.RouteUid) ? StableUid.FromKey("route", route.Config.RouteId ?? string.Empty) : route.RouteUid,
-        RouteId = route.Config.RouteId ?? string.Empty,
-        ClusterUid = route.ClusterUid,
-        ClusterId = route.Config.ClusterId ?? string.Empty,
-        MatchPath = route.Config.Match?.Path ?? string.Empty,
-        Order = route.Config.Order ?? int.MaxValue,
-        Transforms = route.Config.Transforms is { Count: > 0 } ? JsonSerializer.Serialize(route.Config.Transforms, _jsonOptions) : null,
-        Source = route.Source,
-        CreatedBy = route.CreatedBy,
-        CreatedAt = route.CreatedAt,
-        UpdatedAt = DateTime.Now,
-        ConfigJson = Serialization.YarpJsonConfig.SerializeRoute(route.Config)
-    };
+    public static RouteEntity ToEntity(this DynamicRouteConfig route) =>
+        new()
+        {
+            RouteUid = string.IsNullOrWhiteSpace(route.RouteUid)
+                ? StableUid.FromKey("route", route.Config.RouteId ?? string.Empty)
+                : route.RouteUid,
+            RouteId = route.Config.RouteId ?? string.Empty,
+            ClusterUid = route.ClusterUid,
+            ClusterId = route.Config.ClusterId ?? string.Empty,
+            MatchPath = route.Config.Match?.Path ?? string.Empty,
+            Order = route.Config.Order ?? int.MaxValue,
+            Transforms = route.Config.Transforms is { Count: > 0 }
+                ? JsonSerializer.Serialize(route.Config.Transforms, _jsonOptions)
+                : null,
+            Source = route.Source,
+            CreatedBy = route.CreatedBy,
+            CreatedAt = route.CreatedAt,
+            UpdatedAt = DateTime.Now,
+            ConfigJson = Serialization.YarpJsonConfig.SerializeRoute(route.Config),
+        };
 
     public static DynamicRouteConfig ToRouteConfig(this RouteEntity entity)
     {
@@ -47,7 +52,7 @@ public static class ConfigEntityMapper
             ClusterUid = entity.ClusterUid,
             Source = entity.Source,
             CreatedBy = entity.CreatedBy,
-            CreatedAt = entity.CreatedAt
+            CreatedAt = entity.CreatedAt,
         };
         return route;
     }
@@ -63,7 +68,8 @@ public static class ConfigEntityMapper
             var parsed = Serialization.YarpJsonConfig.DeserializeRoute(entity.ConfigJson);
             if (parsed != null)
             {
-                var normalized = parsed.Order == null ? parsed with { Order = int.MaxValue } : parsed;
+                var normalized =
+                    parsed.Order == null ? parsed with { Order = int.MaxValue } : parsed;
                 return normalized with { RouteId = entity.RouteId, ClusterId = entity.ClusterId };
             }
         }
@@ -76,13 +82,15 @@ public static class ConfigEntityMapper
             Order = entity.Order,
             Transforms = string.IsNullOrEmpty(entity.Transforms)
                 ? null
-                : JsonSerializer.Deserialize<List<Dictionary<string, string>>>(entity.Transforms, _jsonOptions)
-                    ?.Select(t => (IReadOnlyDictionary<string, string>)t).ToList()
+                : JsonSerializer
+                    .Deserialize<List<Dictionary<string, string>>>(entity.Transforms, _jsonOptions)
+                    ?.Select(t => (IReadOnlyDictionary<string, string>)t)
+                    .ToList(),
         };
     }
 
-    public static List<DynamicRouteConfig> ToRouteConfigs(this IEnumerable<RouteEntity> entities)
-        => entities.Select(e => e.ToRouteConfig()).ToList();
+    public static List<DynamicRouteConfig> ToRouteConfigs(this IEnumerable<RouteEntity> entities) =>
+        entities.Select(e => e.ToRouteConfig()).ToList();
 
     #endregion
 
@@ -93,19 +101,25 @@ public static class ConfigEntityMapper
     /// </summary>
     /// <param name="cluster">The cluster.</param>
     /// <returns>A ClusterEntity.</returns>
-    public static ClusterEntity ToEntity(this DynamicClusterConfig cluster) => new()
-    {
-        ClusterUid = string.IsNullOrWhiteSpace(cluster.ClusterUid) ? StableUid.FromKey("cluster", cluster.Config.ClusterId ?? string.Empty) : cluster.ClusterUid,
-        ClusterId = cluster.Config.ClusterId ?? string.Empty,
-        LoadBalancingPolicy = cluster.Config.LoadBalancingPolicy,
-        HealthCheckConfig = cluster.HealthCheck != null ? JsonSerializer.Serialize(cluster.HealthCheck, _jsonOptions) : null,
-        Source = cluster.Source,
-        CreatedBy = cluster.CreatedBy,
-        CreatedAt = cluster.CreatedAt,
-        UpdatedAt = DateTime.Now,
-        LastHeartbeat = cluster.LastHeartbeat,
-        ConfigJson = Serialization.YarpJsonConfig.SerializeCluster(cluster.Config)
-    };
+    public static ClusterEntity ToEntity(this DynamicClusterConfig cluster) =>
+        new()
+        {
+            ClusterUid = string.IsNullOrWhiteSpace(cluster.ClusterUid)
+                ? StableUid.FromKey("cluster", cluster.Config.ClusterId ?? string.Empty)
+                : cluster.ClusterUid,
+            ClusterId = cluster.Config.ClusterId ?? string.Empty,
+            LoadBalancingPolicy = cluster.Config.LoadBalancingPolicy,
+            HealthCheckConfig =
+                cluster.HealthCheck != null
+                    ? JsonSerializer.Serialize(cluster.HealthCheck, _jsonOptions)
+                    : null,
+            Source = cluster.Source,
+            CreatedBy = cluster.CreatedBy,
+            CreatedAt = cluster.CreatedAt,
+            UpdatedAt = DateTime.Now,
+            LastHeartbeat = cluster.LastHeartbeat,
+            ConfigJson = Serialization.YarpJsonConfig.SerializeCluster(cluster.Config),
+        };
 
     public static DynamicClusterConfig ToClusterConfig(this ClusterEntity entity)
     {
@@ -113,11 +127,16 @@ public static class ConfigEntityMapper
         {
             Config = BuildClusterConfig(entity),
             ClusterUid = entity.ClusterUid,
-            HealthCheck = string.IsNullOrEmpty(entity.HealthCheckConfig) ? null : JsonSerializer.Deserialize<Models.HealthCheckConfig>(entity.HealthCheckConfig, _jsonOptions),
+            HealthCheck = string.IsNullOrEmpty(entity.HealthCheckConfig)
+                ? null
+                : JsonSerializer.Deserialize<Models.HealthCheckConfig>(
+                    entity.HealthCheckConfig,
+                    _jsonOptions
+                ),
             Source = entity.Source,
             CreatedBy = entity.CreatedBy,
             CreatedAt = entity.CreatedAt,
-            LastHeartbeat = entity.LastHeartbeat
+            LastHeartbeat = entity.LastHeartbeat,
         };
     }
 
@@ -138,12 +157,13 @@ public static class ConfigEntityMapper
         return new ClusterConfig
         {
             ClusterId = entity.ClusterId,
-            LoadBalancingPolicy = entity.LoadBalancingPolicy
+            LoadBalancingPolicy = entity.LoadBalancingPolicy,
         };
     }
 
-    public static List<DynamicClusterConfig> ToClusterConfigs(this IEnumerable<ClusterEntity> entities)
-        => entities.Select(e => e.ToClusterConfig()).ToList();
+    public static List<DynamicClusterConfig> ToClusterConfigs(
+        this IEnumerable<ClusterEntity> entities
+    ) => entities.Select(e => e.ToClusterConfig()).ToList();
 
     #endregion
 
@@ -152,21 +172,27 @@ public static class ConfigEntityMapper
     /// <summary>
     /// Converts a native YARP destination to its lossless storage representation.
     /// </summary>
-    public static DestinationEntity ToEntity(this KeyValuePair<string, DestinationConfig> dest, string clusterId) => new()
-    {
-        DestinationId = dest.Key,
-        ClusterId = clusterId,
-        Address = dest.Value.Address ?? string.Empty,
-        Host = dest.Value.Host,
-        Health = dest.Value.Health,
-        Healthy = true,
-        Metadata = dest.Value.Metadata is { Count: > 0 }
-            ? JsonSerializer.Serialize(dest.Value.Metadata, _jsonOptions)
-            : null
-    };
+    public static DestinationEntity ToEntity(
+        this KeyValuePair<string, DestinationConfig> dest,
+        string clusterId
+    ) =>
+        new()
+        {
+            DestinationId = dest.Key,
+            ClusterId = clusterId,
+            Address = dest.Value.Address ?? string.Empty,
+            Host = dest.Value.Host,
+            Health = dest.Value.Health,
+            Healthy = true,
+            Metadata = dest.Value.Metadata is { Count: > 0 }
+                ? JsonSerializer.Serialize(dest.Value.Metadata, _jsonOptions)
+                : null,
+        };
 
-    public static Dictionary<string, DestinationConfig> ToDestinations(this IEnumerable<DestinationEntity> entities)
-        => entities.ToDictionary(
+    public static Dictionary<string, DestinationConfig> ToDestinations(
+        this IEnumerable<DestinationEntity> entities
+    ) =>
+        entities.ToDictionary(
             e => e.DestinationId,
             e => new DestinationConfig
             {
@@ -175,8 +201,12 @@ public static class ConfigEntityMapper
                 Health = e.Health,
                 Metadata = string.IsNullOrWhiteSpace(e.Metadata)
                     ? null
-                    : JsonSerializer.Deserialize<IReadOnlyDictionary<string, string>>(e.Metadata, _jsonOptions)
-            });
+                    : JsonSerializer.Deserialize<IReadOnlyDictionary<string, string>>(
+                        e.Metadata,
+                        _jsonOptions
+                    ),
+            }
+        );
 
     #endregion
 
@@ -187,39 +217,42 @@ public static class ConfigEntityMapper
     /// </summary>
     /// <param name="audit">The audit.</param>
     /// <returns>An AuditLogEntity.</returns>
-    public static AuditLogEntity ToEntity(this ConfigChangeAudit audit) => new()
-    {
-        Id = audit.Id,
-        Action = audit.Action,
-        Target = audit.Target,
-        TargetType = audit.TargetType,
-        TargetUid = audit.TargetUid,
-        TargetKeySnapshot = audit.TargetKeySnapshot ?? audit.Target,
-        TargetDisplayNameSnapshot = audit.TargetDisplayNameSnapshot,
-        Operator = audit.Operator,
-        ClientIp = audit.ClientIp,
-        BeforeData = audit.Before,
-        AfterData = audit.After,
-        Success = audit.Success,
-        ErrorMessage = audit.ErrorMessage,
-        Timestamp = audit.Timestamp
-    };
+    public static AuditLogEntity ToEntity(this ConfigChangeAudit audit) =>
+        new()
+        {
+            Id = audit.Id,
+            Action = audit.Action,
+            Target = audit.Target,
+            TargetType = audit.TargetType,
+            TargetUid = audit.TargetUid,
+            TargetKeySnapshot = audit.TargetKeySnapshot ?? audit.Target,
+            TargetDisplayNameSnapshot = audit.TargetDisplayNameSnapshot,
+            Operator = audit.Operator,
+            ClientIp = audit.ClientIp,
+            BeforeData = audit.Before,
+            AfterData = audit.After,
+            Success = audit.Success,
+            ErrorMessage = audit.ErrorMessage,
+            Timestamp = audit.Timestamp,
+        };
 
-    public static ConfigChangeAudit ToConfigChangeAudit(this AuditLogEntity entity) => new()
-    {
-        Id = entity.Id,
-        Action = entity.Action,
-        Target = entity.Target,
-        Operator = entity.Operator,
-        ClientIp = entity.ClientIp,
-        Before = entity.BeforeData,
-        After = entity.AfterData,
-        Success = entity.Success,
-        ErrorMessage = entity.ErrorMessage,
-        Timestamp = entity.Timestamp
-    };
+    public static ConfigChangeAudit ToConfigChangeAudit(this AuditLogEntity entity) =>
+        new()
+        {
+            Id = entity.Id,
+            Action = entity.Action,
+            Target = entity.Target,
+            Operator = entity.Operator,
+            ClientIp = entity.ClientIp,
+            Before = entity.BeforeData,
+            After = entity.AfterData,
+            Success = entity.Success,
+            ErrorMessage = entity.ErrorMessage,
+            Timestamp = entity.Timestamp,
+        };
 
-    public static List<ConfigChangeAudit> ToConfigChangeAudits(this IEnumerable<AuditLogEntity> entities)
-        => entities.Select(e => e.ToConfigChangeAudit()).ToList();
+    public static List<ConfigChangeAudit> ToConfigChangeAudits(
+        this IEnumerable<AuditLogEntity> entities
+    ) => entities.Select(e => e.ToConfigChangeAudit()).ToList();
     #endregion
 }

@@ -12,7 +12,7 @@ public enum FaultInjectionFailure
     StatusCode,
 
     /// <summary>Abort the connection without answering.</summary>
-    Abort
+    Abort,
 }
 
 /// <summary>
@@ -28,7 +28,8 @@ public readonly record struct FaultInjectionPlan(
     FaultInjectionFailure Failure,
     int StatusCode,
     string Body,
-    bool Announce)
+    bool Announce
+)
 {
     /// <summary>The request should be forwarded untouched.</summary>
     public bool IsNoOp => Delay == TimeSpan.Zero && Failure == FaultInjectionFailure.None;
@@ -80,7 +81,8 @@ public static class FaultInjectionPlanner
     public static FaultInjectionPlan Plan(
         FaultInjectionExecutionConfig config,
         Func<string, string?> headerReader,
-        double sample)
+        double sample
+    )
     {
         ArgumentNullException.ThrowIfNull(config);
 
@@ -109,10 +111,14 @@ public static class FaultInjectionPlanner
             failure == FaultInjectionFailure.StatusCode
                 ? (string.IsNullOrWhiteSpace(config.ErrorBody) ? DefaultBody : config.ErrorBody)
                 : string.Empty,
-            config.Announce);
+            config.Announce
+        );
     }
 
-    private static bool HeaderGatePasses(FaultInjectionExecutionConfig config, Func<string, string?> headerReader)
+    private static bool HeaderGatePasses(
+        FaultInjectionExecutionConfig config,
+        Func<string, string?> headerReader
+    )
     {
         if (string.IsNullOrWhiteSpace(config.RequiredHeader))
             return true;
@@ -122,7 +128,11 @@ public static class FaultInjectionPlanner
             return false;
 
         return string.IsNullOrWhiteSpace(config.RequiredHeaderValue)
-               || string.Equals(value, config.RequiredHeaderValue.Trim(), StringComparison.OrdinalIgnoreCase);
+            || string.Equals(
+                value,
+                config.RequiredHeaderValue.Trim(),
+                StringComparison.OrdinalIgnoreCase
+            );
     }
 
     private static bool ProbabilityGatePasses(double probability, double sample)

@@ -58,7 +58,9 @@ public class GatewayTracingTests
     {
         using var sink = new SpanSink();
         var context = Context("/api/orders", "GET");
-        context.Features.Set<IForwarderErrorFeature>(new FakeForwarderError(ForwarderError.Request));
+        context.Features.Set<IForwarderErrorFeature>(
+            new FakeForwarderError(ForwarderError.Request)
+        );
 
         await new GatewayTracingMiddleware(ctx =>
         {
@@ -71,7 +73,10 @@ public class GatewayTracingTests
         // The upstream was tried and failed, so this is not a plugin block - the distinction the
         // whole span exists to make.
         Assert.Equal(false, span.GetTagItem(GatewayTracing.ShortCircuitedTag));
-        Assert.Equal(nameof(ForwarderError.Request), span.GetTagItem(GatewayTracing.ForwarderErrorTag));
+        Assert.Equal(
+            nameof(ForwarderError.Request),
+            span.GetTagItem(GatewayTracing.ForwarderErrorTag)
+        );
         Assert.Equal(ActivityStatusCode.Error, span.Status);
     }
 
@@ -97,12 +102,17 @@ public class GatewayTracingTests
         using var sink = new SpanSink();
         var context = Context("/api/boom", "GET");
 
-        var middleware = new GatewayTracingMiddleware(_ => throw new InvalidOperationException("kaboom"));
+        var middleware = new GatewayTracingMiddleware(_ =>
+            throw new InvalidOperationException("kaboom")
+        );
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => middleware.InvokeAsync(context));
 
         var span = Assert.Single(sink.Stopped);
-        Assert.Equal(nameof(InvalidOperationException), span.GetTagItem(GatewayTracing.ExceptionTag));
+        Assert.Equal(
+            nameof(InvalidOperationException),
+            span.GetTagItem(GatewayTracing.ExceptionTag)
+        );
         Assert.Equal(ActivityStatusCode.Error, span.Status);
     }
 
@@ -170,12 +180,13 @@ public class GatewayTracingTests
             _listener = new ActivityListener
             {
                 ShouldListenTo = source => source.Name == GatewayTracing.SourceName,
-                Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+                Sample = (ref ActivityCreationOptions<ActivityContext> _) =>
+                    ActivitySamplingResult.AllDataAndRecorded,
                 ActivityStopped = activity =>
                 {
                     lock (Stopped)
                         Stopped.Add(activity);
-                }
+                },
             };
 
             ActivitySource.AddActivityListener(_listener);

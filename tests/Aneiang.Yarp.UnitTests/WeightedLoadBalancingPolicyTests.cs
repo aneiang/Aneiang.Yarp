@@ -43,7 +43,7 @@ public class WeightedLoadBalancingPolicyTests
         {
             Destination("d1", weight: 1),
             Destination("d2", weight: 1),
-            Destination("d3", weight: 1)
+            Destination("d3", weight: 1),
         };
 
         var counts = Pick(policy, destinations, 30);
@@ -60,7 +60,7 @@ public class WeightedLoadBalancingPolicyTests
         var destinations = new[]
         {
             Destination("stable", weight: 90),
-            Destination("canary", weight: 10)
+            Destination("canary", weight: 10),
         };
 
         var counts = Pick(policy, destinations, 100);
@@ -76,7 +76,7 @@ public class WeightedLoadBalancingPolicyTests
         var destinations = new[]
         {
             Destination("stable", weight: 99),
-            Destination("canary", weight: 1)
+            Destination("canary", weight: 1),
         };
 
         var counts = Pick(policy, destinations, 100);
@@ -95,7 +95,7 @@ public class WeightedLoadBalancingPolicyTests
         var destinations = new[]
         {
             Destination("stable", weight: 9),
-            Destination("canary", weight: 1)
+            Destination("canary", weight: 1),
         };
 
         var sequence = PickSequence(policy, destinations, 10);
@@ -111,7 +111,7 @@ public class WeightedLoadBalancingPolicyTests
         var destinations = new[]
         {
             Destination("live", weight: 5),
-            Destination("parked", weight: 0)
+            Destination("parked", weight: 0),
         };
 
         var counts = Pick(policy, destinations, 50);
@@ -125,11 +125,7 @@ public class WeightedLoadBalancingPolicyTests
     {
         // A weight table that sums to zero must not turn into a 503 storm.
         var policy = new WeightedLoadBalancingPolicy();
-        var destinations = new[]
-        {
-            Destination("d1", weight: 0),
-            Destination("d2", weight: 0)
-        };
+        var destinations = new[] { Destination("d1", weight: 0), Destination("d2", weight: 0) };
 
         var picked = policy.PickDestination(Context(), Cluster(), destinations);
 
@@ -143,7 +139,7 @@ public class WeightedLoadBalancingPolicyTests
         var destinations = new[]
         {
             Destination("explicit", weight: 2),
-            Destination("implicit", weight: null)
+            Destination("implicit", weight: null),
         };
 
         var counts = Pick(policy, destinations, 30);
@@ -156,11 +152,7 @@ public class WeightedLoadBalancingPolicyTests
     public void NonNumericWeight_FallsBackToDefaultInsteadOfThrowing()
     {
         var policy = new WeightedLoadBalancingPolicy();
-        var destinations = new[]
-        {
-            Destination("a", weight: "abc"),
-            Destination("b", weight: 1)
-        };
+        var destinations = new[] { Destination("a", weight: "abc"), Destination("b", weight: 1) };
 
         var counts = Pick(policy, destinations, 20);
 
@@ -172,11 +164,7 @@ public class WeightedLoadBalancingPolicyTests
     public void NegativeWeight_IsTreatedAsParked()
     {
         var policy = new WeightedLoadBalancingPolicy();
-        var destinations = new[]
-        {
-            Destination("live", weight: 3),
-            Destination("bad", weight: -5)
-        };
+        var destinations = new[] { Destination("live", weight: 3), Destination("bad", weight: -5) };
 
         var counts = Pick(policy, destinations, 9);
 
@@ -187,14 +175,16 @@ public class WeightedLoadBalancingPolicyTests
     public void ClusterDefaultWeight_AppliesToUntaggedDestinations()
     {
         var policy = new WeightedLoadBalancingPolicy();
-        var cluster = Cluster(metadata: new Dictionary<string, string>
-        {
-            [WeightedLoadBalancingPolicy.MetadataDefaultWeight] = "3"
-        });
+        var cluster = Cluster(
+            metadata: new Dictionary<string, string>
+            {
+                [WeightedLoadBalancingPolicy.MetadataDefaultWeight] = "3",
+            }
+        );
         var destinations = new[]
         {
             Destination("d1", weight: null),
-            Destination("d2", weight: null)
+            Destination("d2", weight: null),
         };
 
         var counts = Pick(policy, destinations, 20, cluster);
@@ -207,14 +197,24 @@ public class WeightedLoadBalancingPolicyTests
     public void CustomWeightKey_IsHonoured()
     {
         var policy = new WeightedLoadBalancingPolicy();
-        var cluster = Cluster(metadata: new Dictionary<string, string>
-        {
-            [WeightedLoadBalancingPolicy.MetadataWeightKey] = "TrafficShare"
-        });
+        var cluster = Cluster(
+            metadata: new Dictionary<string, string>
+            {
+                [WeightedLoadBalancingPolicy.MetadataWeightKey] = "TrafficShare",
+            }
+        );
         var destinations = new[]
         {
-            Destination("d1", weight: null, extraMetadata: new Dictionary<string, string> { ["TrafficShare"] = "3" }),
-            Destination("d2", weight: null, extraMetadata: new Dictionary<string, string> { ["TrafficShare"] = "1" })
+            Destination(
+                "d1",
+                weight: null,
+                extraMetadata: new Dictionary<string, string> { ["TrafficShare"] = "3" }
+            ),
+            Destination(
+                "d2",
+                weight: null,
+                extraMetadata: new Dictionary<string, string> { ["TrafficShare"] = "1" }
+            ),
         };
 
         var counts = Pick(policy, destinations, 40, cluster);
@@ -230,7 +230,7 @@ public class WeightedLoadBalancingPolicyTests
         var destinations = new[]
         {
             Destination("stable", weight: 1000),
-            Destination("canary", weight: 0)
+            Destination("canary", weight: 0),
         };
         var context = Context(CanaryHeader, "canary");
 
@@ -248,7 +248,11 @@ public class WeightedLoadBalancingPolicyTests
         var destinations = new[]
         {
             Destination("stable", weight: 1000),
-            Destination("canary", weight: 0, extraMetadata: new Dictionary<string, string> { ["Tag"] = "v2" })
+            Destination(
+                "canary",
+                weight: 0,
+                extraMetadata: new Dictionary<string, string> { ["Tag"] = "v2" }
+            ),
         };
         var context = Context(CanaryHeader, "v2");
 
@@ -264,7 +268,11 @@ public class WeightedLoadBalancingPolicyTests
         var destinations = new[]
         {
             Destination("stable", weight: 1),
-            Destination("canary", weight: 0, extraMetadata: new Dictionary<string, string> { ["Tag"] = "v2" })
+            Destination(
+                "canary",
+                weight: 0,
+                extraMetadata: new Dictionary<string, string> { ["Tag"] = "v2" }
+            ),
         };
 
         var picked = policy.PickDestination(Context(CanaryHeader, "V2"), Cluster(), destinations);
@@ -277,13 +285,13 @@ public class WeightedLoadBalancingPolicyTests
     {
         // A stale bookmark pointing at a removed canary must not produce a 503.
         var policy = new WeightedLoadBalancingPolicy();
-        var destinations = new[]
-        {
-            Destination("a", weight: 1),
-            Destination("b", weight: 1)
-        };
+        var destinations = new[] { Destination("a", weight: 1), Destination("b", weight: 1) };
 
-        var picked = policy.PickDestination(Context(CanaryHeader, "does-not-exist"), Cluster(), destinations);
+        var picked = policy.PickDestination(
+            Context(CanaryHeader, "does-not-exist"),
+            Cluster(),
+            destinations
+        );
 
         Assert.NotNull(picked);
         Assert.Contains(picked!.DestinationId, new[] { "a", "b" });
@@ -293,17 +301,23 @@ public class WeightedLoadBalancingPolicyTests
     public void CustomHeaderName_IsHonoured()
     {
         var policy = new WeightedLoadBalancingPolicy();
-        var cluster = Cluster(metadata: new Dictionary<string, string>
-        {
-            [WeightedLoadBalancingPolicy.MetadataHeaderName] = "X-Debug-Node"
-        });
+        var cluster = Cluster(
+            metadata: new Dictionary<string, string>
+            {
+                [WeightedLoadBalancingPolicy.MetadataHeaderName] = "X-Debug-Node",
+            }
+        );
         var destinations = new[]
         {
             Destination("stable", weight: 1),
-            Destination("canary", weight: 0)
+            Destination("canary", weight: 0),
         };
 
-        var picked = policy.PickDestination(Context("X-Debug-Node", "canary"), cluster, destinations);
+        var picked = policy.PickDestination(
+            Context("X-Debug-Node", "canary"),
+            cluster,
+            destinations
+        );
 
         Assert.Equal("canary", picked!.DestinationId);
     }
@@ -312,11 +326,7 @@ public class WeightedLoadBalancingPolicyTests
     public void BlankPinHeader_IsIgnored()
     {
         var policy = new WeightedLoadBalancingPolicy();
-        var destinations = new[]
-        {
-            Destination("a", weight: 1),
-            Destination("b", weight: 1)
-        };
+        var destinations = new[] { Destination("a", weight: 1), Destination("b", weight: 1) };
 
         var picked = policy.PickDestination(Context(CanaryHeader, "   "), Cluster(), destinations);
 
@@ -333,16 +343,12 @@ public class WeightedLoadBalancingPolicyTests
         {
             Destination("a", weight: 1),
             Destination("b", weight: 1),
-            Destination("c", weight: 1)
+            Destination("c", weight: 1),
         };
 
         Pick(policy, first, 7);
 
-        var second = new[]
-        {
-            Destination("a", weight: 1),
-            Destination("b", weight: 1)
-        };
+        var second = new[] { Destination("a", weight: 1), Destination("b", weight: 1) };
         var counts = Pick(policy, second, 20);
 
         Assert.Equal(10, counts["a"]);
@@ -356,7 +362,7 @@ public class WeightedLoadBalancingPolicyTests
         var destinations = new[]
         {
             Destination("stable", weight: 1),
-            Destination("canary", weight: 1)
+            Destination("canary", weight: 1),
         };
 
         var names = new System.Collections.Concurrent.ConcurrentBag<string>();
@@ -375,11 +381,7 @@ public class WeightedLoadBalancingPolicyTests
     public void ClusterWithoutModel_DoesNotThrow()
     {
         var policy = new WeightedLoadBalancingPolicy();
-        var destinations = new[]
-        {
-            Destination("a", weight: 1),
-            Destination("b", weight: 1)
-        };
+        var destinations = new[] { Destination("a", weight: 1), Destination("b", weight: 1) };
 
         var picked = policy.PickDestination(Context(), new ClusterState("c1"), destinations);
 
@@ -414,11 +416,7 @@ public class WeightedLoadBalancingPolicyTests
     public void WeightKeyOverrideAppliedLater_TakesEffect()
     {
         var policy = new WeightedLoadBalancingPolicy();
-        var destinations = new[]
-        {
-            Destination("d1", weight: 1),
-            Destination("d2", weight: 1)
-        };
+        var destinations = new[] { Destination("d1", weight: 1), Destination("d2", weight: 1) };
 
         // Warm the cache against the default weight key.
         Assert.Equal(10, Pick(policy, destinations, 20)["d1"]);
@@ -427,10 +425,12 @@ public class WeightedLoadBalancingPolicyTests
         ReplaceModel(destinations[0], "d1", "0", "CanaryWeight");
         ReplaceModel(destinations[1], "d2", "1", "CanaryWeight");
 
-        var cluster = Cluster(new Dictionary<string, string>
-        {
-            [WeightedLoadBalancingPolicy.MetadataWeightKey] = "CanaryWeight"
-        });
+        var cluster = Cluster(
+            new Dictionary<string, string>
+            {
+                [WeightedLoadBalancingPolicy.MetadataWeightKey] = "CanaryWeight",
+            }
+        );
 
         var counts = Pick(policy, destinations, 20, cluster);
 
@@ -448,13 +448,16 @@ public class WeightedLoadBalancingPolicyTests
         DestinationState destination,
         string id,
         string weight,
-        string weightKey = WeightedLoadBalancingPolicy.DefaultWeightKey)
+        string weightKey = WeightedLoadBalancingPolicy.DefaultWeightKey
+    )
     {
-        var model = new DestinationModel(new DestinationConfig
-        {
-            Address = $"http://{id}.local",
-            Metadata = new Dictionary<string, string> { [weightKey] = weight }
-        });
+        var model = new DestinationModel(
+            new DestinationConfig
+            {
+                Address = $"http://{id}.local",
+                Metadata = new Dictionary<string, string> { [weightKey] = weight },
+            }
+        );
 
         ModelProperty.SetValue(destination, model);
     }
@@ -466,7 +469,8 @@ public class WeightedLoadBalancingPolicyTests
         WeightedLoadBalancingPolicy policy,
         DestinationState[] destinations,
         int count,
-        ClusterState? cluster = null)
+        ClusterState? cluster = null
+    )
     {
         cluster ??= Cluster();
         var context = Context();
@@ -485,7 +489,8 @@ public class WeightedLoadBalancingPolicyTests
     private static List<string> PickSequence(
         WeightedLoadBalancingPolicy policy,
         DestinationState[] destinations,
-        int count)
+        int count
+    )
     {
         var cluster = Cluster();
         var context = Context();
@@ -506,21 +511,24 @@ public class WeightedLoadBalancingPolicyTests
         return context;
     }
 
-    private static ClusterState Cluster(Dictionary<string, string>? metadata = null, string clusterId = "c1")
+    private static ClusterState Cluster(
+        Dictionary<string, string>? metadata = null,
+        string clusterId = "c1"
+    )
     {
-        var config = new ClusterConfig
-        {
-            ClusterId = clusterId,
-            Metadata = metadata
-        };
+        var config = new ClusterConfig { ClusterId = clusterId, Metadata = metadata };
 
-        return new ClusterState(clusterId, new ClusterModel(config, new HttpMessageInvoker(new HttpClientHandler())));
+        return new ClusterState(
+            clusterId,
+            new ClusterModel(config, new HttpMessageInvoker(new HttpClientHandler()))
+        );
     }
 
     private static DestinationState Destination(
         string id,
         object? weight,
-        Dictionary<string, string>? extraMetadata = null)
+        Dictionary<string, string>? extraMetadata = null
+    )
     {
         var metadata = new Dictionary<string, string>(StringComparer.Ordinal);
         if (weight is not null)
@@ -532,11 +540,7 @@ public class WeightedLoadBalancingPolicyTests
                 metadata[key] = value;
         }
 
-        var config = new DestinationConfig
-        {
-            Address = $"http://{id}.local",
-            Metadata = metadata
-        };
+        var config = new DestinationConfig { Address = $"http://{id}.local", Metadata = metadata };
 
         return new DestinationState(id, new DestinationModel(config));
     }

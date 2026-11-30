@@ -50,7 +50,8 @@ public static class StorageEnvironmentScope
 
         public void Dispose()
         {
-            if (_disposed) return;
+            if (_disposed)
+                return;
             _disposed = true;
             AmbientEnvironment.Value = previous;
         }

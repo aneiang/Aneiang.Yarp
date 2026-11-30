@@ -11,8 +11,8 @@ internal sealed class DisableRegistrationApiConvention : IApplicationModelConven
 {
     public void Apply(ApplicationModel application)
     {
-        var toRemove = application.Controllers
-            .Where(c => c.ControllerType == typeof(GatewayConfigController))
+        var toRemove = application
+            .Controllers.Where(c => c.ControllerType == typeof(GatewayConfigController))
             .ToList();
 
         foreach (var controller in toRemove)

@@ -25,7 +25,9 @@ namespace AneiangYarpPlugin;
 /// </remarks>
 public sealed class AneiangYarpPluginMiddleware
 {
-    private static readonly JsonSerializerOptions ConfigJsonOptions = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions ConfigJsonOptions = new(
+        JsonSerializerDefaults.Web
+    );
 
     private readonly RequestDelegate _next;
     private readonly ILogger<AneiangYarpPluginMiddleware> _logger;
@@ -35,7 +37,8 @@ public sealed class AneiangYarpPluginMiddleware
     public AneiangYarpPluginMiddleware(
         RequestDelegate next,
         ILogger<AneiangYarpPluginMiddleware> logger,
-        IGatewaySnapshotPublisher snapshots)
+        IGatewaySnapshotPublisher snapshots
+    )
     {
         _next = next;
         _logger = logger;
@@ -74,15 +77,23 @@ public sealed class AneiangYarpPluginMiddleware
     /// <summary>Returns this plugin's binding on the route, or the defaults when there is none.</summary>
     private AneiangYarpPluginConfig ReadConfig(string? routeId)
     {
-        if (string.IsNullOrEmpty(routeId) ||
-            !_snapshots.Current.RoutePlugins.TryGetValue(routeId, out var bindings))
+        if (
+            string.IsNullOrEmpty(routeId)
+            || !_snapshots.Current.RoutePlugins.TryGetValue(routeId, out var bindings)
+        )
         {
             return new AneiangYarpPluginConfig();
         }
 
         foreach (var binding in bindings)
         {
-            if (!string.Equals(binding.PluginId, AneiangYarpPluginEntry.Id, StringComparison.OrdinalIgnoreCase))
+            if (
+                !string.Equals(
+                    binding.PluginId,
+                    AneiangYarpPluginEntry.Id,
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
                 continue;
 
             // An empty ConfigJson is a binding that was saved without settings; the defaults apply.
@@ -91,14 +102,19 @@ public sealed class AneiangYarpPluginMiddleware
 
             try
             {
-                return JsonSerializer.Deserialize<AneiangYarpPluginConfig>(binding.ConfigJson, ConfigJsonOptions)
-                    ?? new AneiangYarpPluginConfig();
+                return JsonSerializer.Deserialize<AneiangYarpPluginConfig>(
+                    binding.ConfigJson,
+                    ConfigJsonOptions
+                ) ?? new AneiangYarpPluginConfig();
             }
             catch (JsonException exception)
             {
-                _logger.LogWarning(exception,
+                _logger.LogWarning(
+                    exception,
                     "Binding {BindingId} on route {RouteId} holds configuration this plugin cannot read; using defaults",
-                    binding.BindingId, routeId);
+                    binding.BindingId,
+                    routeId
+                );
                 return new AneiangYarpPluginConfig();
             }
         }
@@ -117,7 +133,8 @@ public sealed class AneiangYarpPluginMiddleware
         {
             context.Response.Headers[name] = config.HeaderValue ?? string.Empty;
         }
-        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException)
+        catch (Exception exception)
+            when (exception is ArgumentException or InvalidOperationException)
         {
             // A header name typed by a human can be invalid. Skipping it keeps the request alive;
             // failing here would turn a typo in the dashboard into a 500.

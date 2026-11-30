@@ -11,18 +11,23 @@ namespace Aneiang.Yarp.Services.ProxyConfigHealth;
 /// </summary>
 public sealed class YarpConfigErrorListener : IConfigChangeListener
 {
-    private static readonly Regex ClusterIdPattern =
-        new(@"cluster\s*'([^']+)'", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex ClusterIdPattern = new(
+        @"cluster\s*'([^']+)'",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled
+    );
 
-    private static readonly Regex RouteIdPattern =
-        new(@"route\s*'([^']+)'", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex RouteIdPattern = new(
+        @"route\s*'([^']+)'",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled
+    );
 
     private readonly IProxyConfigErrorStore _store;
     private readonly ILogger<YarpConfigErrorListener> _logger;
 
     public YarpConfigErrorListener(
         IProxyConfigErrorStore store,
-        ILogger<YarpConfigErrorListener> logger)
+        ILogger<YarpConfigErrorListener> logger
+    )
     {
         _store = store;
         _logger = logger;
@@ -42,7 +47,10 @@ public sealed class YarpConfigErrorListener : IConfigChangeListener
     }
 
     /// <inheritdoc />
-    public void ConfigurationApplyingFailed(IReadOnlyList<IProxyConfig> proxyConfigs, Exception exception)
+    public void ConfigurationApplyingFailed(
+        IReadOnlyList<IProxyConfig> proxyConfigs,
+        Exception exception
+    )
     {
         _logger.LogError(exception, "Proxy configuration applying failed.");
         Capture(exception, source: "reload");
@@ -68,15 +76,17 @@ public sealed class YarpConfigErrorListener : IConfigChangeListener
         foreach (var ex in flat)
         {
             var (routeId, clusterId) = Attribute(ex);
-            errors.Add(new ProxyConfigError
-            {
-                RouteId = routeId,
-                ClusterId = clusterId,
-                Message = ex.Message?.Trim() ?? ex.GetType().Name,
-                ExceptionType = ex.GetType().FullName,
-                OccurredAt = now,
-                Source = source
-            });
+            errors.Add(
+                new ProxyConfigError
+                {
+                    RouteId = routeId,
+                    ClusterId = clusterId,
+                    Message = ex.Message?.Trim() ?? ex.GetType().Name,
+                    ExceptionType = ex.GetType().FullName,
+                    OccurredAt = now,
+                    Source = source,
+                }
+            );
         }
 
         // Each reload outcome replaces the previous reload errors so the store
@@ -92,9 +102,14 @@ public sealed class YarpConfigErrorListener : IConfigChangeListener
         return result;
     }
 
-    private static void FlattenCore(Exception exception, List<Exception> result, HashSet<Exception> visited)
+    private static void FlattenCore(
+        Exception exception,
+        List<Exception> result,
+        HashSet<Exception> visited
+    )
     {
-        if (exception == null || !visited.Add(exception)) return;
+        if (exception == null || !visited.Add(exception))
+            return;
 
         if (exception is AggregateException agg)
         {
@@ -124,7 +139,8 @@ public sealed class YarpConfigErrorListener : IConfigChangeListener
         for (var ex = exception; ex != null; ex = ex.InnerException)
         {
             var msg = ex.Message;
-            if (string.IsNullOrEmpty(msg)) continue;
+            if (string.IsNullOrEmpty(msg))
+                continue;
 
             var clusterMatch = ClusterIdPattern.Match(msg);
             var routeMatch = RouteIdPattern.Match(msg);
@@ -133,7 +149,8 @@ public sealed class YarpConfigErrorListener : IConfigChangeListener
             {
                 return (
                     routeMatch.Success ? routeMatch.Groups[1].Value : null,
-                    clusterMatch.Success ? clusterMatch.Groups[1].Value : null);
+                    clusterMatch.Success ? clusterMatch.Groups[1].Value : null
+                );
             }
         }
 

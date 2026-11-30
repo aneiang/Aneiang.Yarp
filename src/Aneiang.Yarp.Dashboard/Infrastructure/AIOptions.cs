@@ -21,7 +21,8 @@ public class AIOptions
     public AIFallbackOptions Fallback { get; set; } = new();
     public McpServerOptions McpServer { get; set; } = new();
 
-    public bool IsConfigured => Enabled && !string.IsNullOrWhiteSpace(ApiKey) && !string.IsNullOrWhiteSpace(ChatModel);
+    public bool IsConfigured =>
+        Enabled && !string.IsNullOrWhiteSpace(ApiKey) && !string.IsNullOrWhiteSpace(ChatModel);
 }
 
 public class AIFallbackOptions
@@ -42,7 +43,10 @@ public class McpServerOptions
 /// <summary>Provider preset metadata for the settings UI dropdown.</summary>
 public static class AIProviderPresets
 {
-    public static readonly Dictionary<string, (string BaseUrl, string DefaultModel, string Label)> Presets = new()
+    public static readonly Dictionary<
+        string,
+        (string BaseUrl, string DefaultModel, string Label)
+    > Presets = new()
     {
         ["deepseek"] = ("https://api.deepseek.com/v1", "deepseek-v4-flash", "DeepSeek"),
         ["openai"] = ("https://api.openai.com/v1", "gpt-5.6-luna", "OpenAI"),
@@ -54,6 +58,6 @@ public static class AIProviderPresets
         ["custom"] = ("", "", "自定义"),
     };
 
-    public static (string BaseUrl, string DefaultModel, string Label) Get(string provider)
-        => Presets.TryGetValue(provider, out var p) ? p : Presets["custom"];
+    public static (string BaseUrl, string DefaultModel, string Label) Get(string provider) =>
+        Presets.TryGetValue(provider, out var p) ? p : Presets["custom"];
 }

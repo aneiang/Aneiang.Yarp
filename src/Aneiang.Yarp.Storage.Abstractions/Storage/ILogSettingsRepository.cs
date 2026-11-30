@@ -13,7 +13,10 @@ public interface ILogSettingsRepository
     Task SaveAsync(string key, string value, CancellationToken ct = default);
 
     /// <summary>Save multiple key-value pairs in a single transaction.</summary>
-    Task SaveBatchAsync(IEnumerable<(string Key, string Value)> pairs, CancellationToken ct = default);
+    Task SaveBatchAsync(
+        IEnumerable<(string Key, string Value)> pairs,
+        CancellationToken ct = default
+    );
 
     /// <summary>Delete all rows from proxy_log_settings.</summary>
     Task ClearAsync(CancellationToken ct = default);

@@ -1,8 +1,8 @@
 using Aneiang.Yarp.Dashboard.Infrastructure.Middleware;
+using Aneiang.Yarp.Infrastructure.Middleware;
 using Aneiang.Yarp.Models;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Options;
-using Aneiang.Yarp.Infrastructure.Middleware;
 
 namespace Aneiang.Yarp.Dashboard.Infrastructure.Yarp;
 
@@ -15,7 +15,11 @@ internal sealed class BuiltinTransformMiddleware : GatewayMiddlewareBase
 {
     private readonly BuiltinTransformOptions _options;
 
-    public BuiltinTransformMiddleware(RequestDelegate next, IOptions<BuiltinTransformOptions> options, IOptions<GatewayMiddlewareOptions> dashboardOptions)
+    public BuiltinTransformMiddleware(
+        RequestDelegate next,
+        IOptions<BuiltinTransformOptions> options,
+        IOptions<GatewayMiddlewareOptions> dashboardOptions
+    )
         : base(next, dashboardOptions)
     {
         _options = options.Value;
@@ -30,10 +34,10 @@ internal sealed class BuiltinTransformMiddleware : GatewayMiddlewareBase
         }
 
         // Add X-Request-Id if not present
-        if (_options.EnableRequestIdHeader &&
-            !context.Request.Headers.ContainsKey("X-Request-Id"))
+        if (_options.EnableRequestIdHeader && !context.Request.Headers.ContainsKey("X-Request-Id"))
         {
-            var requestId = System.Diagnostics.Activity.Current?.TraceId.ToString() ?? Guid.NewGuid().ToString("N");
+            var requestId = System.Diagnostics.Activity.Current?.TraceId.ToString()
+                ?? Guid.NewGuid().ToString("N");
             context.Request.Headers["X-Request-Id"] = requestId;
         }
 
@@ -44,8 +48,9 @@ internal sealed class BuiltinTransformMiddleware : GatewayMiddlewareBase
             if (!string.IsNullOrEmpty(remoteIp))
             {
                 var existing = context.Request.Headers["X-Forwarded-For"].ToString();
-                context.Request.Headers["X-Forwarded-For"] =
-                    string.IsNullOrEmpty(existing) ? remoteIp : $"{existing}, {remoteIp}";
+                context.Request.Headers["X-Forwarded-For"] = string.IsNullOrEmpty(existing)
+                    ? remoteIp
+                    : $"{existing}, {remoteIp}";
             }
         }
 
@@ -88,4 +93,3 @@ internal sealed class BuiltinTransformMiddleware : GatewayMiddlewareBase
         }
     }
 }
-

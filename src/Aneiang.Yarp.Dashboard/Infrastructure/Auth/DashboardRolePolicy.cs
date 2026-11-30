@@ -57,45 +57,74 @@ public static class DashboardRolePolicy
     {
         var segments = path.Value?.Split('/', StringSplitOptions.RemoveEmptyEntries) ?? [];
         var apiIndex = Array.IndexOf(segments, "api");
-        if (apiIndex < 0 || apiIndex + 1 >= segments.Length) return false;
+        if (apiIndex < 0 || apiIndex + 1 >= segments.Length)
+            return false;
 
         var area = segments[apiIndex + 1];
 
-        if (string.Equals(area, "webhook", StringComparison.OrdinalIgnoreCase) &&
-            !DashboardRoles.IsReadOnlyMethod(method))
+        if (
+            string.Equals(area, "webhook", StringComparison.OrdinalIgnoreCase)
+            && !DashboardRoles.IsReadOnlyMethod(method)
+        )
             return true;
 
         // Identity configuration is the one place where allow-by-default is wrong. An operator who
         // can rewrite the second factor (or add an account) does not "operate" anything — they
         // become admin. The three-tier split exists precisely to stop that, so this area is
         // deny-by-default for writes instead.
-        if (!DashboardRoles.IsReadOnlyMethod(method) &&
-            (string.Equals(area, "2fa", StringComparison.OrdinalIgnoreCase) ||
-             string.Equals(area, "users", StringComparison.OrdinalIgnoreCase) ||
-             string.Equals(area, "auth", StringComparison.OrdinalIgnoreCase)))
+        if (
+            !DashboardRoles.IsReadOnlyMethod(method)
+            && (
+                string.Equals(area, "2fa", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(area, "users", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(area, "auth", StringComparison.OrdinalIgnoreCase)
+            )
+        )
             return true;
 
         // Two tracing writes sit above the operator tier: the export credential (it decides where
         // span data goes) and the probe (it exercises that credential and makes the gateway send a
         // request on the caller's behalf). Everything else about tracing — sampling, clearing the
         // buffer — stays with operators, who need it during an incident.
-        if (string.Equals(area, "tracing", StringComparison.OrdinalIgnoreCase) &&
-            !DashboardRoles.IsReadOnlyMethod(method) &&
-            segments.Length > apiIndex + 2 &&
-            (string.Equals(segments[apiIndex + 2], "auth", StringComparison.OrdinalIgnoreCase) ||
-             string.Equals(segments[apiIndex + 2], "verify", StringComparison.OrdinalIgnoreCase)))
+        if (
+            string.Equals(area, "tracing", StringComparison.OrdinalIgnoreCase)
+            && !DashboardRoles.IsReadOnlyMethod(method)
+            && segments.Length > apiIndex + 2
+            && (
+                string.Equals(segments[apiIndex + 2], "auth", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(
+                    segments[apiIndex + 2],
+                    "verify",
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
+        )
             return true;
 
-        if (!string.Equals(area, "plugins", StringComparison.OrdinalIgnoreCase)) return false;
+        if (!string.Equals(area, "plugins", StringComparison.OrdinalIgnoreCase))
+            return false;
 
         // POST api/plugins/install, POST api/plugins/{id}/upgrade, DELETE api/plugins/{id}
         if (segments.Length > apiIndex + 2)
         {
             var action = segments[apiIndex + 2];
-            if (string.Equals(action, "install", StringComparison.OrdinalIgnoreCase)) return true;
-            if (segments.Length > apiIndex + 3 &&
-                string.Equals(segments[apiIndex + 3], "upgrade", StringComparison.OrdinalIgnoreCase)) return true;
-            if (method is not null && HttpMethods.IsDelete(method) && segments.Length == apiIndex + 3) return true;
+            if (string.Equals(action, "install", StringComparison.OrdinalIgnoreCase))
+                return true;
+            if (
+                segments.Length > apiIndex + 3
+                && string.Equals(
+                    segments[apiIndex + 3],
+                    "upgrade",
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
+                return true;
+            if (
+                method is not null
+                && HttpMethods.IsDelete(method)
+                && segments.Length == apiIndex + 3
+            )
+                return true;
         }
 
         return false;

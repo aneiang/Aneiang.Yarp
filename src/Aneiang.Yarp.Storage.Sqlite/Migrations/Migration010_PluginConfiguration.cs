@@ -10,8 +10,15 @@ internal sealed class Migration010_PluginConfiguration : ISchemaMigration
     public string Id => "010_plugin_configuration";
     public string Description => "Create plugin schema and binding tables";
 
-    public Task UpAsync(SqliteConnection conn, SqliteTransaction transaction, CancellationToken ct)
-        => ExecuteAsync(conn, transaction, """
+    public Task UpAsync(
+        SqliteConnection conn,
+        SqliteTransaction transaction,
+        CancellationToken ct
+    ) =>
+        ExecuteAsync(
+            conn,
+            transaction,
+            """
             CREATE TABLE IF NOT EXISTS plugin_schemas (
                 plugin_id TEXT NOT NULL,
                 schema_version INTEGER NOT NULL,
@@ -38,5 +45,7 @@ internal sealed class Migration010_PluginConfiguration : ISchemaMigration
 
             CREATE INDEX IF NOT EXISTS ix_plugin_bindings_scope ON plugin_bindings(scope, scope_id);
             CREATE INDEX IF NOT EXISTS ix_plugin_bindings_plugin ON plugin_bindings(plugin_id);
-            """, ct);
+            """,
+            ct
+        );
 }

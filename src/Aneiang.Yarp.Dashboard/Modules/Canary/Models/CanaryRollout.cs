@@ -19,7 +19,7 @@ public enum CanaryPhase
     RolledBack,
 
     /// <summary>A human (or a vanished cluster) stopped it. Weights depend on how it stopped.</summary>
-    Aborted
+    Aborted,
 }
 
 /// <summary>What the gate decided when an observation window closed.</summary>
@@ -35,7 +35,7 @@ public enum CanaryVerdict
     Pause,
 
     /// <summary>The canary is materially worse than the baseline; restore the old weights.</summary>
-    Rollback
+    Rollback,
 }
 
 /// <summary>
@@ -82,10 +82,12 @@ public sealed record CanaryStepRecord
     public DateTimeOffset ClosedAt { get; init; }
 
     /// <summary>Canary 5xx ratio observed in this window, or null when it served no traffic.</summary>
-    public double? CanaryErrorRate => CanaryRequests > 0 ? (double)CanaryFailures / CanaryRequests : null;
+    public double? CanaryErrorRate =>
+        CanaryRequests > 0 ? (double)CanaryFailures / CanaryRequests : null;
 
     /// <summary>Baseline 5xx ratio observed in this window, or null when it served no traffic.</summary>
-    public double? BaselineErrorRate => BaselineRequests > 0 ? (double)BaselineFailures / BaselineRequests : null;
+    public double? BaselineErrorRate =>
+        BaselineRequests > 0 ? (double)BaselineFailures / BaselineRequests : null;
 }
 
 /// <summary>
@@ -190,9 +192,8 @@ public sealed record CanaryRollout
     public bool IsActive => Phase is CanaryPhase.Observing or CanaryPhase.Paused;
 
     /// <summary>Traffic percentage at the current step, or the last step for a finished rollout.</summary>
-    public int CurrentPercent => Steps.Count == 0
-        ? 0
-        : Steps[Math.Clamp(StepIndex, 0, Steps.Count - 1)];
+    public int CurrentPercent =>
+        Steps.Count == 0 ? 0 : Steps[Math.Clamp(StepIndex, 0, Steps.Count - 1)];
 }
 
 /// <summary>Request body for starting a rollout.</summary>

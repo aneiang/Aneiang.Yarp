@@ -28,7 +28,8 @@ internal class RouteConfigManager : ConfigManagerBase, IRouteConfigManager
         IDynamicConfigPersister persister,
         IDynamicConfigPublisher publisher,
         IConfigChangeAuditLog auditLog,
-        ILogger<RouteConfigManager> logger)
+        ILogger<RouteConfigManager> logger
+    )
         : base(state, semaphore, persister, publisher, auditLog)
     {
         _logger = logger;
@@ -36,8 +37,12 @@ internal class RouteConfigManager : ConfigManagerBase, IRouteConfigManager
 
     protected override void LogPersistError(Exception ex, string operationName, string? targetName)
     {
-        _logger.LogError(ex, "Failed to persist route operation '{Operation}' for '{Target}'",
-            operationName, targetName);
+        _logger.LogError(
+            ex,
+            "Failed to persist route operation '{Operation}' for '{Target}'",
+            operationName,
+            targetName
+        );
     }
 
     #region TryAddRoute
@@ -50,9 +55,10 @@ internal class RouteConfigManager : ConfigManagerBase, IRouteConfigManager
     /// <param name="createdBy">The created by.</param>
     /// <returns>A Task.</returns>
     public async Task<RouteOperationResult> TryAddRoute(
-    RegisterRouteRequest request,
-    string source = "dynamic",
-    string? createdBy = null)
+        RegisterRouteRequest request,
+        string source = "dynamic",
+        string? createdBy = null
+    )
     {
         return await ExecuteWithLockAsync("AddOrUpdateRoute", request.RouteName, config =>
         {
@@ -62,11 +68,18 @@ internal class RouteConfigManager : ConfigManagerBase, IRouteConfigManager
                 ClusterId = request.ClusterName,
                 Match = new RouteMatch { Path = request.MatchPath },
                 Order = request.Order ?? int.MaxValue,
-                Transforms = request.Transforms?.Select(t => (IReadOnlyDictionary<string, string>)t).ToList()
+                Transforms = request
+                    .Transforms?.Select(t => (IReadOnlyDictionary<string, string>)t)
+                    .ToList(),
             };
 
             var dynRoute = config.Routes.FirstOrDefault(r =>
-                string.Equals(r.Config.RouteId, request.RouteName, StringComparison.OrdinalIgnoreCase));
+                string.Equals(
+                    r.Config.RouteId,
+                    request.RouteName,
+                    StringComparison.OrdinalIgnoreCase
+                )
+            );
 
             bool isNew;
             if (dynRoute == null)
@@ -77,7 +90,7 @@ internal class RouteConfigManager : ConfigManagerBase, IRouteConfigManager
                     ClusterUid = State.ResolveClusterUid(request.ClusterName),
                     Source = source,
                     CreatedAt = DateTime.Now,
-                    CreatedBy = createdBy
+                    CreatedBy = createdBy,
                 };
                 config.Routes.Add(dynRoute);
                 isNew = true;
@@ -96,49 +109,74 @@ internal class RouteConfigManager : ConfigManagerBase, IRouteConfigManager
 
             // Cluster: create or update
             var dynCluster = config.Clusters.FirstOrDefault(c =>
-                string.Equals(c.Config.ClusterId, request.ClusterName, StringComparison.OrdinalIgnoreCase));
+                string.Equals(
+                    c.Config.ClusterId,
+                    request.ClusterName,
+                    StringComparison.OrdinalIgnoreCase
+                )
+            );
 
             if (dynCluster == null)
             {
-                var destKey = request.UseIpIsolation && !string.IsNullOrWhiteSpace(request.ClientIp)
-                    ? $"ip-{request.ClientIp.Replace(".", "-")}"
-                    : "d1";
+                var destKey =
+                    request.UseIpIsolation && !string.IsNullOrWhiteSpace(request.ClientIp)
+                        ? $"ip-{request.ClientIp.Replace(".", "-")}"
+                        : "d1";
                 var clusterConfig = new ClusterConfig
                 {
                     ClusterId = request.ClusterName,
                     Destinations = new Dictionary<string, DestinationConfig>
                     {
-                        [destKey] = new() { Address = request.DestinationAddress }
+                        [destKey] = new() { Address = request.DestinationAddress },
                     },
-                    LoadBalancingPolicy = request.UseIpIsolation && !string.IsNullOrWhiteSpace(request.ClientIp) ? "IpBased" : null
+                    LoadBalancingPolicy =
+                        request.UseIpIsolation && !string.IsNullOrWhiteSpace(request.ClientIp)
+                            ? "IpBased"
+                            : null,
                 };
                 dynCluster = new DynamicClusterConfig
                 {
                     Config = clusterConfig,
                     Source = source,
                     CreatedAt = DateTime.Now,
-                    CreatedBy = createdBy
+                    CreatedBy = createdBy,
                 };
                 config.Clusters.Add(dynCluster);
             }
-            else if (!string.IsNullOrWhiteSpace(request.DestinationAddress) && !request.UseIpIsolation)
+            else if (
+                !string.IsNullOrWhiteSpace(request.DestinationAddress) && !request.UseIpIsolation
+            )
             {
                 var dests = dynCluster.Config.Destinations?.ToDictionary(d => d.Key, d => d.Value)
-                            ?? new Dictionary<string, DestinationConfig>();
+                    ?? new Dictionary<string, DestinationConfig>();
                 dests["d1"] = new DestinationConfig { Address = request.DestinationAddress };
                 dynCluster.Config = dynCluster.Config with { Destinations = dests };
             }
 
             var action = isNew ? "registered" : "updated";
-            _logger.LogInformation("Route '{RouteName}' {Action} ({MatchPath} -> {Address})",
-                request.RouteName, action, request.MatchPath, request.DestinationAddress);
+            _logger.LogInformation(
+                "Route '{RouteName}' {Action} ({MatchPath} -> {Address})",
+                request.RouteName,
+                action,
+                request.MatchPath,
+                request.DestinationAddress
+            );
             AuditLog.RecordSuccess(
                 isNew ? "AddRoute" : "UpdateRoute",
                 request.RouteName,
-                createdBy, null,
+                createdBy,
+                null,
                 new { clusterId = request.ClusterName, matchPath = request.MatchPath },
-                new { clusterId = request.ClusterName, matchPath = request.MatchPath, destination = request.DestinationAddress });
-            return Task.FromResult(new RouteOperationResult(true, $"Route '{request.RouteName}' {action}"));
+                new
+                {
+                    clusterId = request.ClusterName,
+                    matchPath = request.MatchPath,
+                    destination = request.DestinationAddress,
+                }
+            );
+            return Task.FromResult(
+                new RouteOperationResult(true, $"Route '{request.RouteName}' {action}")
+            );
         });
     }
 
@@ -154,9 +192,10 @@ internal class RouteConfigManager : ConfigManagerBase, IRouteConfigManager
     /// <param name="createdBy">The created by.</param>
     /// <returns>A Task.</returns>
     public async Task<RouteOperationResult> TryAddRouteConfig(
-    RouteConfig route,
-    string source = "dashboard",
-    string? createdBy = "dashboard-user")
+        RouteConfig route,
+        string source = "dashboard",
+        string? createdBy = "dashboard-user"
+    )
     {
         if (string.IsNullOrWhiteSpace(route.RouteId))
             return new RouteOperationResult(false, "Route ID cannot be empty");
@@ -166,7 +205,8 @@ internal class RouteConfigManager : ConfigManagerBase, IRouteConfigManager
         return await ExecuteWithLockAsync("AddOrUpdateRoute", route.RouteId, config =>
         {
             var dynRoute = config.Routes.FirstOrDefault(r =>
-                string.Equals(r.Config.RouteId, route.RouteId, StringComparison.OrdinalIgnoreCase));
+                string.Equals(r.Config.RouteId, route.RouteId, StringComparison.OrdinalIgnoreCase)
+            );
 
             bool isNew;
             if (dynRoute == null)
@@ -177,7 +217,7 @@ internal class RouteConfigManager : ConfigManagerBase, IRouteConfigManager
                     ClusterUid = State.ResolveClusterUid(route.ClusterId),
                     Source = source,
                     CreatedAt = DateTime.Now,
-                    CreatedBy = createdBy
+                    CreatedBy = createdBy,
                 };
                 config.Routes.Add(dynRoute);
                 isNew = true;
@@ -196,20 +236,34 @@ internal class RouteConfigManager : ConfigManagerBase, IRouteConfigManager
 
             // Normalize comma-delimited transform values
             for (var ri = 0; ri < config.Routes.Count; ri++)
-                config.Routes[ri].Config = DynamicYarpConfigHelpers.NormalizeTransforms(config.Routes[ri].Config);
+                config.Routes[ri].Config = DynamicYarpConfigHelpers.NormalizeTransforms(
+                    config.Routes[ri].Config
+                );
 
             var action = isNew ? "registered" : "updated";
-            _logger.LogInformation("Route '{RouteId}' {Action} via full config", route.RouteId, action);
+            _logger.LogInformation(
+                "Route '{RouteId}' {Action} via full config",
+                route.RouteId,
+                action
+            );
             AuditLog.RecordSuccess(
                 isNew ? "AddRoute" : "UpdateRoute",
                 route.RouteId,
-                createdBy, null,
+                createdBy,
+                null,
                 new { clusterId = route.ClusterId },
-                new { clusterId = route.ClusterId, matchPath = route.Match?.Path, order = route.Order });
-            return Task.FromResult(new RouteOperationResult(true, $"Route '{route.RouteId}' {action}"));
+                new
+                {
+                    clusterId = route.ClusterId,
+                    matchPath = route.Match?.Path,
+                    order = route.Order,
+                }
+            );
+            return Task.FromResult(
+                new RouteOperationResult(true, $"Route '{route.RouteId}' {action}")
+            );
         });
     }
-
 
     #endregion
 
@@ -222,7 +276,11 @@ internal class RouteConfigManager : ConfigManagerBase, IRouteConfigManager
     /// <param name="clientIp">The client ip.</param>
     /// <param name="removeOrphanedCluster">If true, remove orphaned cluster.</param>
     /// <returns>A Task.</returns>
-    public async Task<RouteOperationResult> TryRemoveRoute(string routeName, string? clientIp = null, bool removeOrphanedCluster = true)
+    public async Task<RouteOperationResult> TryRemoveRoute(
+        string routeName,
+        string? clientIp = null,
+        bool removeOrphanedCluster = true
+    )
     {
         if (string.IsNullOrWhiteSpace(routeName))
             return new RouteOperationResult(false, "Route name cannot be empty");
@@ -230,11 +288,14 @@ internal class RouteConfigManager : ConfigManagerBase, IRouteConfigManager
         return await ExecuteWithLockAsync("RemoveRoute", routeName, config =>
         {
             var dynRoute = config.Routes.FirstOrDefault(r =>
-                string.Equals(r.Config.RouteId, routeName, StringComparison.OrdinalIgnoreCase));
+                string.Equals(r.Config.RouteId, routeName, StringComparison.OrdinalIgnoreCase)
+            );
             if (dynRoute == null)
             {
                 AuditLog.RecordFailure("RemoveRoute", routeName, $"Route '{routeName}' not found");
-                return Task.FromResult(new RouteOperationResult(false, $"Route '{routeName}' not found"));
+                return Task.FromResult(
+                    new RouteOperationResult(false, $"Route '{routeName}' not found")
+                );
             }
 
             var clusterId = dynRoute.Config.ClusterId;
@@ -243,61 +304,98 @@ internal class RouteConfigManager : ConfigManagerBase, IRouteConfigManager
             if (!string.IsNullOrWhiteSpace(clientIp) && clusterId != null)
             {
                 var dynCluster = config.Clusters.FirstOrDefault(c =>
-                    string.Equals(c.Config.ClusterId, clusterId, StringComparison.OrdinalIgnoreCase));
+                    string.Equals(c.Config.ClusterId, clusterId, StringComparison.OrdinalIgnoreCase)
+                );
                 if (dynCluster != null)
                 {
                     var destKey = $"ip-{clientIp.Replace(".", "-")}";
-                    var dests = dynCluster.Config.Destinations?.ToDictionary(d => d.Key, d => d.Value)
-                                ?? new Dictionary<string, DestinationConfig>();
+                    var dests = dynCluster.Config.Destinations?.ToDictionary(
+                        d => d.Key,
+                        d => d.Value
+                    ) ?? new Dictionary<string, DestinationConfig>();
                     if (dests.Remove(destKey))
                     {
                         if (dests.Count == 0)
                         {
                             config.Routes.RemoveAll(r =>
-                                string.Equals(r.Config.RouteId, routeName, StringComparison.OrdinalIgnoreCase));
+                                string.Equals(
+                                    r.Config.RouteId,
+                                    routeName,
+                                    StringComparison.OrdinalIgnoreCase
+                                )
+                            );
                             config.Clusters.RemoveAll(c =>
-                                string.Equals(c.Config.ClusterId, clusterId, StringComparison.OrdinalIgnoreCase));
+                                string.Equals(
+                                    c.Config.ClusterId,
+                                    clusterId,
+                                    StringComparison.OrdinalIgnoreCase
+                                )
+                            );
                             _logger.LogDebug(
                                 "IP isolation: removed last destination from cluster '{ClusterId}', cluster removed",
-                                clusterId);
-                            return Task.FromResult(new RouteOperationResult(true,
-                                $"Cluster '{clusterId}' removed (no destinations left after IP removal)"));
+                                clusterId
+                            );
+                            return Task.FromResult(
+                                new RouteOperationResult(
+                                    true,
+                                    $"Cluster '{clusterId}' removed (no destinations left after IP removal)"
+                                )
+                            );
                         }
                         dynCluster.Config = dynCluster.Config with { Destinations = dests };
                     }
                 }
 
                 config.Routes.RemoveAll(r =>
-                    string.Equals(r.Config.RouteId, routeName, StringComparison.OrdinalIgnoreCase));
+                    string.Equals(r.Config.RouteId, routeName, StringComparison.OrdinalIgnoreCase)
+                );
                 _logger.LogDebug(
                     "IP isolation: removed route '{RouteName}' and destination for IP '{ClientIp}' from cluster '{ClusterId}'",
-                    routeName, clientIp, clusterId);
-                return Task.FromResult(new RouteOperationResult(true,
-                    $"Destination for IP '{clientIp}' removed from cluster '{clusterId}'"));
+                    routeName,
+                    clientIp,
+                    clusterId
+                );
+                return Task.FromResult(
+                    new RouteOperationResult(
+                        true,
+                        $"Destination for IP '{clientIp}' removed from cluster '{clusterId}'"
+                    )
+                );
             }
 
             // Normal: delete route and optionally the orphaned cluster
             config.Routes.RemoveAll(r =>
-                string.Equals(r.Config.RouteId, routeName, StringComparison.OrdinalIgnoreCase));
+                string.Equals(r.Config.RouteId, routeName, StringComparison.OrdinalIgnoreCase)
+            );
 
             if (removeOrphanedCluster && clusterId != null)
             {
                 var orphaned = !config.Routes.Any(r =>
-                    string.Equals(r.Config.ClusterId, clusterId, StringComparison.OrdinalIgnoreCase));
+                    string.Equals(r.Config.ClusterId, clusterId, StringComparison.OrdinalIgnoreCase)
+                );
                 if (orphaned)
                 {
                     config.Clusters.RemoveAll(c =>
-                        string.Equals(c.Config.ClusterId, clusterId, StringComparison.OrdinalIgnoreCase));
+                        string.Equals(
+                            c.Config.ClusterId,
+                            clusterId,
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                    );
                 }
             }
 
             _logger.LogInformation("Route '{RouteName}' deleted", routeName);
-            AuditLog.RecordSuccess("RemoveRoute", routeName, null, null,
-                new { clusterId, matchPath = dynRoute.Config.Match?.Path });
+            AuditLog.RecordSuccess(
+                "RemoveRoute",
+                routeName,
+                null,
+                null,
+                new { clusterId, matchPath = dynRoute.Config.Match?.Path }
+            );
             return Task.FromResult(new RouteOperationResult(true, $"Route '{routeName}' deleted"));
         });
     }
-
 
     #endregion
 
@@ -308,7 +406,10 @@ internal class RouteConfigManager : ConfigManagerBase, IRouteConfigManager
     /// but excluded from the YARP snapshot so no traffic is forwarded.
     /// </summary>
     public async Task<RouteOperationResult> TrySetRouteEnabled(
-        string routeId, bool enabled, string? createdBy = "dashboard-user")
+        string routeId,
+        bool enabled,
+        string? createdBy = "dashboard-user"
+    )
     {
         if (string.IsNullOrWhiteSpace(routeId))
             return new RouteOperationResult(false, "Route ID cannot be empty");
@@ -316,23 +417,39 @@ internal class RouteConfigManager : ConfigManagerBase, IRouteConfigManager
         return await ExecuteWithLockAsync("SetRouteEnabled", routeId, config =>
         {
             var dynRoute = config.Routes.FirstOrDefault(r =>
-                string.Equals(r.Config.RouteId, routeId, StringComparison.OrdinalIgnoreCase));
+                string.Equals(r.Config.RouteId, routeId, StringComparison.OrdinalIgnoreCase)
+            );
             if (dynRoute == null)
             {
                 AuditLog.RecordFailure("SetRouteEnabled", routeId, $"Route '{routeId}' not found");
-                return Task.FromResult(new RouteOperationResult(false, $"Route '{routeId}' not found"));
+                return Task.FromResult(
+                    new RouteOperationResult(false, $"Route '{routeId}' not found")
+                );
             }
 
             if (dynRoute.Enabled == enabled)
-                return Task.FromResult(new RouteOperationResult(true,
-                    $"Route '{routeId}' is already {(enabled ? "enabled" : "disabled")}"));
+                return Task.FromResult(
+                    new RouteOperationResult(
+                        true,
+                        $"Route '{routeId}' is already {(enabled ? "enabled" : "disabled")}"
+                    )
+                );
 
             dynRoute.Enabled = enabled;
 
-            AuditLog.RecordSuccess("SetRouteEnabled", routeId, createdBy, null,
-                new { enabled, matchPath = dynRoute.Config.Match?.Path });
-            return Task.FromResult(new RouteOperationResult(true,
-                $"Route '{routeId}' {(enabled ? "enabled" : "disabled")}"));
+            AuditLog.RecordSuccess(
+                "SetRouteEnabled",
+                routeId,
+                createdBy,
+                null,
+                new { enabled, matchPath = dynRoute.Config.Match?.Path }
+            );
+            return Task.FromResult(
+                new RouteOperationResult(
+                    true,
+                    $"Route '{routeId}' {(enabled ? "enabled" : "disabled")}"
+                )
+            );
         });
     }
 
@@ -354,7 +471,8 @@ internal class RouteConfigManager : ConfigManagerBase, IRouteConfigManager
         string newRouteId,
         RegisterRouteRequest request,
         string source = "dashboard",
-        string? createdBy = "dashboard-user")
+        string? createdBy = "dashboard-user"
+    )
     {
         if (string.IsNullOrWhiteSpace(oldRouteId) || string.IsNullOrWhiteSpace(newRouteId))
         {
@@ -370,19 +488,34 @@ internal class RouteConfigManager : ConfigManagerBase, IRouteConfigManager
         return await ExecuteWithLockAsync("UpdateRoute", oldRouteId, config =>
         {
             var dynRoute = config.Routes.FirstOrDefault(r =>
-                string.Equals(r.Config.RouteId, oldRouteId, StringComparison.OrdinalIgnoreCase));
+                string.Equals(r.Config.RouteId, oldRouteId, StringComparison.OrdinalIgnoreCase)
+            );
             if (dynRoute == null)
             {
-                AuditLog.RecordFailure("UpdateRoute", oldRouteId, $"Route '{oldRouteId}' not found");
-                return Task.FromResult(new RouteOperationResult(false, $"Route '{oldRouteId}' not found"));
+                AuditLog.RecordFailure(
+                    "UpdateRoute",
+                    oldRouteId,
+                    $"Route '{oldRouteId}' not found"
+                );
+                return Task.FromResult(
+                    new RouteOperationResult(false, $"Route '{oldRouteId}' not found")
+                );
             }
 
-            if (config.Routes.Any(r =>
-                string.Equals(r.Config.RouteId, newRouteId, StringComparison.OrdinalIgnoreCase)))
+            if (
+                config.Routes.Any(r =>
+                    string.Equals(r.Config.RouteId, newRouteId, StringComparison.OrdinalIgnoreCase)
+                )
+            )
             {
-                AuditLog.RecordFailure("UpdateRoute", oldRouteId,
-                    $"Target route '{newRouteId}' already exists");
-                return Task.FromResult(new RouteOperationResult(false, $"Target route '{newRouteId}' already exists"));
+                AuditLog.RecordFailure(
+                    "UpdateRoute",
+                    oldRouteId,
+                    $"Target route '{newRouteId}' already exists"
+                );
+                return Task.FromResult(
+                    new RouteOperationResult(false, $"Target route '{newRouteId}' already exists")
+                );
             }
 
             var oldConfig = dynRoute.Config;
@@ -390,19 +523,22 @@ internal class RouteConfigManager : ConfigManagerBase, IRouteConfigManager
             {
                 RouteId = newRouteId,
                 ClusterId = request.ClusterName ?? oldConfig.ClusterId,
-                Match = request.MatchPath != null
-                    ? new RouteMatch
-                    {
-                        Path = request.MatchPath,
-                        Hosts = oldConfig.Match?.Hosts,
-                        Methods = oldConfig.Match?.Methods,
-                        Headers = oldConfig.Match?.Headers,
-                        QueryParameters = oldConfig.Match?.QueryParameters
-                    }
-                    : oldConfig.Match,
+                Match =
+                    request.MatchPath != null
+                        ? new RouteMatch
+                        {
+                            Path = request.MatchPath,
+                            Hosts = oldConfig.Match?.Hosts,
+                            Methods = oldConfig.Match?.Methods,
+                            Headers = oldConfig.Match?.Headers,
+                            QueryParameters = oldConfig.Match?.QueryParameters,
+                        }
+                        : oldConfig.Match,
                 Order = request.Order ?? oldConfig.Order,
-                Transforms = request.Transforms?.Select(t => (IReadOnlyDictionary<string, string>)t).ToList()
-                    ?? oldConfig.Transforms
+                Transforms = request
+                    .Transforms?.Select(t => (IReadOnlyDictionary<string, string>)t)
+                    .ToList()
+                    ?? oldConfig.Transforms,
             };
 
             var renamedDynRoute = new DynamicRouteConfig
@@ -412,20 +548,35 @@ internal class RouteConfigManager : ConfigManagerBase, IRouteConfigManager
                 ClusterUid = State.ResolveClusterUid(request.ClusterName ?? newConfig.ClusterId),
                 Source = source,
                 CreatedAt = dynRoute.CreatedAt,
-                CreatedBy = createdBy
+                CreatedBy = createdBy,
             };
             config.Routes.RemoveAll(r =>
-                string.Equals(r.Config.RouteId, oldRouteId, StringComparison.OrdinalIgnoreCase));
+                string.Equals(r.Config.RouteId, oldRouteId, StringComparison.OrdinalIgnoreCase)
+            );
             config.Routes.Add(renamedDynRoute);
 
             _logger.LogInformation(
                 "Route '{OldRouteId}' renamed to '{NewRouteId}'",
-                oldRouteId, newRouteId);
-            AuditLog.RecordSuccess("UpdateRoute", $"{oldRouteId} → {newRouteId}", createdBy, null,
+                oldRouteId,
+                newRouteId
+            );
+            AuditLog.RecordSuccess(
+                "UpdateRoute",
+                $"{oldRouteId} → {newRouteId}",
+                createdBy,
+                null,
                 new { oldRouteId, action = "rename" },
-                new { newRouteId, clusterId = request.ClusterName, matchPath = request.MatchPath, action = "rename" });
-            return Task.FromResult(new RouteOperationResult(true,
-                $"Route '{oldRouteId}' renamed to '{newRouteId}'"));
+                new
+                {
+                    newRouteId,
+                    clusterId = request.ClusterName,
+                    matchPath = request.MatchPath,
+                    action = "rename",
+                }
+            );
+            return Task.FromResult(
+                new RouteOperationResult(true, $"Route '{oldRouteId}' renamed to '{newRouteId}'")
+            );
         });
     }
 

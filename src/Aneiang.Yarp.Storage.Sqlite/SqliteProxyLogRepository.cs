@@ -18,7 +18,10 @@ public sealed class SqliteProxyLogRepository : IProxyLogRepository
     private readonly SqliteProxyLogReader _reader;
     private readonly SqliteProxyLogAggregator _aggregator;
 
-    public SqliteProxyLogRepository(SqliteConnectionFactory connections, ILogger<SqliteProxyLogRepository> logger)
+    public SqliteProxyLogRepository(
+        SqliteConnectionFactory connections,
+        ILogger<SqliteProxyLogRepository> logger
+    )
     {
         _connections = connections;
         _writer = new SqliteProxyLogBatchWriter(connections, logger);
@@ -29,38 +32,68 @@ public sealed class SqliteProxyLogRepository : IProxyLogRepository
     public async Task WriteBatchAsync(
         IReadOnlyList<ProxyLogMetaEntity> metaEntries,
         IReadOnlyList<ProxyLogBodyEntity?> bodyEntries,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         await _writer.EnsureInitializedAsync(ct);
         await _writer.WriteBatchAsync(metaEntries, bodyEntries, ct);
     }
 
-    public async Task<ProxyLogBodyEntity?> GetBodyByMetaIdAsync(long metaId, CancellationToken ct = default)
+    public async Task<ProxyLogBodyEntity?> GetBodyByMetaIdAsync(
+        long metaId,
+        CancellationToken ct = default
+    )
     {
         await _writer.EnsureInitializedAsync(ct);
         return await _reader.GetBodyByMetaIdAsync(metaId, ct);
     }
 
-    public async Task<ProxyLogMetaEntity?> GetMetaByIdAsync(long metaId, CancellationToken ct = default)
+    public async Task<ProxyLogMetaEntity?> GetMetaByIdAsync(
+        long metaId,
+        CancellationToken ct = default
+    )
     {
         await _writer.EnsureInitializedAsync(ct);
         return await _reader.GetMetaByIdAsync(metaId, ct);
     }
 
     public async Task<(List<ProxyLogMetaEntity> Items, int TotalCount)> SearchAsync(
-        int page, int pageSize,
-        string? routeId = null, string? clusterId = null, string? level = null,
-        int? statusCodeMin = null, int? statusCodeMax = null,
-        DateTime? startTime = null, DateTime? endTime = null,
-        string? keyword = null, string? eventType = null,
-        CancellationToken ct = default)
+        int page,
+        int pageSize,
+        string? routeId = null,
+        string? clusterId = null,
+        string? level = null,
+        int? statusCodeMin = null,
+        int? statusCodeMax = null,
+        DateTime? startTime = null,
+        DateTime? endTime = null,
+        string? keyword = null,
+        string? eventType = null,
+        CancellationToken ct = default
+    )
     {
         await _writer.EnsureInitializedAsync(ct);
-        return await _reader.SearchAsync(page, pageSize, routeId, clusterId, level,
-            statusCodeMin, statusCodeMax, startTime, endTime, keyword, eventType, ct);
+        return await _reader.SearchAsync(
+            page,
+            pageSize,
+            routeId,
+            clusterId,
+            level,
+            statusCodeMin,
+            statusCodeMax,
+            startTime,
+            endTime,
+            keyword,
+            eventType,
+            ct
+        );
     }
 
-    public async Task CleanupAsync(int metaRetentionDays, int bodyRetentionDays, CancellationToken ct = default)
+    public async Task CleanupAsync(
+        int metaRetentionDays,
+        int bodyRetentionDays,
+        CancellationToken ct = default
+    )
     {
         await _writer.EnsureInitializedAsync(ct);
         await using var conn = _connections.CreateConnection();
@@ -84,7 +117,8 @@ public sealed class SqliteProxyLogRepository : IProxyLogRepository
             await using var metaCmd = conn.CreateCommand();
             metaCmd.Transaction = tx;
             metaCmd.CommandTimeout = 60;
-            metaCmd.CommandText = "DELETE FROM proxy_logs_meta WHERE Timestamp < datetime('now', @metaDays || ' days')";
+            metaCmd.CommandText =
+                "DELETE FROM proxy_logs_meta WHERE Timestamp < datetime('now', @metaDays || ' days')";
             metaCmd.Parameters.AddWithValue("@metaDays", $"-{metaRetentionDays}");
             await metaCmd.ExecuteNonQueryAsync(ct);
 
@@ -106,19 +140,29 @@ public sealed class SqliteProxyLogRepository : IProxyLogRepository
         await cmd.ExecuteNonQueryAsync(ct);
     }
 
-    public async Task<ProxyLogStatsResult> GetStatsAsync(int recentMinutes, CancellationToken ct = default)
+    public async Task<ProxyLogStatsResult> GetStatsAsync(
+        int recentMinutes,
+        CancellationToken ct = default
+    )
     {
         await _writer.EnsureInitializedAsync(ct);
         return await _aggregator.GetStatsAsync(recentMinutes, ct);
     }
 
-    public async Task<List<ProxyLogTrafficBucket>> GetTrafficDataAsync(DateTime startTime, CancellationToken ct = default)
+    public async Task<List<ProxyLogTrafficBucket>> GetTrafficDataAsync(
+        DateTime startTime,
+        CancellationToken ct = default
+    )
     {
         await _writer.EnsureInitializedAsync(ct);
         return await _aggregator.GetTrafficDataAsync(startTime, ct);
     }
 
-    public async Task<List<ProxyLogRouteIssue>> GetTopIssuesAsync(DateTime startTime, int count, CancellationToken ct = default)
+    public async Task<List<ProxyLogRouteIssue>> GetTopIssuesAsync(
+        DateTime startTime,
+        int count,
+        CancellationToken ct = default
+    )
     {
         await _writer.EnsureInitializedAsync(ct);
         return await _aggregator.GetTopIssuesAsync(startTime, count, ct);

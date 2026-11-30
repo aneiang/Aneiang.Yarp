@@ -23,7 +23,8 @@ public class GatewayConfigController : ControllerBase
     public GatewayConfigController(
         IDynamicYarpConfigService dynamicConfig,
         IConfigurationGuard guard,
-        ILogger<GatewayConfigController> logger)
+        ILogger<GatewayConfigController> logger
+    )
     {
         _dynamicConfig = dynamicConfig;
         _guard = guard;
@@ -53,23 +54,28 @@ public class GatewayConfigController : ControllerBase
     /// Projects a registration request onto the route shape YARP will actually build, so the
     /// guard checks the same object that ends up in the configuration.
     /// </summary>
-    private static RouteConfig ToRouteConfig(RegisterRouteRequest request) => new()
-    {
-        RouteId = request.RouteName,
-        ClusterId = request.ClusterName,
-        Match = new RouteMatch { Path = request.MatchPath },
-        Order = request.Order ?? int.MaxValue,
-        Transforms = request.Transforms?.Select(t => (IReadOnlyDictionary<string, string>)t).ToList()
-    };
+    private static RouteConfig ToRouteConfig(RegisterRouteRequest request) =>
+        new()
+        {
+            RouteId = request.RouteName,
+            ClusterId = request.ClusterName,
+            Match = new RouteMatch { Path = request.MatchPath },
+            Order = request.Order ?? int.MaxValue,
+            Transforms = request
+                .Transforms?.Select(t => (IReadOnlyDictionary<string, string>)t)
+                .ToList(),
+        };
 
-    private static ClusterConfig ToClusterConfig(CreateClusterRequest request) => new()
-    {
-        ClusterId = request.ClusterId,
-        Destinations = request.Destinations.ToDictionary(
-            kvp => kvp.Key,
-            kvp => new DestinationConfig { Address = kvp.Value }),
-        LoadBalancingPolicy = request.LoadBalancingPolicy
-    };
+    private static ClusterConfig ToClusterConfig(CreateClusterRequest request) =>
+        new()
+        {
+            ClusterId = request.ClusterId,
+            Destinations = request.Destinations.ToDictionary(
+                kvp => kvp.Key,
+                kvp => new DestinationConfig { Address = kvp.Value }
+            ),
+            LoadBalancingPolicy = request.LoadBalancingPolicy,
+        };
 
     /// <summary>
     /// Applies an update patch on top of the cluster currently in effect, so the guard sees the
@@ -80,7 +86,10 @@ public class GatewayConfigController : ControllerBase
         var existing = _dynamicConfig.GetCluster(clusterId);
 
         var destinations = patch.Destinations is { Count: > 0 }
-            ? patch.Destinations.ToDictionary(kvp => kvp.Key, kvp => new DestinationConfig { Address = kvp.Value })
+            ? patch.Destinations.ToDictionary(
+                kvp => kvp.Key,
+                kvp => new DestinationConfig { Address = kvp.Value }
+            )
             : existing?.Destinations;
 
         return new ClusterConfig
@@ -91,7 +100,7 @@ public class GatewayConfigController : ControllerBase
             HealthCheck = existing?.HealthCheck,
             SessionAffinity = existing?.SessionAffinity,
             HttpClient = existing?.HttpClient,
-            HttpRequest = existing?.HttpRequest
+            HttpRequest = existing?.HttpRequest,
         };
     }
 
@@ -113,7 +122,11 @@ public class GatewayConfigController : ControllerBase
         // The cluster is created alongside the route when it is missing, so an unknown
         // ClusterName is not an error here — but everything else about the route is checked.
         var clusterWillBeCreated = _dynamicConfig.GetCluster(request.ClusterName) == null;
-        var guard = await _guard.CheckRouteAsync(ToRouteConfig(request), clusterWillBeCreated, HttpContext.RequestAborted);
+        var guard = await _guard.CheckRouteAsync(
+            ToRouteConfig(request),
+            clusterWillBeCreated,
+            HttpContext.RequestAborted
+        );
         if (!guard.Ok)
             return BadRequest(guard.ToErrorPayload());
 
@@ -127,7 +140,10 @@ public class GatewayConfigController : ControllerBase
     [HttpDelete("{routeName}")]
     [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(object), StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> DeleteRoute(string routeName, [FromQuery] string? clientIp = null)
+    public async Task<IActionResult> DeleteRoute(
+        string routeName,
+        [FromQuery] string? clientIp = null
+    )
     {
         var result = await _dynamicConfig.TryRemoveRoute(routeName, clientIp);
         return result.Success
@@ -140,13 +156,15 @@ public class GatewayConfigController : ControllerBase
     [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
     public IActionResult GetRoutes()
     {
-        var data = _dynamicConfig.GetRoutes().Select(r => new
-        {
-            routeId = r.RouteId,
-            clusterId = r.ClusterId,
-            path = r.Match.Path,
-            order = r.Order
-        });
+        var data = _dynamicConfig
+            .GetRoutes()
+            .Select(r => new
+            {
+                routeId = r.RouteId,
+                clusterId = r.ClusterId,
+                path = r.Match.Path,
+                order = r.Order,
+            });
         return Ok(new { code = 200, data });
     }
 
@@ -169,10 +187,14 @@ public class GatewayConfigController : ControllerBase
         try
         {
             // Validate required fields
-            if (!config.TryGetProperty("clusterId", out var clusterIdProp) ||
-                !config.TryGetProperty("matchPath", out var matchPathProp))
+            if (
+                !config.TryGetProperty("clusterId", out var clusterIdProp)
+                || !config.TryGetProperty("matchPath", out var matchPathProp)
+            )
             {
-                return BadRequest(new { code = 400, message = "clusterId and matchPath are required" });
+                return BadRequest(
+                    new { code = 400, message = "clusterId and matchPath are required" }
+                );
             }
 
             if (RejectStaleWrite() is { } stale)
@@ -183,15 +205,20 @@ public class GatewayConfigController : ControllerBase
                 RouteName = routeId,
                 ClusterName = clusterIdProp.GetString() ?? string.Empty,
                 MatchPath = matchPathProp.GetString() ?? string.Empty,
-                Order = config.TryGetProperty("order", out var orderProp) ? orderProp.GetInt32() : int.MaxValue,
+                Order = config.TryGetProperty("order", out var orderProp)
+                    ? orderProp.GetInt32()
+                    : int.MaxValue,
                 Transforms = config.TryGetProperty("transforms", out var transformsProp)
                     ? transformsProp.Deserialize<List<Dictionary<string, string>>>()
-                    : null
+                    : null,
             };
 
             var clusterWillBeCreated = _dynamicConfig.GetCluster(request.ClusterName) == null;
             var guard = await _guard.CheckRouteAsync(
-                ToRouteConfig(request), clusterWillBeCreated, HttpContext.RequestAborted);
+                ToRouteConfig(request),
+                clusterWillBeCreated,
+                HttpContext.RequestAborted
+            );
             if (!guard.Ok)
                 return BadRequest(guard.ToErrorPayload());
 
@@ -234,7 +261,10 @@ public class GatewayConfigController : ControllerBase
         if (RejectStaleWrite() is { } stale)
             return stale;
 
-        var guard = await _guard.CheckClusterAsync(ToClusterConfig(request), HttpContext.RequestAborted);
+        var guard = await _guard.CheckClusterAsync(
+            ToClusterConfig(request),
+            HttpContext.RequestAborted
+        );
         if (!guard.Ok)
             return BadRequest(guard.ToErrorPayload());
 
@@ -249,23 +279,31 @@ public class GatewayConfigController : ControllerBase
     [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(object), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(object), StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> UpdateCluster(string clusterId, [FromBody] UpdateClusterRequest request)
+    public async Task<IActionResult> UpdateCluster(
+        string clusterId,
+        [FromBody] UpdateClusterRequest request
+    )
     {
         if (RejectStaleWrite() is { } stale)
             return stale;
 
         // Validate the merged result, not the patch: a partial payload is legitimate, but the
         // configuration it produces is what has to be legal.
-        var guard = await _guard.CheckClusterAsync(BuildMergedCluster(clusterId, request), HttpContext.RequestAborted);
+        var guard = await _guard.CheckClusterAsync(
+            BuildMergedCluster(clusterId, request),
+            HttpContext.RequestAborted
+        );
         if (!guard.Ok)
             return BadRequest(guard.ToErrorPayload());
 
         var result = await _dynamicConfig.TryUpdateCluster(clusterId, request);
         return result.Success
             ? Ok(new { code = 200, message = result.Message })
-            : (result.Message.Contains("not found")
-                ? NotFound(new { code = 404, message = result.Message })
-                : BadRequest(new { code = 400, message = result.Message }));
+            : (
+                result.Message.Contains("not found")
+                    ? NotFound(new { code = 404, message = result.Message })
+                    : BadRequest(new { code = 400, message = result.Message })
+            );
     }
 
     /// <summary>Health check endpoint.</summary>
@@ -317,36 +355,74 @@ public class GatewayConfigController : ControllerBase
                 // success per route, and one bad entry must not discard the other 49.
                 var clusterWillBeCreated = _dynamicConfig.GetCluster(routeReq.ClusterName) == null;
                 var guard = await _guard.CheckRouteAsync(
-                    ToRouteConfig(routeReq), clusterWillBeCreated, HttpContext.RequestAborted);
+                    ToRouteConfig(routeReq),
+                    clusterWillBeCreated,
+                    HttpContext.RequestAborted
+                );
 
                 if (!guard.Ok)
                 {
-                    results.Add(new
-                    {
-                        route = routeReq.RouteName,
-                        success = false,
-                        message = $"{guard.Errors[0].Field}: {guard.Errors[0].Message}",
-                        validation = new { errors = guard.Errors, warnings = guard.Warnings }
-                    });
+                    results.Add(
+                        new
+                        {
+                            route = routeReq.RouteName,
+                            success = false,
+                            message = $"{guard.Errors[0].Field}: {guard.Errors[0].Message}",
+                            validation = new { errors = guard.Errors, warnings = guard.Warnings },
+                        }
+                    );
                     allSucceeded = false;
                     continue;
                 }
 
-                var result = await _dynamicConfig.TryAddRoute(routeReq, request.Source ?? "batch", request.CreatedBy);
-                results.Add(new { route = routeReq.RouteName, success = result.Success, message = result.Message });
+                var result = await _dynamicConfig.TryAddRoute(
+                    routeReq,
+                    request.Source ?? "batch",
+                    request.CreatedBy
+                );
+                results.Add(
+                    new
+                    {
+                        route = routeReq.RouteName,
+                        success = result.Success,
+                        message = result.Message,
+                    }
+                );
                 if (!result.Success)
                     allSucceeded = false;
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "Batch register failed for route {RouteName}", routeReq.RouteName);
-                results.Add(new { route = routeReq.RouteName, success = false, message = SafeErrorMessages.Create(HttpContext, "Batch route registration failed", ex) });
+                _logger.LogWarning(
+                    ex,
+                    "Batch register failed for route {RouteName}",
+                    routeReq.RouteName
+                );
+                results.Add(
+                    new
+                    {
+                        route = routeReq.RouteName,
+                        success = false,
+                        message = SafeErrorMessages.Create(
+                            HttpContext,
+                            "Batch route registration failed",
+                            ex
+                        ),
+                    }
+                );
                 allSucceeded = false;
             }
         }
 
         var summary = allSucceeded ? "All operations succeeded" : "Some operations failed";
-        return Ok(new { code = 200, message = summary, details = results });
+        return Ok(
+            new
+            {
+                code = 200,
+                message = summary,
+                details = results,
+            }
+        );
     }
 
     /// <summary>Batch delete routes in a single atomic operation.</summary>
@@ -364,21 +440,46 @@ public class GatewayConfigController : ControllerBase
         {
             try
             {
-                var result = await _dynamicConfig.TryRemoveRoute(routeName, request.ClientIp, request.RemoveOrphanedClusters);
-                results.Add(new { route = routeName, success = result.Success, message = result.Message });
+                var result = await _dynamicConfig.TryRemoveRoute(
+                    routeName,
+                    request.ClientIp,
+                    request.RemoveOrphanedClusters
+                );
+                results.Add(
+                    new
+                    {
+                        route = routeName,
+                        success = result.Success,
+                        message = result.Message,
+                    }
+                );
                 if (!result.Success)
                     allSucceeded = false;
             }
             catch (Exception ex)
             {
                 _logger.LogWarning(ex, "Batch delete failed for route {RouteName}", routeName);
-                results.Add(new { route = routeName, success = false, message = ex.Message });
+                results.Add(
+                    new
+                    {
+                        route = routeName,
+                        success = false,
+                        message = ex.Message,
+                    }
+                );
                 allSucceeded = false;
             }
         }
 
         var summary = allSucceeded ? "All operations succeeded" : "Some operations failed";
-        return Ok(new { code = 200, message = summary, details = results });
+        return Ok(
+            new
+            {
+                code = 200,
+                message = summary,
+                details = results,
+            }
+        );
     }
 
     #endregion
@@ -391,10 +492,12 @@ public class BatchRegisterRequest
     /// Gets or sets the routes.
     /// </summary>
     public List<RegisterRouteRequest> Routes { get; set; } = new();
+
     /// <summary>
     /// Gets or sets the source.
     /// </summary>
     public string? Source { get; set; }
+
     /// <summary>
     /// Gets or sets the created by.
     /// </summary>
@@ -408,10 +511,12 @@ public class BatchDeleteRoutesRequest
     /// Gets or sets the route names.
     /// </summary>
     public List<string> RouteNames { get; set; } = new();
+
     /// <summary>
     /// Gets or sets the client ip.
     /// </summary>
     public string? ClientIp { get; set; }
+
     /// <summary>
     /// Gets or sets a value indicating whether remove orphaned clusters.
     /// </summary>

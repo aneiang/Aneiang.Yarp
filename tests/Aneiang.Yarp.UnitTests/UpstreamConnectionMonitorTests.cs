@@ -57,7 +57,10 @@ public class UpstreamConnectionMonitorTests
         created.Add(3, new KeyValuePair<string, object?>("server.address", "api.internal"));
         created.Add(2, new KeyValuePair<string, object?>("server.address", "api.internal"));
 
-        Assert.Contains("gateway_upstream_connections_created_total{host=\"api.internal\"} 5", Render(monitor));
+        Assert.Contains(
+            "gateway_upstream_connections_created_total{host=\"api.internal\"} 5",
+            Render(monitor)
+        );
     }
 
     [Fact]
@@ -75,14 +78,17 @@ public class UpstreamConnectionMonitorTests
         var tags = new[]
         {
             new KeyValuePair<string, object?>("server.address", "api.internal"),
-            new KeyValuePair<string, object?>("http.connection.state", "active")
+            new KeyValuePair<string, object?>("http.connection.state", "active"),
         };
 
         open.Add(5, tags);
         open.Add(-2, tags);
 
         var text = Render(monitor);
-        Assert.Contains("gateway_upstream_connections{host=\"api.internal\",state=\"active\"} 3", text);
+        Assert.Contains(
+            "gateway_upstream_connections{host=\"api.internal\",state=\"active\"} 3",
+            text
+        );
 
         var byState = monitor.SnapshotByState();
         Assert.Equal(3, byState["active"]);

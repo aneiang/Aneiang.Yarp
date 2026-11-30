@@ -1,7 +1,6 @@
-using Microsoft.AspNetCore.Http;
-using Aneiang.Yarp.Models;
-
 using Aneiang.Yarp.Dashboard.Infrastructure.Security;
+using Aneiang.Yarp.Models;
+using Microsoft.AspNetCore.Http;
 
 namespace Aneiang.Yarp.Dashboard.Infrastructure;
 
@@ -18,7 +17,7 @@ public enum DashboardAuthMode
     CustomJwt,
 
     /// <summary>JWT with fixed username "admin" + password.</summary>
-    DefaultJwt
+    DefaultJwt,
 }
 
 /// <summary>
@@ -67,7 +66,6 @@ public class DashboardOptions
     /// Dashboard UI locale. Default: "zh-CN".
     /// </summary>
     public string Locale { get; set; } = "zh-CN";
-
 }
 
 /// <summary>
@@ -77,11 +75,13 @@ public enum RateLimitAlgorithm
 {
     /// <summary>Fixed window counter algorithm.</summary>
     FixedWindow,
+
     /// <summary>Sliding window log algorithm.</summary>
     SlidingWindow,
+
     /// <summary>Token bucket algorithm.</summary>
     TokenBucket,
-    /// <summary>Concurrency limit (max parallel requests).</summary>
-    Concurrency
-}
 
+    /// <summary>Concurrency limit (max parallel requests).</summary>
+    Concurrency,
+}

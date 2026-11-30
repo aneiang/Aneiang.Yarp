@@ -19,14 +19,17 @@ public static partial class SafeErrorMessages
 
     public static string Redact(string? value)
     {
-        if (string.IsNullOrEmpty(value)) return string.Empty;
+        if (string.IsNullOrEmpty(value))
+            return string.Empty;
         var text = value;
         text = SecretAssignmentRegex().Replace(text, "$1=***REDACTED***");
         text = ConnectionStringPasswordRegex().Replace(text, "$1=***REDACTED***");
         return text;
     }
 
-    [GeneratedRegex("(?i)(password|pwd|token|secret|api[-_]?key|access[_-]?token|refresh[_-]?token)\\s*=\\s*[^;\\s,}]+")]
+    [GeneratedRegex(
+        "(?i)(password|pwd|token|secret|api[-_]?key|access[_-]?token|refresh[_-]?token)\\s*=\\s*[^;\\s,}]+"
+    )]
     private static partial Regex SecretAssignmentRegex();
 
     [GeneratedRegex("(?i)(password|pwd)\\s*=\\s*[^;]+")]

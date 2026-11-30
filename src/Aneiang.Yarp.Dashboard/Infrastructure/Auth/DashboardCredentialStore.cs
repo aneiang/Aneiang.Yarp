@@ -27,7 +27,10 @@ namespace Aneiang.Yarp.Dashboard.Infrastructure.Auth;
 public sealed class DashboardCredentialStore
 {
     private static readonly string CredentialsPath = Path.Combine(
-        AppContext.BaseDirectory, "Data", "dashboard-credentials.json");
+        AppContext.BaseDirectory,
+        "Data",
+        "dashboard-credentials.json"
+    );
 
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
@@ -44,7 +47,8 @@ public sealed class DashboardCredentialStore
     /// <summary>The active PBKDF2 hash for an account, or null when it has never been changed here.</summary>
     public string? GetPasswordHash(string? username)
     {
-        if (string.IsNullOrWhiteSpace(username)) return null;
+        if (string.IsNullOrWhiteSpace(username))
+            return null;
 
         lock (_sync)
         {
@@ -58,7 +62,8 @@ public sealed class DashboardCredentialStore
     /// </summary>
     public long? GetChangedAtSeconds(string? username)
     {
-        if (string.IsNullOrWhiteSpace(username)) return null;
+        if (string.IsNullOrWhiteSpace(username))
+            return null;
 
         lock (_sync)
         {
@@ -72,7 +77,8 @@ public sealed class DashboardCredentialStore
     /// </summary>
     public string? GetVersion(string? username)
     {
-        if (string.IsNullOrWhiteSpace(username)) return null;
+        if (string.IsNullOrWhiteSpace(username))
+            return null;
 
         lock (_sync)
         {
@@ -95,7 +101,7 @@ public sealed class DashboardCredentialStore
                 // A version rather than a timestamp: a token issued and a password changed in the
                 // same second would otherwise be indistinguishable, and the old token would keep
                 // working. Each rotation gets a fresh, unguessable value.
-                Version = Guid.NewGuid().ToString("N")
+                Version = Guid.NewGuid().ToString("N"),
             };
             Persist();
         }
@@ -105,30 +111,39 @@ public sealed class DashboardCredentialStore
     {
         try
         {
-            if (!File.Exists(CredentialsPath)) return;
+            if (!File.Exists(CredentialsPath))
+                return;
 
-            var model = JsonSerializer.Deserialize<CredentialFile>(File.ReadAllText(CredentialsPath));
-            if (model?.Entries is null) return;
+            var model = JsonSerializer.Deserialize<CredentialFile>(
+                File.ReadAllText(CredentialsPath)
+            );
+            if (model?.Entries is null)
+                return;
 
             // Deserialization uses the default comparer; rebuild so "Admin" and "admin" stay one
             // account, matching how usernames are resolved everywhere else in the dashboard.
             _entries = new Dictionary<string, CredentialEntry>(StringComparer.OrdinalIgnoreCase);
             foreach (var (name, entry) in model.Entries)
             {
-                if (!string.IsNullOrWhiteSpace(name)) _entries[name] = entry;
+                if (!string.IsNullOrWhiteSpace(name))
+                    _entries[name] = entry;
             }
 
             if (!OperatingSystem.IsWindows())
-                File.SetUnixFileMode(CredentialsPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+                File.SetUnixFileMode(
+                    CredentialsPath,
+                    UnixFileMode.UserRead | UnixFileMode.UserWrite
+                );
         }
         catch (Exception ex)
         {
             // A corrupt file must not silently fall back to configured passwords: that would undo
             // a rotation after a restart. Refuse to start instead of reopening the old door.
             throw new InvalidOperationException(
-                $"Dashboard credential file '{CredentialsPath}' could not be read. " +
-                "Restore it from backup or delete it deliberately to revert to configured passwords.",
-                ex);
+                $"Dashboard credential file '{CredentialsPath}' could not be read. "
+                    + "Restore it from backup or delete it deliberately to revert to configured passwords.",
+                ex
+            );
         }
     }
 
@@ -139,7 +154,10 @@ public sealed class DashboardCredentialStore
             var directory = Path.GetDirectoryName(CredentialsPath)!;
             Directory.CreateDirectory(directory);
 
-            var json = JsonSerializer.Serialize(new CredentialFile { Entries = _entries }, JsonOptions);
+            var json = JsonSerializer.Serialize(
+                new CredentialFile { Entries = _entries },
+                JsonOptions
+            );
             var temporary = CredentialsPath + ".tmp";
 
             // Write-then-move so a crash mid-write cannot leave a truncated credential file that
@@ -151,14 +169,19 @@ public sealed class DashboardCredentialStore
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Dashboard credentials could not be written to {Path}.", CredentialsPath);
+            _logger.LogError(
+                ex,
+                "Dashboard credentials could not be written to {Path}.",
+                CredentialsPath
+            );
             throw;
         }
     }
 
     private sealed class CredentialFile
     {
-        public Dictionary<string, CredentialEntry> Entries { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, CredentialEntry> Entries { get; set; } =
+            new(StringComparer.OrdinalIgnoreCase);
     }
 
     private sealed class CredentialEntry

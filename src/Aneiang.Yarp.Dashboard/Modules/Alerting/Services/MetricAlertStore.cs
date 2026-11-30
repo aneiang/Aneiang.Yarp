@@ -41,16 +41,14 @@ public sealed class MetricAlertStore
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         WriteIndented = true,
-        Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() }
+        Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() },
     };
 
     private readonly ILogger<MetricAlertStore> _logger;
     private readonly string _path;
     private readonly object _gate = new();
 
-    public MetricAlertStore(
-        IOptions<StorageOptions> storage,
-        ILogger<MetricAlertStore> logger)
+    public MetricAlertStore(IOptions<StorageOptions> storage, ILogger<MetricAlertStore> logger)
     {
         _logger = logger;
         _path = ResolvePath(storage.Value);
@@ -74,13 +72,17 @@ public sealed class MetricAlertStore
                     return new MetricAlertDocument();
 
                 return JsonSerializer.Deserialize<MetricAlertDocument>(json, FileJsonOptions)
-                       ?? new MetricAlertDocument();
+                    ?? new MetricAlertDocument();
             }
             catch (Exception ex)
             {
                 // A corrupt file must not stop the gateway from starting. Starting with no rules is
                 // visible in the UI (an empty list); throwing on startup would hide the gateway.
-                _logger.LogWarning(ex, "Alert store at {Path} could not be read; starting empty", _path);
+                _logger.LogWarning(
+                    ex,
+                    "Alert store at {Path} could not be read; starting empty",
+                    _path
+                );
                 return new MetricAlertDocument();
             }
         }
@@ -122,7 +124,8 @@ public sealed class MetricAlertStore
             {
                 var start = idx + "Data Source=".Length;
                 var end = connStr.IndexOf(';', start);
-                if (end < 0) end = connStr.Length;
+                if (end < 0)
+                    end = connStr.Length;
                 dbFileName = connStr[start..end].Trim();
                 if (!System.IO.Path.IsPathRooted(dbFileName))
                     dbFileName = System.IO.Path.GetFullPath(dbFileName);
@@ -130,7 +133,8 @@ public sealed class MetricAlertStore
         }
 
         var dir = System.IO.Path.GetDirectoryName(dbFileName);
-        if (string.IsNullOrEmpty(dir)) dir = AppContext.BaseDirectory;
+        if (string.IsNullOrEmpty(dir))
+            dir = AppContext.BaseDirectory;
         return System.IO.Path.Combine(dir, "metric-alerts.json");
     }
 }

@@ -49,11 +49,11 @@ public static class PluginCapabilities
     /// True when satisfying the capability requires <see cref="IGatewayPluginHostServices"/> rather
     /// than <see cref="IGatewayPlugin.ConfigureServices"/>.
     /// </summary>
-    public static bool RequiresHostRegistration(PluginCapability capability) => capability
-        is PluginCapability.LoadBalancingPolicy
-        or PluginCapability.Transform;
+    public static bool RequiresHostRegistration(PluginCapability capability) =>
+        capability is PluginCapability.LoadBalancingPolicy or PluginCapability.Transform;
 
     /// <summary>Returns the capabilities in <paramref name="capabilities"/> that need host registration.</summary>
-    public static IReadOnlyList<PluginCapability> GetHostScoped(IEnumerable<PluginCapability> capabilities)
-        => capabilities.Where(RequiresHostRegistration).ToArray();
+    public static IReadOnlyList<PluginCapability> GetHostScoped(
+        IEnumerable<PluginCapability> capabilities
+    ) => capabilities.Where(RequiresHostRegistration).ToArray();
 }

@@ -29,7 +29,8 @@ public interface IProxyLogCapture
         bool responseTruncated,
         HeaderList? responseHeaders,
         string? downstreamText,
-        bool downstreamTruncated);
+        bool downstreamTruncated
+    );
 }
 
 /// <summary>
@@ -59,51 +60,56 @@ public sealed class ProxyLogCapture : IProxyLogCapture
         bool responseTruncated,
         HeaderList? responseHeaders,
         string? downstreamText,
-        bool downstreamTruncated)
+        bool downstreamTruncated
+    )
     {
         var traceId = Activity.Current?.TraceId.ToString() ?? Guid.NewGuid().ToString("N");
 
         // ProxyRequest entry
-        _store.Add(new LogEntry
-        {
-            Timestamp = timestamp,
-            EventType = LogEventType.ProxyRequest,
-            Level = "Information",
-            Message = null,
-            TraceId = traceId,
-            Method = context.Request.Method,
-            UpstreamPath = upstreamPath,
-            RequestHeaders = requestHeaders,
-            RequestBody = requestBody,
-            RequestBodyTruncated = requestBodyTruncated
-        });
+        _store.Add(
+            new LogEntry
+            {
+                Timestamp = timestamp,
+                EventType = LogEventType.ProxyRequest,
+                Level = "Information",
+                Message = null,
+                TraceId = traceId,
+                Method = context.Request.Method,
+                UpstreamPath = upstreamPath,
+                RequestHeaders = requestHeaders,
+                RequestBody = requestBody,
+                RequestBodyTruncated = requestBodyTruncated,
+            }
+        );
 
         // ProxyResponse entry
         var downstreamUrl = ProxyLogBodyReader.GetDownstreamUrl(context)
             ?? BuildDownstreamUrl(proxyFeature, context.Request);
         var downstreamMethod = ProxyLogBodyReader.GetDownstreamMethod(context);
 
-        _store.Add(new LogEntry
-        {
-            Timestamp = DateTime.Now,
-            EventType = LogEventType.ProxyResponse,
-            Level = ProxyLogBodyReader.GetLogLevel(context.Response.StatusCode),
-            Message = null,
-            TraceId = traceId,
-            RouteId = routeId,
-            ClusterId = clusterId,
-            Method = context.Request.Method,
-            UpstreamPath = upstreamPath,
-            DownstreamUrl = downstreamUrl,
-            DownstreamMethod = downstreamMethod,
-            DownstreamBody = downstreamText,
-            DownstreamBodyTruncated = downstreamTruncated,
-            StatusCode = context.Response.StatusCode,
-            ElapsedMs = elapsed.TotalMilliseconds,
-            ResponseHeaders = responseHeaders,
-            ResponseBody = responseBodyText,
-            ResponseBodyTruncated = responseTruncated
-        });
+        _store.Add(
+            new LogEntry
+            {
+                Timestamp = DateTime.Now,
+                EventType = LogEventType.ProxyResponse,
+                Level = ProxyLogBodyReader.GetLogLevel(context.Response.StatusCode),
+                Message = null,
+                TraceId = traceId,
+                RouteId = routeId,
+                ClusterId = clusterId,
+                Method = context.Request.Method,
+                UpstreamPath = upstreamPath,
+                DownstreamUrl = downstreamUrl,
+                DownstreamMethod = downstreamMethod,
+                DownstreamBody = downstreamText,
+                DownstreamBodyTruncated = downstreamTruncated,
+                StatusCode = context.Response.StatusCode,
+                ElapsedMs = elapsed.TotalMilliseconds,
+                ResponseHeaders = responseHeaders,
+                ResponseBody = responseBodyText,
+                ResponseBodyTruncated = responseTruncated,
+            }
+        );
     }
 
     private static string? BuildDownstreamUrl(IReverseProxyFeature? proxy, HttpRequest request)
@@ -123,15 +129,22 @@ public sealed class ProxyLogCapture : IProxyLogCapture
         {
             foreach (var tf in transforms)
             {
-                if (tf.TryGetValue("PathRemovePrefix", out var prefix) && !string.IsNullOrEmpty(prefix))
+                if (
+                    tf.TryGetValue("PathRemovePrefix", out var prefix)
+                    && !string.IsNullOrEmpty(prefix)
+                )
                 {
                     if (downstreamPath.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
                     {
                         downstreamPath = downstreamPath[prefix.Length..];
-                        if (downstreamPath.Length == 0) downstreamPath = "/";
+                        if (downstreamPath.Length == 0)
+                            downstreamPath = "/";
                     }
                 }
-                else if (tf.TryGetValue("PathPrefix", out var pathPrefix) && !string.IsNullOrEmpty(pathPrefix))
+                else if (
+                    tf.TryGetValue("PathPrefix", out var pathPrefix)
+                    && !string.IsNullOrEmpty(pathPrefix)
+                )
                 {
                     downstreamPath = pathPrefix + downstreamPath;
                 }

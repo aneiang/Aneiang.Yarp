@@ -42,17 +42,17 @@ public sealed class SecurityHeadersMiddleware
     /// elsewhere, no framing, no plugins.
     /// </remarks>
     public const string ContentSecurityPolicy =
-        "default-src 'self'; " +
-        "script-src 'self' 'unsafe-inline'; " +
-        "style-src 'self' 'unsafe-inline'; " +
-        "img-src 'self' data:; " +
-        "font-src 'self' data:; " +
-        "connect-src 'self'; " +
-        "worker-src 'self' blob:; " +
-        "object-src 'none'; " +
-        "base-uri 'self'; " +
-        "form-action 'self'; " +
-        "frame-ancestors 'none'";
+        "default-src 'self'; "
+        + "script-src 'self' 'unsafe-inline'; "
+        + "style-src 'self' 'unsafe-inline'; "
+        + "img-src 'self' data:; "
+        + "font-src 'self' data:; "
+        + "connect-src 'self'; "
+        + "worker-src 'self' blob:; "
+        + "object-src 'none'; "
+        + "base-uri 'self'; "
+        + "form-action 'self'; "
+        + "frame-ancestors 'none'";
 
     /// <summary>Applies the headers when the request is for a dashboard path.</summary>
     public Task InvokeAsync(HttpContext context)
@@ -66,7 +66,8 @@ public sealed class SecurityHeadersMiddleware
     private bool IsDashboardPath(PathString path)
     {
         var prefix = "/" + _options.RoutePrefix.Trim('/');
-        if (path.StartsWithSegments(prefix, StringComparison.OrdinalIgnoreCase)) return true;
+        if (path.StartsWithSegments(prefix, StringComparison.OrdinalIgnoreCase))
+            return true;
 
         // The login POST and the pages it redirects to live under the same prefix, but a
         // deployment using a custom prefix still needs the login route hardened.
@@ -84,9 +85,11 @@ public sealed class SecurityHeadersMiddleware
 
         // Both, deliberately: XFO is what older browsers honour, frame-ancestors is what modern ones
         // do, and the panel has buttons that delete clusters.
-        headers[_options.Security.EnforceContentSecurityPolicy
-            ? "Content-Security-Policy"
-            : "Content-Security-Policy-Report-Only"] = ContentSecurityPolicy;
+        headers[
+            _options.Security.EnforceContentSecurityPolicy
+                ? "Content-Security-Policy"
+                : "Content-Security-Policy-Report-Only"
+        ] = ContentSecurityPolicy;
 
         if (_options.Security.EnableHsts && context.Request.IsHttps)
         {

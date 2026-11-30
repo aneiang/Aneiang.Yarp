@@ -46,7 +46,12 @@ public class CanaryRolloutEvaluatorTests
     [Fact]
     public void CanaryOverThreshold_BaselineHealthy_RollsBack()
     {
-        var decision = Evaluate(canaryRequests: 100, canaryFailures: 40, baselineRequests: 400, baselineFailures: 4);
+        var decision = Evaluate(
+            canaryRequests: 100,
+            canaryFailures: 40,
+            baselineRequests: 400,
+            baselineFailures: 4
+        );
 
         Assert.Equal(CanaryVerdict.Rollback, decision.Verdict);
         Assert.Equal(CanaryReasonCodes.CanaryDegraded, decision.Code);
@@ -58,7 +63,12 @@ public class CanaryRolloutEvaluatorTests
     {
         // Both sides at 50%: the upstream is broken, not the release. Rolling back would destroy the
         // rollout's evidence and send the operator to the wrong place.
-        var decision = Evaluate(canaryRequests: 100, canaryFailures: 50, baselineRequests: 100, baselineFailures: 55);
+        var decision = Evaluate(
+            canaryRequests: 100,
+            canaryFailures: 50,
+            baselineRequests: 100,
+            baselineFailures: 55
+        );
 
         Assert.Equal(CanaryVerdict.Pause, decision.Verdict);
         Assert.Equal(CanaryReasonCodes.BaselineDegraded, decision.Code);
@@ -69,7 +79,13 @@ public class CanaryRolloutEvaluatorTests
     {
         var observation = new CanaryObservation(0, 0, 500, 0, ExpectBaselineTraffic: true);
 
-        var decision = CanaryRolloutEvaluator.Evaluate(observation, Threshold, MinSamples, MaxExtensions, MaxExtensions);
+        var decision = CanaryRolloutEvaluator.Evaluate(
+            observation,
+            Threshold,
+            MinSamples,
+            MaxExtensions,
+            MaxExtensions
+        );
 
         Assert.Equal(CanaryVerdict.Pause, decision.Verdict);
         Assert.Equal(CanaryReasonCodes.NoCanaryTraffic, decision.Code);
@@ -84,7 +100,13 @@ public class CanaryRolloutEvaluatorTests
         // Demanding it would deadlock every rollout at 100%.
         var observation = new CanaryObservation(200, 2, 0, 0, ExpectBaselineTraffic: false);
 
-        var decision = CanaryRolloutEvaluator.Evaluate(observation, Threshold, MinSamples, 0, MaxExtensions);
+        var decision = CanaryRolloutEvaluator.Evaluate(
+            observation,
+            Threshold,
+            MinSamples,
+            0,
+            MaxExtensions
+        );
 
         Assert.Equal(CanaryVerdict.Advance, decision.Verdict);
     }
@@ -94,7 +116,13 @@ public class CanaryRolloutEvaluatorTests
     {
         var observation = new CanaryObservation(200, 100, 0, 0, ExpectBaselineTraffic: false);
 
-        var decision = CanaryRolloutEvaluator.Evaluate(observation, Threshold, MinSamples, 0, MaxExtensions);
+        var decision = CanaryRolloutEvaluator.Evaluate(
+            observation,
+            Threshold,
+            MinSamples,
+            0,
+            MaxExtensions
+        );
 
         Assert.Equal(CanaryVerdict.Rollback, decision.Verdict);
     }
@@ -105,7 +133,13 @@ public class CanaryRolloutEvaluatorTests
         // 20% threshold with 20% failures must not trip: the boundary is documented as "above".
         var observation = new CanaryObservation(100, 20, 400, 4, ExpectBaselineTraffic: true);
 
-        var decision = CanaryRolloutEvaluator.Evaluate(observation, Threshold, MinSamples, 0, MaxExtensions);
+        var decision = CanaryRolloutEvaluator.Evaluate(
+            observation,
+            Threshold,
+            MinSamples,
+            0,
+            MaxExtensions
+        );
 
         Assert.Equal(CanaryVerdict.Advance, decision.Verdict);
     }
@@ -114,11 +148,23 @@ public class CanaryRolloutEvaluatorTests
         long canaryRequests,
         long canaryFailures,
         long baselineRequests = 400,
-        long baselineFailures = 0)
+        long baselineFailures = 0
+    )
     {
         var observation = new CanaryObservation(
-            canaryRequests, canaryFailures, baselineRequests, baselineFailures, ExpectBaselineTraffic: true);
+            canaryRequests,
+            canaryFailures,
+            baselineRequests,
+            baselineFailures,
+            ExpectBaselineTraffic: true
+        );
 
-        return CanaryRolloutEvaluator.Evaluate(observation, Threshold, MinSamples, 0, MaxExtensions);
+        return CanaryRolloutEvaluator.Evaluate(
+            observation,
+            Threshold,
+            MinSamples,
+            0,
+            MaxExtensions
+        );
     }
 }

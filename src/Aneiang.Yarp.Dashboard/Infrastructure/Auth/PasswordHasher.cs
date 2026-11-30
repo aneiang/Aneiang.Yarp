@@ -36,17 +36,25 @@ public static class PasswordHasher
     public static string Hash(string password, int iterations = DefaultIterations)
     {
         ArgumentException.ThrowIfNullOrEmpty(password);
-        if (iterations < 10_000) throw new ArgumentOutOfRangeException(nameof(iterations));
+        if (iterations < 10_000)
+            throw new ArgumentOutOfRangeException(nameof(iterations));
 
         var salt = RandomNumberGenerator.GetBytes(SaltSize);
         var key = Rfc2898DeriveBytes.Pbkdf2(
-            Encoding.UTF8.GetBytes(password), salt, iterations, HashAlgorithmName.SHA256, KeySize);
+            Encoding.UTF8.GetBytes(password),
+            salt,
+            iterations,
+            HashAlgorithmName.SHA256,
+            KeySize
+        );
 
-        return string.Join('$',
+        return string.Join(
+            '$',
             Prefix,
             iterations.ToString(CultureInfo.InvariantCulture),
             Convert.ToBase64String(salt),
-            Convert.ToBase64String(key));
+            Convert.ToBase64String(key)
+        );
     }
 
     /// <summary>
@@ -55,23 +63,39 @@ public static class PasswordHasher
     /// </summary>
     public static bool Verify(string password, string storedHash)
     {
-        if (string.IsNullOrEmpty(password) || string.IsNullOrEmpty(storedHash)) return false;
+        if (string.IsNullOrEmpty(password) || string.IsNullOrEmpty(storedHash))
+            return false;
 
         var parts = storedHash.Split('$');
-        if (parts.Length != 4) return false;
-        if (!string.Equals(parts[0], Prefix, StringComparison.Ordinal)) return false;
-        if (!int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var iterations) ||
-            iterations < 1)
+        if (parts.Length != 4)
+            return false;
+        if (!string.Equals(parts[0], Prefix, StringComparison.Ordinal))
+            return false;
+        if (
+            !int.TryParse(
+                parts[1],
+                NumberStyles.Integer,
+                CultureInfo.InvariantCulture,
+                out var iterations
+            )
+            || iterations < 1
+        )
             return false;
 
         try
         {
             var salt = Convert.FromBase64String(parts[2]);
             var expected = Convert.FromBase64String(parts[3]);
-            if (expected.Length == 0) return false;
+            if (expected.Length == 0)
+                return false;
 
             var actual = Rfc2898DeriveBytes.Pbkdf2(
-                Encoding.UTF8.GetBytes(password), salt, iterations, HashAlgorithmName.SHA256, expected.Length);
+                Encoding.UTF8.GetBytes(password),
+                salt,
+                iterations,
+                HashAlgorithmName.SHA256,
+                expected.Length
+            );
 
             return CryptographicOperations.FixedTimeEquals(actual, expected);
         }

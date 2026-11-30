@@ -43,7 +43,8 @@ public sealed class SecurityAuditWriter : ISecurityAuditWriter
     /// <inheritdoc />
     public void Write(SecurityEvent securityEvent)
     {
-        if (securityEvent is null) return;
+        if (securityEvent is null)
+            return;
 
         _recent.Enqueue(securityEvent);
         while (_recent.Count > MaxRecent && _recent.TryDequeue(out _)) { }
@@ -53,8 +54,14 @@ public sealed class SecurityAuditWriter : ISecurityAuditWriter
         _logger.Log(
             securityEvent.Success ? LogLevel.Information : LogLevel.Warning,
             "Security event {Type} actor={Actor} role={Role} ip={ClientIp} success={Success} reason={Reason} target={Target}",
-            securityEvent.Type, securityEvent.Actor, securityEvent.Role, securityEvent.ClientIp,
-            securityEvent.Success, securityEvent.Reason, securityEvent.Target);
+            securityEvent.Type,
+            securityEvent.Actor,
+            securityEvent.Role,
+            securityEvent.ClientIp,
+            securityEvent.Success,
+            securityEvent.Reason,
+            securityEvent.Target
+        );
 
         var entity = new AuditLogEntity
         {
@@ -69,7 +76,7 @@ public sealed class SecurityAuditWriter : ISecurityAuditWriter
             AfterData = securityEvent.UserAgent is { Length: > 0 } ua
                 ? $"{{\"userAgent\":\"{Escape(Truncate(ua, MaxUserAgentLength))}\",\"role\":\"{Escape(securityEvent.Role)}\"}}"
                 : null,
-            Timestamp = DateTime.UtcNow
+            Timestamp = DateTime.UtcNow,
         };
 
         _ = PersistAsync(entity);
@@ -80,7 +87,8 @@ public sealed class SecurityAuditWriter : ISecurityAuditWriter
         try
         {
             var repository = _services.GetService<IAuditLogRepository>();
-            if (repository is null) return;
+            if (repository is null)
+                return;
 
             await repository.SaveAuditLogAsync(entity).ConfigureAwait(false);
         }
@@ -93,9 +101,13 @@ public sealed class SecurityAuditWriter : ISecurityAuditWriter
     }
 
     private static string? Truncate(string? value, int max = 400) =>
-        value is null ? null : value.Length <= max ? value : value[..max];
+        value is null ? null
+        : value.Length <= max ? value
+        : value[..max];
 
     private static string Escape(string? value) =>
-        value?.Replace("\\", "\\\\", StringComparison.Ordinal)
-             .Replace("\"", "\\\"", StringComparison.Ordinal) ?? string.Empty;
+        value
+            ?.Replace("\\", "\\\\", StringComparison.Ordinal)
+            .Replace("\"", "\\\"", StringComparison.Ordinal)
+        ?? string.Empty;
 }

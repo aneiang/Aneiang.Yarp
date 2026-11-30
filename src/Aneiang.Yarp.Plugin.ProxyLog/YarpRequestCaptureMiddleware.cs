@@ -1,12 +1,12 @@
-using Aneiang.Yarp.Plugins;
-using Aneiang.Yarp.Plugin.ProxyLog.Services;
-using Aneiang.Yarp.Plugin.ProxyLog.Models;
+using System.Diagnostics;
 using Aneiang.Yarp.Infrastructure.Performance;
+using Aneiang.Yarp.Plugin.ProxyLog.Models;
+using Aneiang.Yarp.Plugin.ProxyLog.Services;
+using Aneiang.Yarp.Plugins;
 using Aneiang.Yarp.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Options;
 using Microsoft.IO;
-using System.Diagnostics;
 using Yarp.ReverseProxy.Model;
 
 namespace Aneiang.Yarp.Plugin.ProxyLog;
@@ -38,7 +38,8 @@ public sealed class YarpRequestCaptureMiddleware
         RecyclableMemoryStreamManager memoryStreamManager,
         LockFreeStatistics statistics,
         ProxyLogRuntimeSettings runtimeSettings,
-        GatewayPluginExecutionPlanProvider executionPlans)
+        GatewayPluginExecutionPlanProvider executionPlans
+    )
     {
         _next = next;
         _filter = filter;
@@ -59,10 +60,16 @@ public sealed class YarpRequestCaptureMiddleware
         // RouteModel endpoint metadata is populated by endpoint routing before the YARP proxy pipeline runs.
         var routeId = context.GetEndpoint()?.Metadata.GetMetadata<RouteModel>()?.Config.RouteId;
         var defaults = _runtimeSettings.Current;
-        if (!RouteProxyLogSettingsResolver.TryResolve(
-                _executionPlans.Current, routeId, defaults, out var settings) ||
-            _filter.IsSkippedRequest(context) ||
-            (settings.SamplingEnabled && Random.Shared.NextDouble() > settings.SamplingRate))
+        if (
+            !RouteProxyLogSettingsResolver.TryResolve(
+                _executionPlans.Current,
+                routeId,
+                defaults,
+                out var settings
+            )
+            || _filter.IsSkippedRequest(context)
+            || (settings.SamplingEnabled && Random.Shared.NextDouble() > settings.SamplingRate)
+        )
         {
             await _next(context);
             return;
@@ -73,13 +80,25 @@ public sealed class YarpRequestCaptureMiddleware
         var startTimestamp = Stopwatch.GetTimestamp();
         var upstreamPath = context.Request.Path + context.Request.QueryString.Value;
 
-        var captureRequestBody = settings.RequestBodyCaptureEnabled && ProxyLogBodyReader.IsRequestBodyCaptureSafe(context.Request);
+        var captureRequestBody =
+            settings.RequestBodyCaptureEnabled
+            && ProxyLogBodyReader.IsRequestBodyCaptureSafe(context.Request);
         var requestBody = captureRequestBody
-            ? await ProxyLogBodyReader.ReadRequestBodyAsync(context.Request, settings.MaxBodyBufferBytes)
+            ? await ProxyLogBodyReader.ReadRequestBodyAsync(
+                context.Request,
+                settings.MaxBodyBufferBytes
+            )
             : string.Empty;
 
-        var sanitizedRequestBody = _sanitizer.SanitizeBody(requestBody, context.Request.ContentType);
-        var requestText = TruncateText(sanitizedRequestBody, settings.MaxBodyLength, out var requestTruncated);
+        var sanitizedRequestBody = _sanitizer.SanitizeBody(
+            requestBody,
+            context.Request.ContentType
+        );
+        var requestText = TruncateText(
+            sanitizedRequestBody,
+            settings.MaxBodyLength,
+            out var requestTruncated
+        );
 
         // ── Phase 2: Set up response body capture ──
         TeeResponseCaptureStream? responseBodyStream = null;
@@ -89,8 +108,12 @@ public sealed class YarpRequestCaptureMiddleware
         if (settings.ResponseBodyCaptureEnabled)
         {
             responseBodyStream = ProxyLogBodyReader.SetupResponseCapture(
-                context, settings.MaxBodyBufferBytes, _memoryStreamManager,
-                out originalBody, out originalBodyFeature);
+                context,
+                settings.MaxBodyBufferBytes,
+                _memoryStreamManager,
+                out originalBody,
+                out originalBodyFeature
+            );
         }
 
         try
@@ -108,45 +131,74 @@ public sealed class YarpRequestCaptureMiddleware
                 return;
 
             // ── Phase 5: Process response data ──
-            var responseBodyText = responseBodyStream != null && ProxyLogBodyReader.IsResponseBodyCaptureSafe(context.Response)
-                ? await ProxyLogBodyReader.ReadStreamAsync(responseBodyStream.CapturedBody, settings.MaxBodyBufferBytes, context.Response.ContentType, context.Response.Headers["Content-Encoding"].ToString())
-                : string.Empty;
+            var responseBodyText =
+                responseBodyStream != null
+                && ProxyLogBodyReader.IsResponseBodyCaptureSafe(context.Response)
+                    ? await ProxyLogBodyReader.ReadStreamAsync(
+                        responseBodyStream.CapturedBody,
+                        settings.MaxBodyBufferBytes,
+                        context.Response.ContentType,
+                        context.Response.Headers["Content-Encoding"].ToString()
+                    )
+                    : string.Empty;
 
             // The current pipeline does not mutate request bodies after this middleware.
             // Reuse the captured body instead of buffering the YARP HttpContent a second time.
             var downstreamText = requestText;
             var downstreamTruncated = requestTruncated;
 
-        var sanitizedResponseBody = _sanitizer.SanitizeBody(responseBodyText, context.Response.ContentType);
-        var responseText = TruncateText(sanitizedResponseBody, settings.MaxBodyLength, out var responseTruncated);
-        var requestHeaders = settings.CaptureRequestHeaders
-            ? _sanitizer.SanitizeHeaders(context.Request.Headers)
-            : new HeaderList();
-        var responseHeaders = settings.CaptureResponseHeaders
-            ? _sanitizer.SanitizeHeaders(context.Response.Headers)
-            : new HeaderList();
-
+            var sanitizedResponseBody = _sanitizer.SanitizeBody(
+                responseBodyText,
+                context.Response.ContentType
+            );
+            var responseText = TruncateText(
+                sanitizedResponseBody,
+                settings.MaxBodyLength,
+                out var responseTruncated
+            );
+            var requestHeaders = settings.CaptureRequestHeaders
+                ? _sanitizer.SanitizeHeaders(context.Request.Headers)
+                : new HeaderList();
+            var responseHeaders = settings.CaptureResponseHeaders
+                ? _sanitizer.SanitizeHeaders(context.Response.Headers)
+                : new HeaderList();
 
             // ── Phase 6: Build and store log entries ──
             _capture.CaptureLogEntry(
-                context, proxyFeature, upstreamPath, routeId, clusterId,
-                timestamp, elapsed,
-                requestHeaders, requestText ?? string.Empty, requestTruncated,
-                responseText, responseTruncated, responseHeaders,
-                downstreamText, downstreamTruncated);
+                context,
+                proxyFeature,
+                upstreamPath,
+                routeId,
+                clusterId,
+                timestamp,
+                elapsed,
+                requestHeaders,
+                requestText ?? string.Empty,
+                requestTruncated,
+                responseText,
+                responseTruncated,
+                responseHeaders,
+                downstreamText,
+                downstreamTruncated
+            );
 
             // ── Phase 7: Record statistics (zero-allocation hot path) ──
             _statistics.RecordRequest(
                 context.Response.StatusCode,
                 (long)(elapsed.TotalMilliseconds * 1000),
                 routeId != null ? routeId.GetHashCode() : 0,
-                clusterId != null ? clusterId.GetHashCode() : 0);
+                clusterId != null ? clusterId.GetHashCode() : 0
+            );
         }
         finally
         {
             if (responseBodyStream != null)
             {
-                ProxyLogBodyReader.RestoreResponseStream(originalBody!, originalBodyFeature!, context);
+                ProxyLogBodyReader.RestoreResponseStream(
+                    originalBody!,
+                    originalBodyFeature!,
+                    context
+                );
                 await responseBodyStream.DisposeAsync();
             }
         }

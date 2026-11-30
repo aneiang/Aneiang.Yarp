@@ -36,14 +36,15 @@ internal sealed class GatewayRegistrationHostedService : IHostedService
         TimeSpan.FromSeconds(4),
         TimeSpan.FromSeconds(8),
         TimeSpan.FromSeconds(16),
-        TimeSpan.FromSeconds(30)
+        TimeSpan.FromSeconds(30),
     };
 
     public GatewayRegistrationHostedService(
         GatewayAutoRegistrationClient client,
         Grpc.Net.Client.GrpcChannel grpcChannel,
         ILogger<GatewayRegistrationHostedService> logger,
-        IOptions<GatewayRegistrationOptions> options)
+        IOptions<GatewayRegistrationOptions> options
+    )
     {
         _client = client;
         _grpcChannel = grpcChannel;
@@ -61,8 +62,10 @@ internal sealed class GatewayRegistrationHostedService : IHostedService
 
         if (_options.UseGrpcRegistration == true)
         {
-            _logger.LogInformation("gRPC registration mode: dialing gateway gRPC endpoint {GrpcTarget}",
-                _grpcChannel.Target);
+            _logger.LogInformation(
+                "gRPC registration mode: dialing gateway gRPC endpoint {GrpcTarget}",
+                _grpcChannel.Target
+            );
         }
 
         _logger.LogDebug("Auto-registration starting...");
@@ -84,7 +87,10 @@ internal sealed class GatewayRegistrationHostedService : IHostedService
                     var delay = RetryDelays[Math.Min(attempt, RetryDelays.Length - 1)];
                     _logger.LogInformation(
                         "Registration attempt {Attempt}/{MaxRetries} failed, retrying in {Delay}s...",
-                        attempt + 1, MaxRetries, delay.TotalSeconds);
+                        attempt + 1,
+                        MaxRetries,
+                        delay.TotalSeconds
+                    );
                     await Task.Delay(delay, ct).ConfigureAwait(false);
                 }
             }
@@ -98,9 +104,13 @@ internal sealed class GatewayRegistrationHostedService : IHostedService
                 if (attempt < MaxRetries - 1)
                 {
                     var delay = RetryDelays[Math.Min(attempt, RetryDelays.Length - 1)];
-                    _logger.LogWarning(ex,
+                    _logger.LogWarning(
+                        ex,
                         "Registration attempt {Attempt}/{MaxRetries} failed, retrying in {Delay}s...",
-                        attempt + 1, MaxRetries, delay.TotalSeconds);
+                        attempt + 1,
+                        MaxRetries,
+                        delay.TotalSeconds
+                    );
                     try
                     {
                         await Task.Delay(delay, ct).ConfigureAwait(false);
@@ -112,9 +122,11 @@ internal sealed class GatewayRegistrationHostedService : IHostedService
                 }
                 else
                 {
-                    _logger.LogWarning(ex,
+                    _logger.LogWarning(
+                        ex,
                         "Auto-registration failed after {MaxRetries} attempts, service continues without gateway registration",
-                        MaxRetries);
+                        MaxRetries
+                    );
                 }
             }
         }
@@ -160,62 +172,76 @@ internal sealed class GatewayRegistrationHostedService : IHostedService
         {
             _logger.LogWarning(
                 "Heartbeat interval {Configured}s is below minimum {Min}s, using {Min}s",
-                intervalSeconds, MinHeartbeatIntervalSeconds, MinHeartbeatIntervalSeconds);
+                intervalSeconds,
+                MinHeartbeatIntervalSeconds,
+                MinHeartbeatIntervalSeconds
+            );
             intervalSeconds = MinHeartbeatIntervalSeconds;
         }
         else if (intervalSeconds > MaxHeartbeatIntervalSeconds)
         {
             _logger.LogWarning(
                 "Heartbeat interval {Configured}s exceeds maximum {Max}s, using {Max}s",
-                intervalSeconds, MaxHeartbeatIntervalSeconds, MaxHeartbeatIntervalSeconds);
+                intervalSeconds,
+                MaxHeartbeatIntervalSeconds,
+                MaxHeartbeatIntervalSeconds
+            );
             intervalSeconds = MaxHeartbeatIntervalSeconds;
         }
 
         var interval = TimeSpan.FromSeconds(intervalSeconds);
 
-        _heartbeatTimer = new Timer(async _ =>
-        {
-            try
+        _heartbeatTimer = new Timer(
+            async _ =>
             {
-                var healthy = await _client.HeartbeatAsync(ct).ConfigureAwait(false);
-                if (healthy)
+                try
                 {
-                    Interlocked.Exchange(ref _consecutiveHeartbeatFailures, 0);
-                    return;
-                }
-
-                // Heartbeat failed (gateway unreachable or registration lost).
-                // After too many consecutive failures, re-register to recover
-                // (e.g. the gateway restarted and lost dynamic state).
-                int failures;
-                lock (_heartbeatGate)
-                {
-                    failures = ++_consecutiveHeartbeatFailures;
-                }
-
-                if (failures >= MaxConsecutiveHeartbeatFailures)
-                {
-                    _logger.LogWarning(
-                        "Heartbeat failed {Failures} consecutive times, attempting re-registration...",
-                        failures);
-                    var reRegistered = await _client.RegisterAsync(ct).ConfigureAwait(false);
-                    if (reRegistered)
+                    var healthy = await _client.HeartbeatAsync(ct).ConfigureAwait(false);
+                    if (healthy)
                     {
                         Interlocked.Exchange(ref _consecutiveHeartbeatFailures, 0);
-                        _logger.LogInformation("Re-registration succeeded, heartbeat continues");
+                        return;
+                    }
+
+                    // Heartbeat failed (gateway unreachable or registration lost).
+                    // After too many consecutive failures, re-register to recover
+                    // (e.g. the gateway restarted and lost dynamic state).
+                    int failures;
+                    lock (_heartbeatGate)
+                    {
+                        failures = ++_consecutiveHeartbeatFailures;
+                    }
+
+                    if (failures >= MaxConsecutiveHeartbeatFailures)
+                    {
+                        _logger.LogWarning(
+                            "Heartbeat failed {Failures} consecutive times, attempting re-registration...",
+                            failures
+                        );
+                        var reRegistered = await _client.RegisterAsync(ct).ConfigureAwait(false);
+                        if (reRegistered)
+                        {
+                            Interlocked.Exchange(ref _consecutiveHeartbeatFailures, 0);
+                            _logger.LogInformation(
+                                "Re-registration succeeded, heartbeat continues"
+                            );
+                        }
                     }
                 }
-            }
-            catch (OperationCanceledException)
-            {
-                // Shutdown, stop heartbeat
-                _heartbeatTimer?.Dispose();
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Heartbeat failed");
-            }
-        }, null, interval, interval);
+                catch (OperationCanceledException)
+                {
+                    // Shutdown, stop heartbeat
+                    _heartbeatTimer?.Dispose();
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Heartbeat failed");
+                }
+            },
+            null,
+            interval,
+            interval
+        );
 
         _logger.LogInformation("Heartbeat started (interval: {Interval}s)", interval.TotalSeconds);
     }

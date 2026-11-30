@@ -25,14 +25,16 @@ internal sealed class FakeReverseProxyFeature : IReverseProxyFeature
             {
                 RouteId = routeId,
                 ClusterId = ClusterId,
-                Match = new RouteMatch { Path = "/{**catchAll}" }
+                Match = new RouteMatch { Path = "/{**catchAll}" },
             },
             State,
-            HttpTransformer.Default);
+            HttpTransformer.Default
+        );
 
         Cluster = new ClusterModel(
             new ClusterConfig { ClusterId = ClusterId },
-            new HttpMessageInvoker(new SocketsHttpHandler()));
+            new HttpMessageInvoker(new SocketsHttpHandler())
+        );
     }
 
     public RouteModel Route { get; }

@@ -22,7 +22,8 @@ public static class YarpJsonConfig
     public static JsonSerializerOptions Options { get; } = BuildOptions(writeIndented: false);
 
     /// <summary>Same as <see cref="Options"/> but with indentation for human-friendly output.</summary>
-    public static JsonSerializerOptions IndentedOptions { get; } = BuildOptions(writeIndented: true);
+    public static JsonSerializerOptions IndentedOptions { get; } =
+        BuildOptions(writeIndented: true);
 
     /// <summary>
     /// Builds the options.
@@ -38,7 +39,7 @@ public static class YarpJsonConfig
             ReadCommentHandling = JsonCommentHandling.Skip,
             AllowTrailingCommas = true,
             DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-            WriteIndented = writeIndented
+            WriteIndented = writeIndented,
         };
         options.Converters.Add(new JsonStringEnumConverter());
         options.Converters.Add(new VersionConverter());
@@ -49,28 +50,36 @@ public static class YarpJsonConfig
     }
 
     /// <summary>Serialize a route to a PascalCase JSON string.</summary>
-    public static string SerializeRoute(RouteConfig route, bool indented = false)
-        => JsonSerializer.Serialize(route, indented ? IndentedOptions : Options);
+    public static string SerializeRoute(RouteConfig route, bool indented = false) =>
+        JsonSerializer.Serialize(route, indented ? IndentedOptions : Options);
 
     /// <summary>Serialize a cluster to a PascalCase JSON string.</summary>
-    public static string SerializeCluster(ClusterConfig cluster, bool indented = false)
-        => JsonSerializer.Serialize(cluster, indented ? IndentedOptions : Options);
+    public static string SerializeCluster(ClusterConfig cluster, bool indented = false) =>
+        JsonSerializer.Serialize(cluster, indented ? IndentedOptions : Options);
 
     /// <summary>Deserialize a route from a JSON string (comments and trailing commas allowed).</summary>
-    public static RouteConfig? DeserializeRoute(string? json)
-        => string.IsNullOrWhiteSpace(json) ? null : JsonSerializer.Deserialize<RouteConfig>(json, Options);
+    public static RouteConfig? DeserializeRoute(string? json) =>
+        string.IsNullOrWhiteSpace(json)
+            ? null
+            : JsonSerializer.Deserialize<RouteConfig>(json, Options);
 
     /// <summary>Deserialize a cluster from a JSON string (comments and trailing commas allowed).</summary>
-    public static ClusterConfig? DeserializeCluster(string? json)
-        => string.IsNullOrWhiteSpace(json) ? null : JsonSerializer.Deserialize<ClusterConfig>(json, Options);
+    public static ClusterConfig? DeserializeCluster(string? json) =>
+        string.IsNullOrWhiteSpace(json)
+            ? null
+            : JsonSerializer.Deserialize<ClusterConfig>(json, Options);
 
     /// <summary>Deserialize a route from a parsed JSON element.</summary>
-    public static RouteConfig? DeserializeRoute(JsonElement element)
-        => element.ValueKind == JsonValueKind.Undefined ? null : element.Deserialize<RouteConfig>(Options);
+    public static RouteConfig? DeserializeRoute(JsonElement element) =>
+        element.ValueKind == JsonValueKind.Undefined
+            ? null
+            : element.Deserialize<RouteConfig>(Options);
 
     /// <summary>Deserialize a cluster from a parsed JSON element.</summary>
-    public static ClusterConfig? DeserializeCluster(JsonElement element)
-        => element.ValueKind == JsonValueKind.Undefined ? null : element.Deserialize<ClusterConfig>(Options);
+    public static ClusterConfig? DeserializeCluster(JsonElement element) =>
+        element.ValueKind == JsonValueKind.Undefined
+            ? null
+            : element.Deserialize<ClusterConfig>(Options);
 
     /// <summary>
     /// Handles <see cref="Version"/> values written as relaxed strings such as "2" by
@@ -85,10 +94,15 @@ public static class YarpJsonConfig
         /// <param name="typeToConvert">The type to convert.</param>
         /// <param name="options">The options.</param>
         /// <returns>A Version? .</returns>
-        public override Version? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        public override Version? Read(
+            ref Utf8JsonReader reader,
+            Type typeToConvert,
+            JsonSerializerOptions options
+        )
         {
             var raw = reader.GetString();
-            if (string.IsNullOrWhiteSpace(raw)) return null;
+            if (string.IsNullOrWhiteSpace(raw))
+                return null;
             var normalized = raw.Contains('.') ? raw : raw + ".0";
             return Version.TryParse(normalized, out var version) ? version : null;
         }
@@ -99,8 +113,11 @@ public static class YarpJsonConfig
         /// <param name="writer">The writer.</param>
         /// <param name="value">The value.</param>
         /// <param name="options">The options.</param>
-        public override void Write(Utf8JsonWriter writer, Version value, JsonSerializerOptions options)
-            => writer.WriteStringValue(value.ToString());
+        public override void Write(
+            Utf8JsonWriter writer,
+            Version value,
+            JsonSerializerOptions options
+        ) => writer.WriteStringValue(value.ToString());
     }
 
     /// <summary>
@@ -118,15 +135,18 @@ public static class YarpJsonConfig
         /// <summary>Handles <see cref="bool"/> and <see cref="Nullable{Boolean}"/>.</summary>
         /// <param name="typeToConvert">Target type.</param>
         /// <returns>True when the type is supported.</returns>
-        public override bool CanConvert(Type typeToConvert)
-            => typeToConvert == typeof(bool) || typeToConvert == typeof(bool?);
+        public override bool CanConvert(Type typeToConvert) =>
+            typeToConvert == typeof(bool) || typeToConvert == typeof(bool?);
 
         /// <summary>Creates the matching converter.</summary>
         /// <param name="typeToConvert">Target type.</param>
         /// <param name="options">Serializer options.</param>
         /// <returns>A converter instance.</returns>
-        public override JsonConverter CreateConverter(Type typeToConvert, JsonSerializerOptions options)
-            => typeToConvert == typeof(bool?)
+        public override JsonConverter CreateConverter(
+            Type typeToConvert,
+            JsonSerializerOptions options
+        ) =>
+            typeToConvert == typeof(bool?)
                 ? new NullableLenientBooleanConverter()
                 : new LenientBooleanConverter();
 
@@ -145,15 +165,21 @@ public static class YarpJsonConfig
                     return false;
                 case JsonTokenType.String:
                     var raw = reader.GetString();
-                    if (bool.TryParse(raw, out var parsed)) return parsed;
-                    if (string.Equals(raw, "1", StringComparison.Ordinal)) return true;
-                    if (string.Equals(raw, "0", StringComparison.Ordinal)) return false;
+                    if (bool.TryParse(raw, out var parsed))
+                        return parsed;
+                    if (string.Equals(raw, "1", StringComparison.Ordinal))
+                        return true;
+                    if (string.Equals(raw, "0", StringComparison.Ordinal))
+                        return false;
                     throw new JsonException(
-                        $"Cannot convert string '{raw}' to boolean. Use true/false, or omit the property to keep the default.");
+                        $"Cannot convert string '{raw}' to boolean. Use true/false, or omit the property to keep the default."
+                    );
                 case JsonTokenType.Number:
                     return reader.GetInt32() != 0;
                 default:
-                    throw new JsonException($"Cannot convert token '{reader.TokenType}' to boolean.");
+                    throw new JsonException(
+                        $"Cannot convert token '{reader.TokenType}' to boolean."
+                    );
             }
         }
 
@@ -165,15 +191,21 @@ public static class YarpJsonConfig
             /// <param name="typeToConvert">Target type.</param>
             /// <param name="options">Options.</param>
             /// <returns>The boolean.</returns>
-            public override bool Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
-                => Parse(ref reader);
+            public override bool Read(
+                ref Utf8JsonReader reader,
+                Type typeToConvert,
+                JsonSerializerOptions options
+            ) => Parse(ref reader);
 
             /// <summary>Writes a boolean.</summary>
             /// <param name="writer">Writer.</param>
             /// <param name="value">Value.</param>
             /// <param name="options">Options.</param>
-            public override void Write(Utf8JsonWriter writer, bool value, JsonSerializerOptions options)
-                => writer.WriteBooleanValue(value);
+            public override void Write(
+                Utf8JsonWriter writer,
+                bool value,
+                JsonSerializerOptions options
+            ) => writer.WriteBooleanValue(value);
         }
 
         /// <summary>Nullable boolean converter: blank means "not set".</summary>
@@ -187,15 +219,22 @@ public static class YarpJsonConfig
             /// <param name="typeToConvert">Target type.</param>
             /// <param name="options">Options.</param>
             /// <returns>The boolean, or null when unspecified.</returns>
-            public override bool? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+            public override bool? Read(
+                ref Utf8JsonReader reader,
+                Type typeToConvert,
+                JsonSerializerOptions options
+            )
             {
-                if (reader.TokenType == JsonTokenType.Null) return null;
+                if (reader.TokenType == JsonTokenType.Null)
+                    return null;
 
                 if (reader.TokenType == JsonTokenType.String)
                 {
                     var raw = reader.GetString();
-                    if (string.IsNullOrWhiteSpace(raw)) return null;
-                    if (string.Equals(raw, "null", StringComparison.OrdinalIgnoreCase)) return null;
+                    if (string.IsNullOrWhiteSpace(raw))
+                        return null;
+                    if (string.Equals(raw, "null", StringComparison.OrdinalIgnoreCase))
+                        return null;
                 }
 
                 return Parse(ref reader);
@@ -205,10 +244,16 @@ public static class YarpJsonConfig
             /// <param name="writer">Writer.</param>
             /// <param name="value">Value.</param>
             /// <param name="options">Options.</param>
-            public override void Write(Utf8JsonWriter writer, bool? value, JsonSerializerOptions options)
+            public override void Write(
+                Utf8JsonWriter writer,
+                bool? value,
+                JsonSerializerOptions options
+            )
             {
-                if (value.HasValue) writer.WriteBooleanValue(value.Value);
-                else writer.WriteNullValue();
+                if (value.HasValue)
+                    writer.WriteBooleanValue(value.Value);
+                else
+                    writer.WriteNullValue();
             }
         }
     }
@@ -220,21 +265,26 @@ public static class YarpJsonConfig
     /// </summary>
     private sealed class LenientTimeSpanConverterFactory : JsonConverterFactory
     {
-        private static readonly Regex ShortForm =
-            new(@"^(\d+(?:\.\d+)?)\s*([smhd]?)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        private static readonly Regex ShortForm = new(
+            @"^(\d+(?:\.\d+)?)\s*([smhd]?)$",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+        );
 
         /// <summary>Handles <see cref="TimeSpan"/> and <see cref="Nullable{TimeSpan}"/>.</summary>
         /// <param name="typeToConvert">Target type.</param>
         /// <returns>True when the type is supported.</returns>
-        public override bool CanConvert(Type typeToConvert)
-            => typeToConvert == typeof(TimeSpan) || typeToConvert == typeof(TimeSpan?);
+        public override bool CanConvert(Type typeToConvert) =>
+            typeToConvert == typeof(TimeSpan) || typeToConvert == typeof(TimeSpan?);
 
         /// <summary>Creates the matching converter.</summary>
         /// <param name="typeToConvert">Target type.</param>
         /// <param name="options">Serializer options.</param>
         /// <returns>A converter instance.</returns>
-        public override JsonConverter CreateConverter(Type typeToConvert, JsonSerializerOptions options)
-            => typeToConvert == typeof(TimeSpan?)
+        public override JsonConverter CreateConverter(
+            Type typeToConvert,
+            JsonSerializerOptions options
+        ) =>
+            typeToConvert == typeof(TimeSpan?)
                 ? new NullableLenientTimeSpanConverter()
                 : new LenientTimeSpanConverter();
 
@@ -258,11 +308,12 @@ public static class YarpJsonConfig
                     "m" => TimeSpan.FromMinutes(amount),
                     "h" => TimeSpan.FromHours(amount),
                     "d" => TimeSpan.FromDays(amount),
-                    _ => TimeSpan.FromSeconds(amount)
+                    _ => TimeSpan.FromSeconds(amount),
                 };
             }
 
-            if (TimeSpan.TryParse(text, CultureInfo.InvariantCulture, out var span)) return span;
+            if (TimeSpan.TryParse(text, CultureInfo.InvariantCulture, out var span))
+                return span;
 
             throw new JsonException($"Cannot convert '{raw}' to a duration. Use 00:00:30 or 30s.");
         }
@@ -275,20 +326,31 @@ public static class YarpJsonConfig
             /// <param name="typeToConvert">Target type.</param>
             /// <param name="options">Options.</param>
             /// <returns>The duration.</returns>
-            public override TimeSpan Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+            public override TimeSpan Read(
+                ref Utf8JsonReader reader,
+                Type typeToConvert,
+                JsonSerializerOptions options
+            )
             {
-                if (reader.TokenType == JsonTokenType.String) return Parse(reader.GetString()!);
+                if (reader.TokenType == JsonTokenType.String)
+                    return Parse(reader.GetString()!);
                 // A bare number is read as seconds, matching Parse("30").
-                if (reader.TokenType == JsonTokenType.Number) return TimeSpan.FromSeconds(reader.GetDouble());
-                throw new JsonException($"Cannot convert token '{reader.TokenType}' to a duration.");
+                if (reader.TokenType == JsonTokenType.Number)
+                    return TimeSpan.FromSeconds(reader.GetDouble());
+                throw new JsonException(
+                    $"Cannot convert token '{reader.TokenType}' to a duration."
+                );
             }
 
             /// <summary>Writes a duration in round-trip format.</summary>
             /// <param name="writer">Writer.</param>
             /// <param name="value">Value.</param>
             /// <param name="options">Options.</param>
-            public override void Write(Utf8JsonWriter writer, TimeSpan value, JsonSerializerOptions options)
-                => writer.WriteStringValue(value.ToString("c", CultureInfo.InvariantCulture));
+            public override void Write(
+                Utf8JsonWriter writer,
+                TimeSpan value,
+                JsonSerializerOptions options
+            ) => writer.WriteStringValue(value.ToString("c", CultureInfo.InvariantCulture));
         }
 
         /// <summary>Nullable duration converter: blank means "not set".</summary>
@@ -302,15 +364,24 @@ public static class YarpJsonConfig
             /// <param name="typeToConvert">Target type.</param>
             /// <param name="options">Options.</param>
             /// <returns>The duration, or null when unspecified.</returns>
-            public override TimeSpan? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+            public override TimeSpan? Read(
+                ref Utf8JsonReader reader,
+                Type typeToConvert,
+                JsonSerializerOptions options
+            )
             {
-                if (reader.TokenType == JsonTokenType.Null) return null;
-                if (reader.TokenType == JsonTokenType.Number) return TimeSpan.FromSeconds(reader.GetDouble());
+                if (reader.TokenType == JsonTokenType.Null)
+                    return null;
+                if (reader.TokenType == JsonTokenType.Number)
+                    return TimeSpan.FromSeconds(reader.GetDouble());
                 if (reader.TokenType != JsonTokenType.String)
-                    throw new JsonException($"Cannot convert token '{reader.TokenType}' to a duration.");
+                    throw new JsonException(
+                        $"Cannot convert token '{reader.TokenType}' to a duration."
+                    );
 
                 var raw = reader.GetString();
-                if (string.IsNullOrWhiteSpace(raw)) return null;
+                if (string.IsNullOrWhiteSpace(raw))
+                    return null;
                 return Parse(raw);
             }
 
@@ -318,10 +389,18 @@ public static class YarpJsonConfig
             /// <param name="writer">Writer.</param>
             /// <param name="value">Value.</param>
             /// <param name="options">Options.</param>
-            public override void Write(Utf8JsonWriter writer, TimeSpan? value, JsonSerializerOptions options)
+            public override void Write(
+                Utf8JsonWriter writer,
+                TimeSpan? value,
+                JsonSerializerOptions options
+            )
             {
-                if (value.HasValue) writer.WriteStringValue(value.Value.ToString("c", CultureInfo.InvariantCulture));
-                else writer.WriteNullValue();
+                if (value.HasValue)
+                    writer.WriteStringValue(
+                        value.Value.ToString("c", CultureInfo.InvariantCulture)
+                    );
+                else
+                    writer.WriteNullValue();
             }
         }
     }
@@ -342,16 +421,24 @@ public static class YarpJsonConfig
         /// <param name="typeToConvert">The type to convert.</param>
         /// <param name="options">The options.</param>
         /// <returns>A string? .</returns>
-        public override string? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        public override string? Read(
+            ref Utf8JsonReader reader,
+            Type typeToConvert,
+            JsonSerializerOptions options
+        )
         {
             return reader.TokenType switch
             {
                 JsonTokenType.String => reader.GetString(),
                 JsonTokenType.True => "true",
                 JsonTokenType.False => "false",
-                JsonTokenType.Number => reader.TryGetInt64(out var l) ? l.ToString() : reader.GetDouble().ToString(),
+                JsonTokenType.Number => reader.TryGetInt64(out var l)
+                    ? l.ToString()
+                    : reader.GetDouble().ToString(),
                 JsonTokenType.Null => null,
-                _ => throw new JsonException($"Cannot convert token '{reader.TokenType}' to string.")
+                _ => throw new JsonException(
+                    $"Cannot convert token '{reader.TokenType}' to string."
+                ),
             };
         }
 
@@ -361,7 +448,10 @@ public static class YarpJsonConfig
         /// <param name="writer">The writer.</param>
         /// <param name="value">The value.</param>
         /// <param name="options">The options.</param>
-        public override void Write(Utf8JsonWriter writer, string value, JsonSerializerOptions options)
-            => writer.WriteStringValue(value);
+        public override void Write(
+            Utf8JsonWriter writer,
+            string value,
+            JsonSerializerOptions options
+        ) => writer.WriteStringValue(value);
     }
 }

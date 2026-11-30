@@ -6,13 +6,16 @@ namespace Aneiang.Yarp.Dashboard.Infrastructure.Deployment;
 public sealed class DeploymentRestartState
 {
     private readonly object _lock = new();
-    private readonly Dictionary<string, RestartRequiredReason> _reasons = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, RestartRequiredReason> _reasons = new(
+        StringComparer.OrdinalIgnoreCase
+    );
 
     public bool IsRestartRequired
     {
         get
         {
-            lock (_lock) return _reasons.Count > 0;
+            lock (_lock)
+                return _reasons.Count > 0;
         }
     }
 
@@ -20,10 +23,7 @@ public sealed class DeploymentRestartState
     {
         lock (_lock)
         {
-            return _reasons.Values
-                .OrderByDescending(r => r.DetectedAt)
-                .ToList()
-                .AsReadOnly();
+            return _reasons.Values.OrderByDescending(r => r.DetectedAt).ToList().AsReadOnly();
         }
     }
 
@@ -37,7 +37,7 @@ public sealed class DeploymentRestartState
                 Title = title,
                 Message = message,
                 ConfigPath = configPath,
-                DetectedAt = DateTime.Now
+                DetectedAt = DateTime.Now,
             };
         }
     }

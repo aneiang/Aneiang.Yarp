@@ -1,7 +1,7 @@
 using Aneiang.Yarp.Infrastructure.State;
 using Aneiang.Yarp.Models;
-using Aneiang.Yarp.Services;
 using Aneiang.Yarp.Plugins;
+using Aneiang.Yarp.Services;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
@@ -14,7 +14,8 @@ namespace Aneiang.Yarp.Plugins.CircuitBreaker.Services;
 public sealed class CircuitBreakerWarmupService(
     GatewayPluginExecutionPlanProvider planProvider,
     ICircuitStateStore stateStore,
-    ILogger<CircuitBreakerWarmupService> logger) : IHostedService, IPluginRuntimeResource
+    ILogger<CircuitBreakerWarmupService> logger
+) : IHostedService, IPluginRuntimeResource
 {
     private int _running;
     private DateTimeOffset? _startedAt;
@@ -24,11 +25,11 @@ public sealed class CircuitBreakerWarmupService(
     public string ResourceId => "circuit-breaker-warmup";
     public string ResourceType => "state-warmup";
 
-    public Task StartAsync(CancellationToken cancellationToken)
-        => StartResourceAsync(cancellationToken).AsTask();
+    public Task StartAsync(CancellationToken cancellationToken) =>
+        StartResourceAsync(cancellationToken).AsTask();
 
-    public Task StopAsync(CancellationToken cancellationToken)
-        => StopResourceAsync(cancellationToken).AsTask();
+    public Task StopAsync(CancellationToken cancellationToken) =>
+        StopResourceAsync(cancellationToken).AsTask();
 
     public async ValueTask StartResourceAsync(CancellationToken cancellationToken)
     {
@@ -42,7 +43,10 @@ public sealed class CircuitBreakerWarmupService(
             _startedAt = DateTimeOffset.UtcNow;
             _stoppedAt = null;
             Interlocked.Exchange(ref _running, 1);
-            logger.LogInformation("Circuit breaker warm-up completed for {Count} clusters", configs.Count);
+            logger.LogInformation(
+                "Circuit breaker warm-up completed for {Count} clusters",
+                configs.Count
+            );
         }
         catch (Exception ex)
         {
@@ -61,22 +65,27 @@ public sealed class CircuitBreakerWarmupService(
         return ValueTask.CompletedTask;
     }
 
-    public ValueTask<PluginRuntimeResourceSnapshot> CheckHealthAsync(CancellationToken cancellationToken = default)
+    public ValueTask<PluginRuntimeResourceSnapshot> CheckHealthAsync(
+        CancellationToken cancellationToken = default
+    )
     {
         var running = Volatile.Read(ref _running) == 1;
         var snapshot = new PluginRuntimeResourceSnapshot(
             ResourceId,
             ResourceType,
             Running: running,
-            Health: running ? PluginResourceHealthStatus.Healthy : PluginResourceHealthStatus.Stopped,
+            Health: running
+                ? PluginResourceHealthStatus.Healthy
+                : PluginResourceHealthStatus.Stopped,
             StartedAt: _startedAt,
             StoppedAt: _stoppedAt,
             Message: null,
             Statistics: new Dictionary<string, long>
             {
                 ["clusterCount"] = planProvider.Current.CircuitBreakerByCluster.Count,
-                ["memoryBytes"] = stateStore.Count * 1024L
-            });
+                ["memoryBytes"] = stateStore.Count * 1024L,
+            }
+        );
         return ValueTask.FromResult(snapshot);
     }
 }

@@ -10,34 +10,23 @@ namespace Aneiang.Yarp.Services;
 /// Smooth weighted round-robin load balancing, built for staged rollouts (canary / blue-green).
 /// </summary>
 /// <remarks>
-/// <para>
-/// YARP's built-in <c>PowerOfTwoChoices</c> also reads a weight, but it uses it only as a tie-break
-/// between two randomly sampled destinations — the resulting split is approximate and drifts from
-/// request to request. For a canary you want the opposite: a <em>stated</em> ratio that actually
-/// holds, so "10% of traffic on v2" is 10 of every 100 requests and not "roughly 10%, give or take".
-/// </para>
-/// <para>
-/// This policy implements nginx-style smooth weighted round-robin. Over one full cycle each
-/// destination is selected exactly <c>weight / sum(weights)</c> of the time, and the picks are
-/// interleaved rather than bunched. State is per cluster and is rebuilt whenever the destination
-/// set, a destination's weight, or the cluster's weight configuration changes — so moving a
-/// rollout from 10% to 30% takes effect on the next request, not on the next restart.
-/// </para>
-/// <para>Configuration, all optional and read from cluster metadata:</para>
+/// Implements nginx-style smooth weighted round-robin: over a full cycle each destination is
+/// selected <c>weight / sum(weights)</c> of the time, with picks interleaved. Unlike YARP's
+/// <c>PowerOfTwoChoices</c>, the ratio is exact rather than a statistical tie-break — required for
+/// canary splits. State is per cluster and rebuilds when destinations or weights change, so a
+/// rollout adjustment takes effect on the next request.
+///
+/// All settings are optional and read from cluster metadata:
 /// <list type="table">
-/// <item><term>Weighted.WeightKey</term><description>Destination metadata key holding the weight. Default <c>Weight</c>.</description></item>
-/// <item><term>Weighted.DefaultWeight</term><description>Weight for destinations without one. Default <c>1</c>.</description></item>
-/// <item><term>Weighted.HeaderName</term><description>Request header that pins a caller to one destination. Default <c>X-Gateway-Canary</c>.</description></item>
+/// <item><term>Weighted.WeightKey</term><description>Metadata key holding the weight. Default <c>Weight</c>.</description></item>
+/// <item><term>Weighted.DefaultWeight</term><description>Weight when absent. Default <c>1</c>.</description></item>
+/// <item><term>Weighted.HeaderName</term><description>Header that pins a caller to one destination. Default <c>X-Gateway-Canary</c>.</description></item>
 /// <item><term>Weighted.TagKey</term><description>Destination metadata key matched against that header. Default <c>Tag</c>.</description></item>
 /// </list>
-/// <para>
-/// The pin header accepts either a destination id (<c>d2</c>) or a tag (<c>v2</c>). It exists so a
-/// rollout can be checked by a human before any real traffic is shifted — the classic sequence is
-/// "pin yourself, verify, then move the weights".
-/// </para>
-/// <para>A weight of <c>0</c> means "registered but not receiving traffic", which is how a canary is
-/// parked. When every destination weighs zero the policy falls back to the first available one
-/// rather than throwing: a broken weight table must not turn into a 503 storm.</para>
+///
+/// The pin header accepts a destination id (<c>d2</c>) or a tag (<c>v2</c>), so a rollout can be
+/// checked manually before traffic moves. Weight <c>0</c> parks a canary (registered, no traffic);
+/// if all weights are zero the policy uses the first available destination instead of failing.
 /// </remarks>
 public sealed class WeightedLoadBalancingPolicy : ILoadBalancingPolicy
 {
@@ -71,8 +60,9 @@ public sealed class WeightedLoadBalancingPolicy : ILoadBalancingPolicy
     /// <summary>Weights are clamped here so the accumulator can never overflow.</summary>
     private const int MaxWeight = 1_000_000;
 
-    private readonly ConcurrentDictionary<string, ClusterSelectionState> _states =
-        new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, ClusterSelectionState> _states = new(
+        StringComparer.Ordinal
+    );
 
     /// <inheritdoc />
     public string Name => PolicyName;
@@ -81,7 +71,8 @@ public sealed class WeightedLoadBalancingPolicy : ILoadBalancingPolicy
     public DestinationState? PickDestination(
         HttpContext context,
         ClusterState cluster,
-        IReadOnlyList<DestinationState> availableDestinations)
+        IReadOnlyList<DestinationState> availableDestinations
+    )
     {
         var count = availableDestinations.Count;
         if (count == 0)
@@ -96,8 +87,10 @@ public sealed class WeightedLoadBalancingPolicy : ILoadBalancingPolicy
 
         // A pinned caller bypasses the weights entirely. Checked first so a rollout can be verified
         // by name before any percentage moves, and so a bad pin value costs one header lookup only.
-        if (TryReadPinnedTarget(context, headerName, out var pinned)
-            && FindPinned(availableDestinations, pinned, tagKey) is { } target)
+        if (
+            TryReadPinnedTarget(context, headerName, out var pinned)
+            && FindPinned(availableDestinations, pinned, tagKey) is { } target
+        )
         {
             return target;
         }
@@ -177,7 +170,8 @@ public sealed class WeightedLoadBalancingPolicy : ILoadBalancingPolicy
         ClusterSelectionState state,
         IReadOnlyList<DestinationState> destinations,
         string weightKey,
-        int defaultWeight)
+        int defaultWeight
+    )
     {
         var count = destinations.Count;
         if (Matches(state, destinations, count, weightKey, defaultWeight))
@@ -203,8 +197,13 @@ public sealed class WeightedLoadBalancingPolicy : ILoadBalancingPolicy
             state.Ids[i] = destination.DestinationId;
 
             var metadata = destination.Model?.Config?.Metadata;
-            var raw = metadata is not null && metadata.TryGetValue(weightKey, out var value) ? value : null;
-            state.Weights[i] = string.IsNullOrWhiteSpace(raw) ? defaultWeight : ParseWeight(raw, defaultWeight);
+            var raw =
+                metadata is not null && metadata.TryGetValue(weightKey, out var value)
+                    ? value
+                    : null;
+            state.Weights[i] = string.IsNullOrWhiteSpace(raw)
+                ? defaultWeight
+                : ParseWeight(raw, defaultWeight);
             state.Current[i] = 0;
         }
 
@@ -218,11 +217,14 @@ public sealed class WeightedLoadBalancingPolicy : ILoadBalancingPolicy
         IReadOnlyList<DestinationState> destinations,
         int count,
         string weightKey,
-        int defaultWeight)
+        int defaultWeight
+    )
     {
-        if (state.Count != count
+        if (
+            state.Count != count
             || state.DefaultWeight != defaultWeight
-            || !string.Equals(state.WeightKey, weightKey, StringComparison.Ordinal))
+            || !string.Equals(state.WeightKey, weightKey, StringComparison.Ordinal)
+        )
         {
             return false;
         }
@@ -230,8 +232,10 @@ public sealed class WeightedLoadBalancingPolicy : ILoadBalancingPolicy
         for (var i = 0; i < count; i++)
         {
             var destination = destinations[i];
-            if (!ReferenceEquals(state.Models[i], destination.Model)
-                || !string.Equals(state.Ids[i], destination.DestinationId, StringComparison.Ordinal))
+            if (
+                !ReferenceEquals(state.Models[i], destination.Model)
+                || !string.Equals(state.Ids[i], destination.DestinationId, StringComparison.Ordinal)
+            )
             {
                 return false;
             }
@@ -240,7 +244,11 @@ public sealed class WeightedLoadBalancingPolicy : ILoadBalancingPolicy
         return true;
     }
 
-    private static bool TryReadPinnedTarget(HttpContext context, string headerName, out string value)
+    private static bool TryReadPinnedTarget(
+        HttpContext context,
+        string headerName,
+        out string value
+    )
     {
         if (context.Request.Headers.TryGetValue(headerName, out var raw) && raw.Count > 0)
         {
@@ -259,22 +267,31 @@ public sealed class WeightedLoadBalancingPolicy : ILoadBalancingPolicy
     private static DestinationState? FindPinned(
         IReadOnlyList<DestinationState> destinations,
         string value,
-        string tagKey)
+        string tagKey
+    )
     {
         // Destination id first: "X-Gateway-Canary: d2" is the fastest way for an operator to say
         // "this exact node", and it does not depend on anyone remembering to tag the node.
         for (var i = 0; i < destinations.Count; i++)
         {
-            if (string.Equals(destinations[i].DestinationId, value, StringComparison.OrdinalIgnoreCase))
+            if (
+                string.Equals(
+                    destinations[i].DestinationId,
+                    value,
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
                 return destinations[i];
         }
 
         for (var i = 0; i < destinations.Count; i++)
         {
             var metadata = destinations[i].Model?.Config?.Metadata;
-            if (metadata is not null
+            if (
+                metadata is not null
                 && metadata.TryGetValue(tagKey, out var tag)
-                && string.Equals(tag, value, StringComparison.OrdinalIgnoreCase))
+                && string.Equals(tag, value, StringComparison.OrdinalIgnoreCase)
+            )
             {
                 return destinations[i];
             }
@@ -285,7 +302,11 @@ public sealed class WeightedLoadBalancingPolicy : ILoadBalancingPolicy
 
     private static string? ReadMetadata(IReadOnlyDictionary<string, string>? metadata, string key)
     {
-        if (metadata is null || !metadata.TryGetValue(key, out var value) || string.IsNullOrWhiteSpace(value))
+        if (
+            metadata is null
+            || !metadata.TryGetValue(key, out var value)
+            || string.IsNullOrWhiteSpace(value)
+        )
             return null;
 
         return value.Trim();

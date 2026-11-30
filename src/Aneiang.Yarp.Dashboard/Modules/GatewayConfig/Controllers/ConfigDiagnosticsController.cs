@@ -21,7 +21,10 @@ public class ConfigDiagnosticsController : ControllerBase
     private readonly IConfigurationValidator _validator;
     private readonly IGatewayPolicyCatalog _policies;
 
-    public ConfigDiagnosticsController(IConfigurationValidator validator, IGatewayPolicyCatalog policies)
+    public ConfigDiagnosticsController(
+        IConfigurationValidator validator,
+        IGatewayPolicyCatalog policies
+    )
     {
         _validator = validator;
         _policies = policies;
@@ -38,11 +41,15 @@ public class ConfigDiagnosticsController : ControllerBase
             return BadRequest(new { code = 400, message = "Body must be an object" });
 
         var kind = body.TryGetProperty("kind", out var kindProp) ? kindProp.GetString() : null;
-        if (!body.TryGetProperty("config", out var configElement) || configElement.ValueKind != JsonValueKind.Object)
+        if (
+            !body.TryGetProperty("config", out var configElement)
+            || configElement.ValueKind != JsonValueKind.Object
+        )
             return BadRequest(new { code = 400, message = "config is required" });
 
-        var createCluster = body.TryGetProperty("clusterWillBeCreated", out var createProp)
-                            && createProp.ValueKind == JsonValueKind.True;
+        var createCluster =
+            body.TryGetProperty("clusterWillBeCreated", out var createProp)
+            && createProp.ValueKind == JsonValueKind.True;
 
         try
         {
@@ -50,7 +57,9 @@ public class ConfigDiagnosticsController : ControllerBase
             {
                 var route = YarpJsonConfig.DeserializeRoute(configElement);
                 if (route == null)
-                    return BadRequest(new { code = 400, message = "Route configuration is required" });
+                    return BadRequest(
+                        new { code = 400, message = "Route configuration is required" }
+                    );
 
                 var report = await _validator.ValidateRouteAsync(route, createCluster);
                 return Ok(new { code = 200, data = report });
@@ -60,7 +69,9 @@ public class ConfigDiagnosticsController : ControllerBase
             {
                 var cluster = YarpJsonConfig.DeserializeCluster(configElement);
                 if (cluster == null)
-                    return BadRequest(new { code = 400, message = "Cluster configuration is required" });
+                    return BadRequest(
+                        new { code = 400, message = "Cluster configuration is required" }
+                    );
 
                 var report = await _validator.ValidateClusterAsync(cluster);
                 return Ok(new { code = 200, data = report });
@@ -72,11 +83,15 @@ public class ConfigDiagnosticsController : ControllerBase
         {
             // A parse failure is a finding, not a transport error: report it the same way
             // so the form can highlight the offending property instead of a raw 400.
-            var field = string.IsNullOrWhiteSpace(ex.Path) ? "config" : ex.Path!.TrimStart('$', '.');
-            var report = ConfigValidationReport.From(new[]
-            {
-                new ConfigValidationIssue(nameof(ValidationSeverity.Error), field, ex.Message)
-            });
+            var field = string.IsNullOrWhiteSpace(ex.Path)
+                ? "config"
+                : ex.Path!.TrimStart('$', '.');
+            var report = ConfigValidationReport.From(
+                new[]
+                {
+                    new ConfigValidationIssue(nameof(ValidationSeverity.Error), field, ex.Message),
+                }
+            );
             return Ok(new { code = 200, data = report });
         }
     }
@@ -97,24 +112,33 @@ public class ConfigDiagnosticsController : ControllerBase
     [HttpGet("policies")]
     public IActionResult GetPolicies()
     {
-        List<object> Map(GatewayPolicyKind kind) => _policies.GetPolicies(kind)
-            .Select(p => (object)new { name = p.Name, description = p.Description, builtIn = p.BuiltIn })
-            .ToList();
+        List<object> Map(GatewayPolicyKind kind) =>
+            _policies
+                .GetPolicies(kind)
+                .Select(p =>
+                    (object)
+                        new
+                        {
+                            name = p.Name,
+                            description = p.Description,
+                            builtIn = p.BuiltIn,
+                        }
+                )
+                .ToList();
 
-        return Ok(new
-        {
-            code = 200,
-            data = new
+        return Ok(
+            new
             {
-                authorization = Map(GatewayPolicyKind.Authorization),
-                cors = Map(GatewayPolicyKind.Cors),
-                rateLimiter = Map(GatewayPolicyKind.RateLimiter),
-                outputCache = Map(GatewayPolicyKind.OutputCache)
-            },
-            meta = new
-            {
-                unverifiable = new[] { "rateLimiter", "outputCache" }
+                code = 200,
+                data = new
+                {
+                    authorization = Map(GatewayPolicyKind.Authorization),
+                    cors = Map(GatewayPolicyKind.Cors),
+                    rateLimiter = Map(GatewayPolicyKind.RateLimiter),
+                    outputCache = Map(GatewayPolicyKind.OutputCache),
+                },
+                meta = new { unverifiable = new[] { "rateLimiter", "outputCache" } },
             }
-        });
+        );
     }
 }

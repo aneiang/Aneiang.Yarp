@@ -19,7 +19,8 @@ public sealed class LogSampler : ILogSampler
     public bool ShouldSample()
     {
         var settings = _runtimeSettings.Current;
-        if (!settings.SamplingEnabled || settings.SamplingRate >= 1.0) return true;
+        if (!settings.SamplingEnabled || settings.SamplingRate >= 1.0)
+            return true;
         return ThreadRandom.Value!.NextDouble() <= settings.SamplingRate;
     }
 }

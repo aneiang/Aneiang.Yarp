@@ -16,14 +16,15 @@ internal static class GrpcGatewayRegistryMapper
     {
         var routeName = BuildRouteName(request);
         var clusterName = BuildClusterName(request);
-        var destinations = request.Destinations
-            .Where(d => !string.IsNullOrWhiteSpace(d.Address))
+        var destinations = request
+            .Destinations.Where(d => !string.IsNullOrWhiteSpace(d.Address))
             .ToList();
 
         // Normalize paths
-        var paths = request.Paths.Count > 0
-            ? request.Paths.Select(NormalizeMatchPath).ToList()
-            : new List<string> { "/{**catch-all}" };
+        var paths =
+            request.Paths.Count > 0
+                ? request.Paths.Select(NormalizeMatchPath).ToList()
+                : new List<string> { "/{**catch-all}" };
 
         // Primary destination address (first valid)
         var primaryAddress = destinations.FirstOrDefault()?.Address ?? string.Empty;
@@ -32,19 +33,19 @@ internal static class GrpcGatewayRegistryMapper
         var routeRequests = new List<RegisterRouteRequest>();
         for (int i = 0; i < paths.Count; i++)
         {
-            var pathRouteName = paths.Count > 1
-                ? $"{routeName}-path{i}"
-                : routeName;
+            var pathRouteName = paths.Count > 1 ? $"{routeName}-path{i}" : routeName;
 
-            routeRequests.Add(new RegisterRouteRequest
-            {
-                RouteName = pathRouteName,
-                ClusterName = clusterName,
-                MatchPath = paths[i],
-                DestinationAddress = primaryAddress,
-                Order = int.MaxValue,
-                UseIpIsolation = false
-            });
+            routeRequests.Add(
+                new RegisterRouteRequest
+                {
+                    RouteName = pathRouteName,
+                    ClusterName = clusterName,
+                    MatchPath = paths[i],
+                    DestinationAddress = primaryAddress,
+                    Order = int.MaxValue,
+                    UseIpIsolation = false,
+                }
+            );
         }
 
         return routeRequests;
@@ -98,7 +99,7 @@ internal static class GrpcGatewayRegistryMapper
             LoadBalancingPolicy.Random => LoadBalancingPolicies.Random,
             LoadBalancingPolicy.LeastRequests => LoadBalancingPolicies.LeastRequests,
             LoadBalancingPolicy.PowerOfTwoChoices => LoadBalancingPolicies.PowerOfTwoChoices,
-            _ => LoadBalancingPolicies.RoundRobin
+            _ => LoadBalancingPolicies.RoundRobin,
         };
     }
 
@@ -111,8 +112,10 @@ internal static class GrpcGatewayRegistryMapper
         if (!trimmed.StartsWith('/'))
             trimmed = "/" + trimmed;
 
-        if (!trimmed.Contains("{**catch-all}", StringComparison.OrdinalIgnoreCase) &&
-            !trimmed.Contains("{**catchAll}", StringComparison.OrdinalIgnoreCase))
+        if (
+            !trimmed.Contains("{**catch-all}", StringComparison.OrdinalIgnoreCase)
+            && !trimmed.Contains("{**catchAll}", StringComparison.OrdinalIgnoreCase)
+        )
         {
             trimmed = trimmed.TrimEnd('/') + "/{**catch-all}";
         }
@@ -129,7 +132,8 @@ internal static class GrpcGatewayRegistryMapper
                 "gRPC registration for service {ServiceId}: {PathCount} paths → {RouteCount} routes",
                 BuildRouteName(request),
                 request.Paths.Count,
-                request.Paths.Count);
+                request.Paths.Count
+            );
         }
 
         if (request.Destinations.Count > 1)
@@ -137,7 +141,8 @@ internal static class GrpcGatewayRegistryMapper
             logger.LogDebug(
                 "gRPC registration for service {ServiceId}: {DestinationCount} destinations added to cluster",
                 BuildRouteName(request),
-                request.Destinations.Count);
+                request.Destinations.Count
+            );
         }
     }
 }

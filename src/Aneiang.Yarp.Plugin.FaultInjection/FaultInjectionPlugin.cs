@@ -28,14 +28,24 @@ public sealed class FaultInjectionPlugin : IGatewayPlugin
     public string Version => "1.0";
 
     /// <inheritdoc />
-    public PluginManifest Manifest => new(
-        PluginId, DisplayName, Version,
-        [PluginScope.Route],
-        [PluginCapability.ProxyPipeline],
-        640,
-        new PluginResourceRequirements(RequestMiddleware: true),
-        [new PluginSchemaReference(1, "builtin://plugins/fault-injection/schemas/config-v1.json", Schema)],
-        "Injects latency or failures into a route on purpose, for drills and resilience testing.");
+    public PluginManifest Manifest =>
+        new(
+            PluginId,
+            DisplayName,
+            Version,
+            [PluginScope.Route],
+            [PluginCapability.ProxyPipeline],
+            640,
+            new PluginResourceRequirements(RequestMiddleware: true),
+            [
+                new PluginSchemaReference(
+                    1,
+                    "builtin://plugins/fault-injection/schemas/config-v1.json",
+                    Schema
+                ),
+            ],
+            "Injects latency or failures into a route on purpose, for drills and resilience testing."
+        );
 
     /// <inheritdoc />
     public void ConfigureServices(IServiceCollection services, object? pluginOptions = null) { }
@@ -44,8 +54,8 @@ public sealed class FaultInjectionPlugin : IGatewayPlugin
     public void ConfigureMiddleware(IApplicationBuilder app) { }
 
     /// <inheritdoc />
-    public void ConfigureProxyPipeline(IReverseProxyApplicationBuilder proxyPipeline)
-        => proxyPipeline.UseMiddleware<FaultInjectionMiddleware>();
+    public void ConfigureProxyPipeline(IReverseProxyApplicationBuilder proxyPipeline) =>
+        proxyPipeline.UseMiddleware<FaultInjectionMiddleware>();
 
     /// <inheritdoc />
     public void ConfigureDashboard(IPluginDashboardBuilder builder) { }

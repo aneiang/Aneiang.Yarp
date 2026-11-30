@@ -1,5 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-
   <PropertyGroup>
     <!--
       A `dotnet new` template package. Nothing here is compiled: the content folder is shipped
@@ -34,5 +33,4 @@
     <Content Include="content\**\*" Exclude="content\**\bin\**;content\**\obj\**" />
     <None Include="README.md" Pack="true" PackagePath="/" />
   </ItemGroup>
-
 </Project>

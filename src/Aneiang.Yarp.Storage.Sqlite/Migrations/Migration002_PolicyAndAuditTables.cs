@@ -10,8 +10,15 @@ internal sealed class Migration002_PolicyAndAuditTables : ISchemaMigration
     public string Id => "002_policy_audit_tables";
     public string Description => "Create policy, audit log, config history and WAF settings tables";
 
-    public Task UpAsync(SqliteConnection conn, SqliteTransaction transaction, CancellationToken ct)
-        => ExecuteAsync(conn, transaction, """
+    public Task UpAsync(
+        SqliteConnection conn,
+        SqliteTransaction transaction,
+        CancellationToken ct
+    ) =>
+        ExecuteAsync(
+            conn,
+            transaction,
+            """
             CREATE TABLE IF NOT EXISTS gateway_policies (
                 policy_id TEXT PRIMARY KEY,
                 policy_type TEXT NOT NULL DEFAULT 'route',
@@ -74,5 +81,7 @@ internal sealed class Migration002_PolicyAndAuditTables : ISchemaMigration
                 extra_script_sources TEXT,
                 updated_at TEXT NOT NULL
             );
-            """, ct);
+            """,
+            ct
+        );
 }

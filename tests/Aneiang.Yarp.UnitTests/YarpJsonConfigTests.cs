@@ -16,13 +16,15 @@ public class YarpJsonConfigTests
     [Fact]
     public void DeserializeCluster_EmptyStringBoolean_BecomesNull()
     {
-        var cluster = YarpJsonConfig.DeserializeCluster("""
-        {
-          "ClusterId": "c1",
-          "Destinations": { "d1": { "Address": "http://localhost:5000" } },
-          "HttpClient": { "DangerousAcceptAnyServerCertificate": "" }
-        }
-        """);
+        var cluster = YarpJsonConfig.DeserializeCluster(
+            """
+            {
+              "ClusterId": "c1",
+              "Destinations": { "d1": { "Address": "http://localhost:5000" } },
+              "HttpClient": { "DangerousAcceptAnyServerCertificate": "" }
+            }
+            """
+        );
 
         Assert.NotNull(cluster);
         Assert.Null(cluster!.HttpClient!.DangerousAcceptAnyServerCertificate);
@@ -31,13 +33,15 @@ public class YarpJsonConfigTests
     [Fact]
     public void DeserializeCluster_WhitespaceBoolean_BecomesNull()
     {
-        var cluster = YarpJsonConfig.DeserializeCluster("""
-        {
-          "ClusterId": "c1",
-          "Destinations": { "d1": { "Address": "http://localhost:5000" } },
-          "HealthCheck": { "Active": { "Enabled": "   " } }
-        }
-        """);
+        var cluster = YarpJsonConfig.DeserializeCluster(
+            """
+            {
+              "ClusterId": "c1",
+              "Destinations": { "d1": { "Address": "http://localhost:5000" } },
+              "HealthCheck": { "Active": { "Enabled": "   " } }
+            }
+            """
+        );
 
         Assert.NotNull(cluster);
         Assert.Null(cluster!.HealthCheck!.Active!.Enabled);
@@ -49,13 +53,15 @@ public class YarpJsonConfigTests
     [InlineData("\"True\"", true)]
     public void DeserializeCluster_TruthyStrings_Parse(string literal, bool expected)
     {
-        var cluster = YarpJsonConfig.DeserializeCluster($$"""
-        {
-          "ClusterId": "c1",
-          "Destinations": { "d1": { "Address": "http://localhost:5000" } },
-          "HealthCheck": { "Active": { "Enabled": {{literal}} } }
-        }
-        """);
+        var cluster = YarpJsonConfig.DeserializeCluster(
+            $$"""
+            {
+              "ClusterId": "c1",
+              "Destinations": { "d1": { "Address": "http://localhost:5000" } },
+              "HealthCheck": { "Active": { "Enabled": {{literal}} } }
+            }
+            """
+        );
 
         Assert.Equal(expected, cluster!.HealthCheck!.Active!.Enabled);
     }
@@ -63,13 +69,15 @@ public class YarpJsonConfigTests
     [Fact]
     public void DeserializeCluster_EmptyStringTimeSpan_BecomesNull()
     {
-        var cluster = YarpJsonConfig.DeserializeCluster("""
-        {
-          "ClusterId": "c1",
-          "Destinations": { "d1": { "Address": "http://localhost:5000" } },
-          "HttpRequest": { "ActivityTimeout": "" }
-        }
-        """);
+        var cluster = YarpJsonConfig.DeserializeCluster(
+            """
+            {
+              "ClusterId": "c1",
+              "Destinations": { "d1": { "Address": "http://localhost:5000" } },
+              "HttpRequest": { "ActivityTimeout": "" }
+            }
+            """
+        );
 
         Assert.Null(cluster!.HttpRequest!.ActivityTimeout);
     }
@@ -83,13 +91,15 @@ public class YarpJsonConfigTests
     [InlineData("1d", 86400)]
     public void DeserializeCluster_TimeSpanFormats_Parse(string literal, int expectedSeconds)
     {
-        var cluster = YarpJsonConfig.DeserializeCluster($$"""
-        {
-          "ClusterId": "c1",
-          "Destinations": { "d1": { "Address": "http://localhost:5000" } },
-          "HttpRequest": { "ActivityTimeout": "{{literal}}" }
-        }
-        """);
+        var cluster = YarpJsonConfig.DeserializeCluster(
+            $$"""
+            {
+              "ClusterId": "c1",
+              "Destinations": { "d1": { "Address": "http://localhost:5000" } },
+              "HttpRequest": { "ActivityTimeout": "{{literal}}" }
+            }
+            """
+        );
 
         Assert.Equal(expectedSeconds, cluster!.HttpRequest!.ActivityTimeout!.Value.TotalSeconds);
     }
@@ -99,13 +109,15 @@ public class YarpJsonConfigTests
     {
         // TimeSpan.Parse("30") is 30 *days*; a form field meaning seconds must not
         // silently produce a month-long timeout.
-        var cluster = YarpJsonConfig.DeserializeCluster("""
-        {
-          "ClusterId": "c1",
-          "Destinations": { "d1": { "Address": "http://localhost:5000" } },
-          "HttpRequest": { "ActivityTimeout": 30 }
-        }
-        """);
+        var cluster = YarpJsonConfig.DeserializeCluster(
+            """
+            {
+              "ClusterId": "c1",
+              "Destinations": { "d1": { "Address": "http://localhost:5000" } },
+              "HttpRequest": { "ActivityTimeout": 30 }
+            }
+            """
+        );
 
         Assert.Equal(TimeSpan.FromSeconds(30), cluster!.HttpRequest!.ActivityTimeout);
     }
@@ -113,17 +125,19 @@ public class YarpJsonConfigTests
     [Fact]
     public void DeserializeRoute_KeepsMatchAndPolicies()
     {
-        var route = YarpJsonConfig.DeserializeRoute("""
-        {
-          "RouteId": "r1",
-          "ClusterId": "c1",
-          "Match": { "Path": "/api/{**catch-all}", "Methods": [ "GET", "POST" ] },
-          "AuthorizationPolicy": "gw-authenticated",
-          "CorsPolicy": "gw-cors-open",
-          "RateLimiterPolicy": "gw-rl-100pm",
-          "OutputCachePolicy": "gw-cache-30s"
-        }
-        """);
+        var route = YarpJsonConfig.DeserializeRoute(
+            """
+            {
+              "RouteId": "r1",
+              "ClusterId": "c1",
+              "Match": { "Path": "/api/{**catch-all}", "Methods": [ "GET", "POST" ] },
+              "AuthorizationPolicy": "gw-authenticated",
+              "CorsPolicy": "gw-cors-open",
+              "RateLimiterPolicy": "gw-rl-100pm",
+              "OutputCachePolicy": "gw-cache-30s"
+            }
+            """
+        );
 
         Assert.NotNull(route);
         Assert.Equal("/api/{**catch-all}", route!.Match.Path);
@@ -137,14 +151,16 @@ public class YarpJsonConfigTests
     [Fact]
     public void DeserializeRoute_SharedStringPaths_Survive()
     {
-        var route = YarpJsonConfig.DeserializeRoute("""
-        {
-          "RouteId": "r1",
-          "ClusterId": "c1",
-          "Match": { "Path": "/\\ok" },
-          "Metadata": { "Note": "back\\slash" }
-        }
-        """);
+        var route = YarpJsonConfig.DeserializeRoute(
+            """
+            {
+              "RouteId": "r1",
+              "ClusterId": "c1",
+              "Match": { "Path": "/\\ok" },
+              "Metadata": { "Note": "back\\slash" }
+            }
+            """
+        );
 
         Assert.NotNull(route);
         Assert.Contains("slash", route!.Metadata!["Note"]);
@@ -167,13 +183,15 @@ public class YarpJsonConfigTests
     [Fact]
     public void RoundTrip_Cluster_PreservesSessionAffinity()
     {
-        var original = YarpJsonConfig.DeserializeCluster("""
-        {
-          "ClusterId": "c1",
-          "Destinations": { "d1": { "Address": "http://localhost:5000" } },
-          "SessionAffinity": { "Enabled": true, "Policy": "Cookie", "AffinityKeyName": "gw.affinity" }
-        }
-        """);
+        var original = YarpJsonConfig.DeserializeCluster(
+            """
+            {
+              "ClusterId": "c1",
+              "Destinations": { "d1": { "Address": "http://localhost:5000" } },
+              "SessionAffinity": { "Enabled": true, "Policy": "Cookie", "AffinityKeyName": "gw.affinity" }
+            }
+            """
+        );
 
         var json = YarpJsonConfig.SerializeCluster(original!);
         var again = YarpJsonConfig.DeserializeCluster(json);

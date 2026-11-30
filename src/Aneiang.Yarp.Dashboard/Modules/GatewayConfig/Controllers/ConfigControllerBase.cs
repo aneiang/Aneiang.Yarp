@@ -36,7 +36,8 @@ public abstract class ConfigControllerBase : ControllerBase
         IDynamicYarpConfigService dynamicConfig,
         IMemoryCache memoryCache,
         IConfigSnapshotScheduler snapshotScheduler,
-        IOptionsMonitor<ConfigHistoryOptions> configHistoryOptions)
+        IOptionsMonitor<ConfigHistoryOptions> configHistoryOptions
+    )
     {
         PersistenceService = persistenceService;
         DynamicConfig = dynamicConfig;
@@ -55,8 +56,13 @@ public abstract class ConfigControllerBase : ControllerBase
         // Ask the services that own the keys instead; fall back to the unscoped names for hosts
         // that did not register them.
         var services = HttpContext?.RequestServices;
-        (services?.GetService(typeof(IDashboardRouteQueryService)) as IDashboardRouteQueryService)?.Invalidate();
-        (services?.GetService(typeof(IDashboardClusterQueryService)) as IDashboardClusterQueryService)?.Invalidate();
+        (
+            services?.GetService(typeof(IDashboardRouteQueryService)) as IDashboardRouteQueryService
+        )?.Invalidate();
+        (
+            services?.GetService(typeof(IDashboardClusterQueryService))
+            as IDashboardClusterQueryService
+        )?.Invalidate();
 
         MemoryCache.Remove("dashboard:routes:query");
         MemoryCache.Remove("dashboard:clusters:query");
@@ -112,21 +118,33 @@ public abstract class ConfigControllerBase : ControllerBase
         if (!ConfigConcurrency.IsStale(expectedVersion, currentVersion))
             return false;
 
-        conflict = Conflict(ConfigConcurrency.BuildConflictPayload(expectedVersion!.Value, currentVersion));
+        conflict = Conflict(
+            ConfigConcurrency.BuildConflictPayload(expectedVersion!.Value, currentVersion)
+        );
         return true;
     }
 
     /// <summary>
     /// Checks whether a JSON element contains a property whose value differs from the expected ID.
     /// </summary>
-    protected static bool ContainsDifferentId(JsonElement config, string expectedId, params string[] propertyNames)
+    protected static bool ContainsDifferentId(
+        JsonElement config,
+        string expectedId,
+        params string[] propertyNames
+    )
     {
         foreach (var propertyName in propertyNames)
         {
-            if (config.TryGetProperty(propertyName, out var value) && value.ValueKind == JsonValueKind.String)
+            if (
+                config.TryGetProperty(propertyName, out var value)
+                && value.ValueKind == JsonValueKind.String
+            )
             {
                 var actualId = value.GetString();
-                if (!string.IsNullOrWhiteSpace(actualId) && !string.Equals(actualId, expectedId, StringComparison.Ordinal))
+                if (
+                    !string.IsNullOrWhiteSpace(actualId)
+                    && !string.Equals(actualId, expectedId, StringComparison.Ordinal)
+                )
                     return true;
             }
         }
@@ -140,13 +158,18 @@ public abstract class ConfigControllerBase : ControllerBase
     /// </summary>
     protected static bool HasDestinations(JsonElement config)
     {
-        if (!(config.TryGetProperty("destinations", out var destinations)
-              || config.TryGetProperty("Destinations", out destinations)))
+        if (
+            !(
+                config.TryGetProperty("destinations", out var destinations)
+                || config.TryGetProperty("Destinations", out destinations)
+            )
+        )
         {
             return false;
         }
 
-        return destinations.ValueKind == JsonValueKind.Object && destinations.EnumerateObject().Any();
+        return destinations.ValueKind == JsonValueKind.Object
+            && destinations.EnumerateObject().Any();
     }
 
     /// <summary>
@@ -158,7 +181,12 @@ public abstract class ConfigControllerBase : ControllerBase
         if (DynamicConfig.GetCluster(clusterId) != null)
             return;
 
-        if (!(config.TryGetProperty("destinations", out var destsProp) || config.TryGetProperty("Destinations", out destsProp)))
+        if (
+            !(
+                config.TryGetProperty("destinations", out var destsProp)
+                || config.TryGetProperty("Destinations", out destsProp)
+            )
+        )
             return;
         if (destsProp.ValueKind != JsonValueKind.Object)
             return;
@@ -166,18 +194,26 @@ public abstract class ConfigControllerBase : ControllerBase
         var destinations = new Dictionary<string, string>();
         foreach (var dest in destsProp.EnumerateObject())
         {
-            var address = dest.Value.ValueKind == JsonValueKind.String
-                ? dest.Value.GetString() ?? string.Empty
+            var address =
+                dest.Value.ValueKind == JsonValueKind.String
+                    ? dest.Value.GetString() ?? string.Empty
                 : dest.Value.TryGetProperty("address", out var addrProp)
                     ? addrProp.GetString() ?? string.Empty
-                    : dest.Value.TryGetProperty("Address", out var addrPascalProp)
-                        ? addrPascalProp.GetString() ?? string.Empty
-                        : string.Empty;
+                : dest.Value.TryGetProperty("Address", out var addrPascalProp)
+                    ? addrPascalProp.GetString() ?? string.Empty
+                : string.Empty;
             if (!string.IsNullOrEmpty(address))
                 destinations[dest.Name] = address;
         }
 
         if (destinations.Count > 0)
-            await DynamicConfig.TryAddCluster(clusterId, destinations, null, null, "dashboard", "dashboard-user");
+            await DynamicConfig.TryAddCluster(
+                clusterId,
+                destinations,
+                null,
+                null,
+                "dashboard",
+                "dashboard-user"
+            );
     }
 }

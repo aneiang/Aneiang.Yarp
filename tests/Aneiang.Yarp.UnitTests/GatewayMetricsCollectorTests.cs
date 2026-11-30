@@ -43,7 +43,10 @@ public class GatewayMetricsCollectorTests
         var text = Render(collector);
 
         Assert.Contains("gateway_requests_total{route=\"r1\",cluster=\"c1\"} 1", text);
-        Assert.Contains("gateway_request_duration_seconds_count{route=\"r1\",cluster=\"c1\"} 1", text);
+        Assert.Contains(
+            "gateway_request_duration_seconds_count{route=\"r1\",cluster=\"c1\"} 1",
+            text
+        );
     }
 
     [Fact]
@@ -68,7 +71,10 @@ public class GatewayMetricsCollectorTests
         var collector = new GatewayMetricsCollector();
         collector.OnRequestEnd("r1", "c1", status, 0.01);
 
-        Assert.Contains($"gateway_responses_total{{class=\"{expectedClass}\"}} 1", Render(collector));
+        Assert.Contains(
+            $"gateway_responses_total{{class=\"{expectedClass}\"}} 1",
+            Render(collector)
+        );
     }
 
     [Fact]
@@ -76,8 +82,8 @@ public class GatewayMetricsCollectorTests
     {
         var collector = new GatewayMetricsCollector();
         collector.OnRequestEnd("r1", "c1", 200, 0.0005); // <= 1ms
-        collector.OnRequestEnd("r1", "c1", 200, 0.02);   // <= 25ms
-        collector.OnRequestEnd("r1", "c1", 200, 0.4);    // <= 500ms
+        collector.OnRequestEnd("r1", "c1", 200, 0.02); // <= 25ms
+        collector.OnRequestEnd("r1", "c1", 200, 0.4); // <= 500ms
 
         var text = Render(collector);
 
@@ -95,7 +101,10 @@ public class GatewayMetricsCollectorTests
         collector.OnRequestEnd("r1", "c1", 200, 0.25);
         collector.OnRequestEnd("r1", "c1", 200, 0.25);
 
-        Assert.Contains("gateway_request_duration_seconds_sum{route=\"r1\",cluster=\"c1\"} 0.5", Render(collector));
+        Assert.Contains(
+            "gateway_request_duration_seconds_sum{route=\"r1\",cluster=\"c1\"} 0.5",
+            Render(collector)
+        );
     }
 
     [Fact]
@@ -107,7 +116,10 @@ public class GatewayMetricsCollectorTests
 
         var text = Render(collector);
 
-        Assert.Contains("gateway_request_duration_seconds_sum{route=\"r1\",cluster=\"c1\"} 0", text);
+        Assert.Contains(
+            "gateway_request_duration_seconds_sum{route=\"r1\",cluster=\"c1\"} 0",
+            text
+        );
         Assert.Contains("le=\"0.001\"} 1", text);
     }
 
@@ -155,7 +167,8 @@ public class GatewayMetricsCollectorTests
         // The cap counts real (route, cluster) pairs; the shared overflow series is one extra.
         Assert.True(
             collector.TrackedSeriesCount <= GatewayMetricsCollector.MaxTrackedSeries + 1,
-            $"tracked {collector.TrackedSeriesCount} series, cap is {GatewayMetricsCollector.MaxTrackedSeries}");
+            $"tracked {collector.TrackedSeriesCount} series, cap is {GatewayMetricsCollector.MaxTrackedSeries}"
+        );
 
         var text = Render(collector);
         Assert.Contains("gateway_metrics_dropped_series 5", text);
@@ -176,14 +189,16 @@ public class GatewayMetricsCollectorTests
     {
         var text = Render(new GatewayMetricsCollector());
 
-        foreach (var name in new[]
-                 {
-                     "gateway_requests_total",
-                     "gateway_request_duration_seconds",
-                     "gateway_responses_total",
-                     "gateway_inflight_requests",
-                     "gateway_uptime_seconds"
-                 })
+        foreach (
+            var name in new[]
+            {
+                "gateway_requests_total",
+                "gateway_request_duration_seconds",
+                "gateway_responses_total",
+                "gateway_inflight_requests",
+                "gateway_uptime_seconds",
+            }
+        )
         {
             Assert.Contains($"# HELP {name} ", text);
             Assert.Contains($"# TYPE {name} ", text);
@@ -194,7 +209,8 @@ public class GatewayMetricsCollectorTests
     public void Uptime_IsANonNegativeGauge()
     {
         var text = Render(new GatewayMetricsCollector());
-        var line = text.Split('\n').First(l => l.StartsWith("gateway_uptime_seconds ", StringComparison.Ordinal));
+        var line = text.Split('\n')
+            .First(l => l.StartsWith("gateway_uptime_seconds ", StringComparison.Ordinal));
 
         Assert.True(long.Parse(line.Split(' ')[1].Trim()) >= 0);
     }
@@ -291,8 +307,14 @@ public class GatewayMetricsCollectorTests
 
         var text = RenderDestinations(collector);
 
-        Assert.Contains("gateway_destination_requests_total{cluster=\"c1\",destination=\"stable\"} 9", text);
-        Assert.Contains("gateway_destination_requests_total{cluster=\"c1\",destination=\"canary\"} 1", text);
+        Assert.Contains(
+            "gateway_destination_requests_total{cluster=\"c1\",destination=\"stable\"} 9",
+            text
+        );
+        Assert.Contains(
+            "gateway_destination_requests_total{cluster=\"c1\",destination=\"canary\"} 1",
+            text
+        );
     }
 
     [Fact]
@@ -306,8 +328,14 @@ public class GatewayMetricsCollectorTests
 
         var text = RenderDestinations(collector);
 
-        Assert.Contains("gateway_destination_failures_total{cluster=\"c1\",destination=\"d1\"} 1", text);
-        Assert.Contains("gateway_destination_requests_total{cluster=\"c1\",destination=\"d1\"} 3", text);
+        Assert.Contains(
+            "gateway_destination_failures_total{cluster=\"c1\",destination=\"d1\"} 1",
+            text
+        );
+        Assert.Contains(
+            "gateway_destination_requests_total{cluster=\"c1\",destination=\"d1\"} 3",
+            text
+        );
     }
 
     [Fact]

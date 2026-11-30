@@ -35,10 +35,12 @@ internal static class CollectionsMarshalHelper
     /// Allows direct modification without double lookup.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static ref TValue? GetValueRefOrNullAdd<TKey, TValue>(Dictionary<TKey, TValue> dict, TKey key)
+    public static ref TValue? GetValueRefOrNullAdd<TKey, TValue>(
+        Dictionary<TKey, TValue> dict,
+        TKey key
+    )
         where TKey : notnull
     {
         return ref CollectionsMarshal.GetValueRefOrAddDefault(dict, key, out _);
     }
 }
-

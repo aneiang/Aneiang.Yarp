@@ -78,9 +78,10 @@ public sealed class JwtSecretProvider
         var newSecret = GenerateSecret();
         PersistSecret(newSecret);
         _logger.LogWarning(
-            "JWT secret auto-generated and persisted to {File}. Tokens signed with the previous key are no " +
-            "longer accepted. Set Gateway:Dashboard:JwtSecret explicitly in configuration for production.",
-            _filePath);
+            "JWT secret auto-generated and persisted to {File}. Tokens signed with the previous key are no "
+                + "longer accepted. Set Gateway:Dashboard:JwtSecret explicitly in configuration for production.",
+            _filePath
+        );
         return newSecret;
     }
 
@@ -95,7 +96,11 @@ public sealed class JwtSecretProvider
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to persist JWT secret to {File} — tokens will not survive restart", _filePath);
+            _logger.LogError(
+                ex,
+                "Failed to persist JWT secret to {File} — tokens will not survive restart",
+                _filePath
+            );
         }
     }
 
@@ -111,18 +116,23 @@ public sealed class JwtSecretProvider
     /// </remarks>
     private void RestrictToOwner()
     {
-        if (OperatingSystem.IsWindows()) return;
+        if (OperatingSystem.IsWindows())
+            return;
 
         try
         {
             File.SetUnixFileMode(_filePath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+        catch (Exception ex)
+            when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
         {
             // Not fatal: the secret still works, it is just readable more widely than intended.
             // Saying so is the difference between a hardening gap and an invisible one.
-            _logger.LogWarning(ex,
-                "Could not restrict {File} to owner-only permissions; the JWT signing key may be readable by other users.", _filePath);
+            _logger.LogWarning(
+                ex,
+                "Could not restrict {File} to owner-only permissions; the JWT signing key may be readable by other users.",
+                _filePath
+            );
         }
     }
 

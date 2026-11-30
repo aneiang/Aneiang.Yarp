@@ -12,7 +12,7 @@ public enum LogEventType
     ProxyRequest,
 
     /// <summary>Proxy response.</summary>
-    ProxyResponse
+    ProxyResponse,
 }
 
 /// <summary>

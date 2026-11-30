@@ -12,17 +12,20 @@ public enum PluginHealthStatus
     Healthy,
     Degraded,
     Unhealthy,
-    Disabled
+    Disabled,
 }
 
 public sealed record PluginHealthProbeResult(
     PluginHealthStatus Status,
     string? Message,
-    DateTimeOffset CheckedAt);
+    DateTimeOffset CheckedAt
+);
 
 public interface IPluginHealthProbe
 {
-    ValueTask<PluginHealthProbeResult> CheckHealthAsync(CancellationToken cancellationToken = default);
+    ValueTask<PluginHealthProbeResult> CheckHealthAsync(
+        CancellationToken cancellationToken = default
+    );
 }
 
 public interface IGatewayPlugin
@@ -40,15 +43,17 @@ public interface IGatewayPlugin
     /// Static metadata used for discovery and validation. Existing plugins remain compatible
     /// through this default manifest until they provide more precise declarations.
     /// </summary>
-    PluginManifest Manifest => new(
-        PluginId,
-        DisplayName,
-        Version,
-        Array.Empty<PluginScope>(),
-        Array.Empty<PluginCapability>(),
-        0,
-        new PluginResourceRequirements(),
-        Array.Empty<PluginSchemaReference>());
+    PluginManifest Manifest =>
+        new(
+            PluginId,
+            DisplayName,
+            Version,
+            Array.Empty<PluginScope>(),
+            Array.Empty<PluginCapability>(),
+            0,
+            new PluginResourceRequirements(),
+            Array.Empty<PluginSchemaReference>()
+        );
 
     /// <summary>
     /// Configure plugin services during DI setup.

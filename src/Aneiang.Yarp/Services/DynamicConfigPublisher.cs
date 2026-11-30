@@ -29,7 +29,8 @@ internal class DynamicConfigPublisher : IDynamicConfigPublisher
         IConfigValidator configValidator,
         IProxyConfigErrorStore errorStore,
         IStorageEnvironmentResolver environments,
-        ILogger<DynamicConfigPublisher> logger)
+        ILogger<DynamicConfigPublisher> logger
+    )
     {
         _configProvider = configProvider;
         _snapshotCompiler = snapshotCompiler;
@@ -52,8 +53,10 @@ internal class DynamicConfigPublisher : IDynamicConfigPublisher
         {
             _logger.LogDebug(
                 "Not publishing: editing '{Editing}', serving '{Runtime}'. Changes stay in the '{Editing}' store",
-                _environments.CurrentEnvironment, _environments.RuntimeEnvironment,
-                _environments.CurrentEnvironment);
+                _environments.CurrentEnvironment,
+                _environments.RuntimeEnvironment,
+                _environments.CurrentEnvironment
+            );
             return;
         }
 
@@ -61,20 +64,23 @@ internal class DynamicConfigPublisher : IDynamicConfigPublisher
         foreach (var dynRoute in config.Routes)
         {
             // Skip disabled routes: keep data in working set but don't forward traffic
-            if (!dynRoute.Enabled) continue;
+            if (!dynRoute.Enabled)
+                continue;
 
             var publishedConfig = DynamicYarpConfigHelpers.NormalizeTransforms(dynRoute.Config);
-            publishRoutes.Add(new DynamicRouteConfig
-            {
-                Config = publishedConfig,
-                RouteUid = dynRoute.RouteUid,
-                ClusterUid = dynRoute.ClusterUid,
-                DisplayName = dynRoute.DisplayName,
-                Source = dynRoute.Source,
-                CreatedAt = dynRoute.CreatedAt,
-                CreatedBy = dynRoute.CreatedBy,
-                Enabled = true
-            });
+            publishRoutes.Add(
+                new DynamicRouteConfig
+                {
+                    Config = publishedConfig,
+                    RouteUid = dynRoute.RouteUid,
+                    ClusterUid = dynRoute.ClusterUid,
+                    DisplayName = dynRoute.DisplayName,
+                    Source = dynRoute.Source,
+                    CreatedAt = dynRoute.CreatedAt,
+                    CreatedBy = dynRoute.CreatedBy,
+                    Enabled = true,
+                }
+            );
         }
 
         var publishClusters = new List<DynamicClusterConfig>(config.Clusters.Count);
@@ -86,46 +92,64 @@ internal class DynamicConfigPublisher : IDynamicConfigPublisher
             // does not already carry one.
             if (nativeConfig.HealthCheck == null && dynCluster.HealthCheck != null)
             {
-                var built = DynamicYarpConfigHelpers.BuildClusterHealthCheck(dynCluster.HealthCheck);
+                var built = DynamicYarpConfigHelpers.BuildClusterHealthCheck(
+                    dynCluster.HealthCheck
+                );
                 if (built != null)
                     nativeConfig = nativeConfig with { HealthCheck = built };
             }
 
-            publishClusters.Add(new DynamicClusterConfig
-            {
-                Config = nativeConfig,
-                ClusterUid = dynCluster.ClusterUid,
-                DisplayName = dynCluster.DisplayName,
-                HealthCheck = dynCluster.HealthCheck,
-                Source = dynCluster.Source,
-                CreatedAt = dynCluster.CreatedAt,
-                CreatedBy = dynCluster.CreatedBy,
-                LastHeartbeat = dynCluster.LastHeartbeat
-            });
+            publishClusters.Add(
+                new DynamicClusterConfig
+                {
+                    Config = nativeConfig,
+                    ClusterUid = dynCluster.ClusterUid,
+                    DisplayName = dynCluster.DisplayName,
+                    HealthCheck = dynCluster.HealthCheck,
+                    Source = dynCluster.Source,
+                    CreatedAt = dynCluster.CreatedAt,
+                    CreatedBy = dynCluster.CreatedBy,
+                    LastHeartbeat = dynCluster.LastHeartbeat,
+                }
+            );
         }
 
-        var snapshotVersion = Math.Max(_snapshotPublisher.Current.Version + 1, Math.Max(1, version));
-        var gatewaySnapshot = _snapshotCompiler.CompileAsync(
+        var snapshotVersion = Math.Max(
+            _snapshotPublisher.Current.Version + 1,
+            Math.Max(1, version)
+        );
+        var gatewaySnapshot = _snapshotCompiler
+            .CompileAsync(
                 publishRoutes.Select(x => x.Config).ToList(),
                 publishClusters.Select(x => x.Config).ToList(),
-                snapshotVersion)
+                snapshotVersion
+            )
             .GetAwaiter()
             .GetResult();
         _snapshotPublisher.Publish(gatewaySnapshot);
 
-        var compiledRoutes = gatewaySnapshot.Routes
-            .ToDictionary(x => x.RouteId ?? string.Empty, StringComparer.OrdinalIgnoreCase);
+        var compiledRoutes = gatewaySnapshot.Routes.ToDictionary(
+            x => x.RouteId ?? string.Empty,
+            StringComparer.OrdinalIgnoreCase
+        );
         foreach (var route in publishRoutes)
         {
             if (compiledRoutes.TryGetValue(route.Config.RouteId ?? string.Empty, out var compiled))
                 route.Config = compiled;
         }
 
-        var compiledClusters = gatewaySnapshot.Clusters
-            .ToDictionary(x => x.ClusterId ?? string.Empty, StringComparer.OrdinalIgnoreCase);
+        var compiledClusters = gatewaySnapshot.Clusters.ToDictionary(
+            x => x.ClusterId ?? string.Empty,
+            StringComparer.OrdinalIgnoreCase
+        );
         foreach (var cluster in publishClusters)
         {
-            if (compiledClusters.TryGetValue(cluster.Config.ClusterId ?? string.Empty, out var compiled))
+            if (
+                compiledClusters.TryGetValue(
+                    cluster.Config.ClusterId ?? string.Empty,
+                    out var compiled
+                )
+            )
                 cluster.Config = compiled;
         }
 
@@ -145,7 +169,8 @@ internal class DynamicConfigPublisher : IDynamicConfigPublisher
     /// </summary>
     private void PreValidate(
         IReadOnlyList<DynamicRouteConfig> routes,
-        IReadOnlyList<DynamicClusterConfig> clusters)
+        IReadOnlyList<DynamicClusterConfig> clusters
+    )
     {
         var errors = new List<ProxyConfigError>();
         var now = DateTime.UtcNow;
@@ -155,25 +180,33 @@ internal class DynamicConfigPublisher : IDynamicConfigPublisher
             IList<Exception> routeErrors;
             try
             {
-                routeErrors = _configValidator.ValidateRouteAsync(route.Config).GetAwaiter().GetResult();
+                routeErrors = _configValidator
+                    .ValidateRouteAsync(route.Config)
+                    .GetAwaiter()
+                    .GetResult();
             }
             catch (Exception ex)
             {
-                _logger.LogDebug(ex, "Prevalidate ValidateRouteAsync threw for {RouteId}.",
-                    route.Config.RouteId);
+                _logger.LogDebug(
+                    ex,
+                    "Prevalidate ValidateRouteAsync threw for {RouteId}.",
+                    route.Config.RouteId
+                );
                 continue;
             }
 
             foreach (var ex in routeErrors)
             {
-                errors.Add(new ProxyConfigError
-                {
-                    RouteId = route.Config.RouteId,
-                    Message = ex.Message?.Trim() ?? ex.GetType().Name,
-                    ExceptionType = ex.GetType().FullName,
-                    OccurredAt = now,
-                    Source = "prevalidate"
-                });
+                errors.Add(
+                    new ProxyConfigError
+                    {
+                        RouteId = route.Config.RouteId,
+                        Message = ex.Message?.Trim() ?? ex.GetType().Name,
+                        ExceptionType = ex.GetType().FullName,
+                        OccurredAt = now,
+                        Source = "prevalidate",
+                    }
+                );
             }
         }
 
@@ -182,25 +215,33 @@ internal class DynamicConfigPublisher : IDynamicConfigPublisher
             IList<Exception> clusterErrors;
             try
             {
-                clusterErrors = _configValidator.ValidateClusterAsync(cluster.Config).GetAwaiter().GetResult();
+                clusterErrors = _configValidator
+                    .ValidateClusterAsync(cluster.Config)
+                    .GetAwaiter()
+                    .GetResult();
             }
             catch (Exception ex)
             {
-                _logger.LogDebug(ex, "Prevalidate ValidateClusterAsync threw for {ClusterId}.",
-                    cluster.Config.ClusterId);
+                _logger.LogDebug(
+                    ex,
+                    "Prevalidate ValidateClusterAsync threw for {ClusterId}.",
+                    cluster.Config.ClusterId
+                );
                 continue;
             }
 
             foreach (var ex in clusterErrors)
             {
-                errors.Add(new ProxyConfigError
-                {
-                    ClusterId = cluster.Config.ClusterId,
-                    Message = ex.Message?.Trim() ?? ex.GetType().Name,
-                    ExceptionType = ex.GetType().FullName,
-                    OccurredAt = now,
-                    Source = "prevalidate"
-                });
+                errors.Add(
+                    new ProxyConfigError
+                    {
+                        ClusterId = cluster.Config.ClusterId,
+                        Message = ex.Message?.Trim() ?? ex.GetType().Name,
+                        ExceptionType = ex.GetType().FullName,
+                        OccurredAt = now,
+                        Source = "prevalidate",
+                    }
+                );
             }
         }
 
@@ -214,7 +255,8 @@ internal class DynamicConfigPublisher : IDynamicConfigPublisher
             return cluster;
 
         var validDests = new Dictionary<string, DestinationConfig>(
-            cluster.Destinations.Where(d => !string.IsNullOrWhiteSpace(d.Value?.Address)));
+            cluster.Destinations.Where(d => !string.IsNullOrWhiteSpace(d.Value?.Address))
+        );
 
         if (validDests.Count == cluster.Destinations.Count)
             return cluster;
@@ -222,8 +264,12 @@ internal class DynamicConfigPublisher : IDynamicConfigPublisher
         _logger.LogWarning(
             "Dropped {InvalidCount} invalid destinations from cluster {ClusterId}",
             cluster.Destinations.Count - validDests.Count,
-            cluster.ClusterId ?? "unknown");
+            cluster.ClusterId ?? "unknown"
+        );
 
-        return cluster with { Destinations = validDests };
+        return cluster with
+        {
+            Destinations = validDests,
+        };
     }
 }

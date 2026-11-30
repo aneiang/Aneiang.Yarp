@@ -34,28 +34,30 @@ public static class CanaryWeightPlanner
     public const string DefaultWeightOverride = "Weighted.DefaultWeight";
 
     /// <summary>Resolves the metadata key that holds a destination's weight for this cluster.</summary>
-    public static string ResolveWeightKey(ClusterConfig cluster)
-        => cluster.Metadata is { Count: > 0 } md
-           && md.TryGetValue(WeightKeyOverride, out var key)
-           && !string.IsNullOrWhiteSpace(key)
+    public static string ResolveWeightKey(ClusterConfig cluster) =>
+        cluster.Metadata is { Count: > 0 } md
+        && md.TryGetValue(WeightKeyOverride, out var key)
+        && !string.IsNullOrWhiteSpace(key)
             ? key!
             : DefaultWeightKey;
 
     /// <summary>Resolves the weight applied to destinations that do not declare one.</summary>
-    public static int ResolveDefaultWeight(ClusterConfig cluster)
-        => cluster.Metadata is { Count: > 0 } md
-           && md.TryGetValue(DefaultWeightOverride, out var raw)
-           && int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
-           && parsed > 0
+    public static int ResolveDefaultWeight(ClusterConfig cluster) =>
+        cluster.Metadata is { Count: > 0 } md
+        && md.TryGetValue(DefaultWeightOverride, out var raw)
+        && int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
+        && parsed > 0
             ? parsed
             : 1;
 
     /// <summary>Reads a destination's effective weight, falling back to the cluster default.</summary>
     public static int ReadWeight(DestinationConfig destination, string weightKey, int defaultWeight)
     {
-        if (destination.Metadata is { Count: > 0 } md
+        if (
+            destination.Metadata is { Count: > 0 } md
             && md.TryGetValue(weightKey, out var raw)
-            && int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed))
+            && int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
+        )
         {
             return parsed < 0 ? 0 : parsed;
         }
@@ -77,7 +79,8 @@ public static class CanaryWeightPlanner
         IReadOnlyCollection<string> canaryIds,
         int canaryPercent,
         out Dictionary<string, int> weights,
-        out string? error)
+        out string? error
+    )
     {
         weights = new Dictionary<string, int>(StringComparer.Ordinal);
         error = null;
@@ -106,7 +109,8 @@ public static class CanaryWeightPlanner
         var baselineIds = destinations.Keys.Where(id => !canarySet.Contains(id)).ToList();
         if (baselineIds.Count == 0)
         {
-            error = "Every destination is a canary destination — there is nothing to compare against";
+            error =
+                "Every destination is a canary destination — there is nothing to compare against";
             return false;
         }
 
@@ -119,7 +123,8 @@ public static class CanaryWeightPlanner
         var weightKey = ResolveWeightKey(cluster);
         var defaultWeight = ResolveDefaultWeight(cluster);
 
-        var canaryTotal = (int)Math.Round(TotalWeight * (canaryPercent / 100d), MidpointRounding.AwayFromZero);
+        var canaryTotal = (int)
+            Math.Round(TotalWeight * (canaryPercent / 100d), MidpointRounding.AwayFromZero);
         var baselineTotal = TotalWeight - canaryTotal;
 
         // The baseline keeps its own internal proportions — a cluster that was already split
@@ -147,13 +152,19 @@ public static class CanaryWeightPlanner
     /// <param name="cluster">Cluster to copy.</param>
     /// <param name="weights">Weight per destination id.</param>
     /// <returns>A new cluster config; untouched destinations keep their metadata.</returns>
-    public static ClusterConfig ApplyWeights(ClusterConfig cluster, IReadOnlyDictionary<string, int> weights)
+    public static ClusterConfig ApplyWeights(
+        ClusterConfig cluster,
+        IReadOnlyDictionary<string, int> weights
+    )
     {
         if (cluster.Destinations is null || cluster.Destinations.Count == 0)
             return cluster;
 
         var weightKey = ResolveWeightKey(cluster);
-        var updated = new Dictionary<string, DestinationConfig>(cluster.Destinations.Count, StringComparer.Ordinal);
+        var updated = new Dictionary<string, DestinationConfig>(
+            cluster.Destinations.Count,
+            StringComparer.Ordinal
+        );
 
         foreach (var pair in cluster.Destinations)
         {
@@ -174,11 +185,14 @@ public static class CanaryWeightPlanner
                 Address = pair.Value.Address,
                 Host = pair.Value.Host,
                 Health = pair.Value.Health,
-                Metadata = metadata
+                Metadata = metadata,
             };
         }
 
-        return cluster with { Destinations = updated };
+        return cluster with
+        {
+            Destinations = updated,
+        };
     }
 
     /// <summary>
@@ -192,14 +206,18 @@ public static class CanaryWeightPlanner
     public static ClusterConfig RestoreWeights(
         ClusterConfig cluster,
         IReadOnlyDictionary<string, int> weights,
-        IReadOnlyCollection<string> explicitIds)
+        IReadOnlyCollection<string> explicitIds
+    )
     {
         if (cluster.Destinations is null || cluster.Destinations.Count == 0)
             return cluster;
 
         var weightKey = ResolveWeightKey(cluster);
         var explicitSet = new HashSet<string>(explicitIds, StringComparer.Ordinal);
-        var updated = new Dictionary<string, DestinationConfig>(cluster.Destinations.Count, StringComparer.Ordinal);
+        var updated = new Dictionary<string, DestinationConfig>(
+            cluster.Destinations.Count,
+            StringComparer.Ordinal
+        );
 
         foreach (var pair in cluster.Destinations)
         {
@@ -223,11 +241,14 @@ public static class CanaryWeightPlanner
                 Address = pair.Value.Address,
                 Host = pair.Value.Host,
                 Health = pair.Value.Health,
-                Metadata = metadata.Count == 0 ? null : metadata
+                Metadata = metadata.Count == 0 ? null : metadata,
             };
         }
 
-        return cluster with { Destinations = updated };
+        return cluster with
+        {
+            Destinations = updated,
+        };
     }
 
     /// <summary>
@@ -242,7 +263,8 @@ public static class CanaryWeightPlanner
         IReadOnlyList<string> ids,
         int total,
         IReadOnlyList<int>? proportions,
-        Dictionary<string, int> sink)
+        Dictionary<string, int> sink
+    )
     {
         if (ids.Count == 0)
             return;
@@ -260,7 +282,8 @@ public static class CanaryWeightPlanner
         if (proportions is not null && sum > 0)
         {
             for (var i = 0; i < ids.Count; i++)
-                shares[i] = (int)Math.Round(total * (double)proportions[i] / sum, MidpointRounding.AwayFromZero);
+                shares[i] = (int)
+                    Math.Round(total * (double)proportions[i] / sum, MidpointRounding.AwayFromZero);
         }
         else
         {
@@ -276,7 +299,8 @@ public static class CanaryWeightPlanner
             var target = 0;
             for (var i = 1; i < shares.Length; i++)
             {
-                if (shares[i] > shares[target]) target = i;
+                if (shares[i] > shares[target])
+                    target = i;
             }
 
             shares[target] = Math.Max(0, shares[target] + delta);

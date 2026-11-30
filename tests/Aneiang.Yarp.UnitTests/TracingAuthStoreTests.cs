@@ -43,15 +43,18 @@ public sealed class TracingAuthStoreTests : IDisposable
     [InlineData("Basic YWRTaW5AYWRzLmNu0jk4NkdpalE5eHlycFFxb1Y=", "Basic ****cFFxb1Y=")]
     [InlineData("short", "****")]
     [InlineData("", "")]
-    public void Mask_keeps_the_scheme_and_tail_only(string input, string expected)
-        => Assert.Equal(expected, TracingAuthStore.Mask(input));
+    public void Mask_keeps_the_scheme_and_tail_only(string input, string expected) =>
+        Assert.Equal(expected, TracingAuthStore.Mask(input));
 
     // ---------------------------------------------------------------- precedence
 
     [Fact]
     public void Configuration_wins_over_the_panel_file()
     {
-        Assert.True(_store.TrySave([new("Authorization", "Basic from-panel")], out var error), error);
+        Assert.True(
+            _store.TrySave([new("Authorization", "Basic from-panel")], out var error),
+            error
+        );
 
         var options = OptionsWith(("Authorization", "Basic from-config"));
 
@@ -61,12 +64,21 @@ public sealed class TracingAuthStoreTests : IDisposable
     [Fact]
     public void Panel_file_wins_over_the_environment()
     {
-        var previous = SwapEnvironment("OTEL_EXPORTER_OTLP_HEADERS", "Authorization=Basic from-env");
+        var previous = SwapEnvironment(
+            "OTEL_EXPORTER_OTLP_HEADERS",
+            "Authorization=Basic from-env"
+        );
         try
         {
-            Assert.True(_store.TrySave([new("Authorization", "Basic from-panel")], out var error), error);
+            Assert.True(
+                _store.TrySave([new("Authorization", "Basic from-panel")], out var error),
+                error
+            );
 
-            Assert.Equal("Basic from-panel", _store.ResolveEffective(new GatewayTracingOptions())["Authorization"]);
+            Assert.Equal(
+                "Basic from-panel",
+                _store.ResolveEffective(new GatewayTracingOptions())["Authorization"]
+            );
         }
         finally
         {
@@ -77,10 +89,13 @@ public sealed class TracingAuthStoreTests : IDisposable
     [Fact]
     public void Standard_environment_variables_are_a_fallback()
     {
-        var tracesPrevious = Environment.GetEnvironmentVariable("OTEL_EXPORTER_OTLP_TRACES_HEADERS");
+        var tracesPrevious = Environment.GetEnvironmentVariable(
+            "OTEL_EXPORTER_OTLP_TRACES_HEADERS"
+        );
         var generalPrevious = SwapEnvironment(
             "OTEL_EXPORTER_OTLP_HEADERS",
-            "Authorization=Basic env-token,X-Scope-OrgID=tenant-a");
+            "Authorization=Basic env-token,X-Scope-OrgID=tenant-a"
+        );
 
         try
         {
@@ -102,7 +117,10 @@ public sealed class TracingAuthStoreTests : IDisposable
     [Fact]
     public void Environment_value_with_base64_padding_is_kept_intact()
     {
-        var previous = SwapEnvironment("OTEL_EXPORTER_OTLP_HEADERS", "Authorization=Basic YWJjZA==");
+        var previous = SwapEnvironment(
+            "OTEL_EXPORTER_OTLP_HEADERS",
+            "Authorization=Basic YWJjZA=="
+        );
         try
         {
             var effective = _store.ResolveEffective(new GatewayTracingOptions());
@@ -119,7 +137,10 @@ public sealed class TracingAuthStoreTests : IDisposable
     [Fact]
     public void Saved_value_is_never_returned_in_clear()
     {
-        Assert.True(_store.TrySave([new("Authorization", "Basic super-secret-token-value")], out var error), error);
+        Assert.True(
+            _store.TrySave([new("Authorization", "Basic super-secret-token-value")], out var error),
+            error
+        );
 
         var status = _store.Describe(new GatewayTracingOptions());
 
@@ -180,22 +201,25 @@ public sealed class TracingAuthStoreTests : IDisposable
     [InlineData("Bad Header", "value")]
     [InlineData("X-Bad:Injected", "value")]
     [InlineData("", "value")]
-    public void Invalid_header_name_is_rejected(string name, string value)
-        => Assert.False(_store.TrySave([new(name, value)], out _));
+    public void Invalid_header_name_is_rejected(string name, string value) =>
+        Assert.False(_store.TrySave([new(name, value)], out _));
 
     [Fact]
     public void Line_break_in_value_is_rejected()
     {
         // Header injection: a CRLF here would let the caller append arbitrary headers to every
         // export the gateway sends.
-        Assert.False(_store.TrySave([new("Authorization", "Basic abc\r\nX-Evil: 1")], out var error));
+        Assert.False(
+            _store.TrySave([new("Authorization", "Basic abc\r\nX-Evil: 1")], out var error)
+        );
         Assert.NotNull(error);
     }
 
     [Fact]
     public void Too_many_headers_are_rejected()
     {
-        var many = Enumerable.Range(0, 40)
+        var many = Enumerable
+            .Range(0, 40)
             .Select(i => new KeyValuePair<string, string>("X-H" + i, "v"))
             .ToList();
         Assert.False(_store.TrySave(many, out _));
@@ -210,14 +234,17 @@ public sealed class TracingAuthStoreTests : IDisposable
     [InlineData("grpc", null)]
     [InlineData("httpprotobuf-typo", "not supported")]
     [InlineData("udp", "not supported")]
-    public async Task Protocol_is_normalised_and_unknown_values_fail_visibly(string protocol, string? expectedError)
+    public async Task Protocol_is_normalised_and_unknown_values_fail_visibly(
+        string protocol,
+        string? expectedError
+    )
     {
         var options = new GatewayTracingOptions
         {
             Enabled = true,
             ExportEnabled = true,
             Endpoint = "http://127.0.0.1:4318",
-            Protocol = protocol
+            Protocol = protocol,
         };
 
         var sampler = new RuntimeRatioSampler(0);
@@ -230,14 +257,22 @@ public sealed class TracingAuthStoreTests : IDisposable
             buffer,
             store,
             Options.Create(new DashboardOptions()),
-            NullLogger<GatewayTracingHost>.Instance);
+            NullLogger<GatewayTracingHost>.Instance
+        );
 
         await host.StartAsync(CancellationToken.None);
 
         if (expectedError is null)
-            Assert.True(host.StartError is null, $"expected a successful start but got: {host.StartError}");
+            Assert.True(
+                host.StartError is null,
+                $"expected a successful start but got: {host.StartError}"
+            );
         else
-            Assert.Contains(expectedError, host.StartError ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains(
+                expectedError,
+                host.StartError ?? string.Empty,
+                StringComparison.OrdinalIgnoreCase
+            );
     }
 
     private static GatewayTracingOptions OptionsWith(params (string Name, string Value)[] headers)

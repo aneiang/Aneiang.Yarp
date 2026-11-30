@@ -18,7 +18,10 @@ public sealed class StartupWarmupService : IHostedService
     private readonly IServiceProvider _serviceProvider;
     private readonly ILogger<StartupWarmupService> _logger;
 
-    public StartupWarmupService(IServiceProvider serviceProvider, ILogger<StartupWarmupService> logger)
+    public StartupWarmupService(
+        IServiceProvider serviceProvider,
+        ILogger<StartupWarmupService> logger
+    )
     {
         _serviceProvider = serviceProvider;
         _logger = logger;
@@ -34,11 +37,20 @@ public sealed class StartupWarmupService : IHostedService
         tasks.Add(WarmupQueryCacheAsync(ct));
         tasks.Add(WarmupProxyLogStoreAsync(ct));
 
-        try { await Task.WhenAll(tasks); }
-        catch (Exception ex) { _logger.LogWarning(ex, "Some warmup tasks failed - application will continue"); }
+        try
+        {
+            await Task.WhenAll(tasks);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Some warmup tasks failed - application will continue");
+        }
 
         sw.Stop();
-        _logger.LogInformation("Application warmup completed in {ElapsedMs}ms", sw.ElapsedMilliseconds);
+        _logger.LogInformation(
+            "Application warmup completed in {ElapsedMs}ms",
+            sw.ElapsedMilliseconds
+        );
     }
 
     /// <summary>Stops the warmup service (no-op).</summary>
@@ -102,7 +114,10 @@ public sealed class StartupWarmupService : IHostedService
             if (logStore != null)
             {
                 var snapshot = logStore.GetRecent(10);
-                _logger.LogDebug("ProxyLogStore warmup done ({Count} entries)", snapshot.Entries.Count);
+                _logger.LogDebug(
+                    "ProxyLogStore warmup done ({Count} entries)",
+                    snapshot.Entries.Count
+                );
             }
         }
         catch (Exception ex)

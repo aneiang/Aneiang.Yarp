@@ -1,6 +1,6 @@
+using System.Globalization;
 using Aneiang.Yarp.Storage;
 using Microsoft.Data.Sqlite;
-using System.Globalization;
 
 namespace Aneiang.Yarp.Storage.Sqlite;
 
@@ -11,27 +11,40 @@ public sealed class SqliteConfigHistoryRepository : IConfigHistoryRepository
     private bool _initialized;
     private readonly SemaphoreSlim _initLock = new(1, 1);
 
-    public SqliteConfigHistoryRepository(SqliteConnectionFactory connections) => _connections = connections;
+    public SqliteConfigHistoryRepository(SqliteConnectionFactory connections) =>
+        _connections = connections;
 
     private async ValueTask EnsureInitializedAsync(CancellationToken ct)
     {
-        if (_initialized) return;
+        if (_initialized)
+            return;
         await _initLock.WaitAsync(ct);
         try
         {
-            if (_initialized) return;
+            if (_initialized)
+                return;
             await InitializeAsync(ct);
         }
-        finally { _initLock.Release(); }
+        finally
+        {
+            _initLock.Release();
+        }
     }
 
     private async Task InitializeAsync(CancellationToken ct)
     {
-        await SqliteRepositoryInitializer.EnsureTableExistsAsync(_connections, "yarp_config_history", ct);
+        await SqliteRepositoryInitializer.EnsureTableExistsAsync(
+            _connections,
+            "yarp_config_history",
+            ct
+        );
         _initialized = true;
     }
 
-    public async Task<ConfigHistoryEntity?> GetConfigHistoryAsync(string versionId, CancellationToken ct = default)
+    public async Task<ConfigHistoryEntity?> GetConfigHistoryAsync(
+        string versionId,
+        CancellationToken ct = default
+    )
     {
         await EnsureInitializedAsync(ct);
         await using var conn = _connections.CreateConnection();
@@ -43,7 +56,10 @@ public sealed class SqliteConfigHistoryRepository : IConfigHistoryRepository
         return await reader.ReadAsync(ct) ? Map(reader) : null;
     }
 
-    public async Task<IReadOnlyList<ConfigHistoryEntity>> GetConfigHistoryListAsync(int limit = 50, CancellationToken ct = default)
+    public async Task<IReadOnlyList<ConfigHistoryEntity>> GetConfigHistoryListAsync(
+        int limit = 50,
+        CancellationToken ct = default
+    )
     {
         await EnsureInitializedAsync(ct);
         await using var conn = _connections.CreateConnection();
@@ -53,11 +69,15 @@ public sealed class SqliteConfigHistoryRepository : IConfigHistoryRepository
         cmd.Parameters.AddWithValue("@limit", limit);
         var list = new List<ConfigHistoryEntity>();
         await using var reader = await cmd.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct)) list.Add(Map(reader));
+        while (await reader.ReadAsync(ct))
+            list.Add(Map(reader));
         return list.AsReadOnly();
     }
 
-    public async Task SaveConfigHistoryAsync(ConfigHistoryEntity history, CancellationToken ct = default)
+    public async Task SaveConfigHistoryAsync(
+        ConfigHistoryEntity history,
+        CancellationToken ct = default
+    )
     {
         await EnsureInitializedAsync(ct);
         await using var conn = _connections.CreateConnection();
@@ -114,14 +134,19 @@ public sealed class SqliteConfigHistoryRepository : IConfigHistoryRepository
         await cmd.ExecuteNonQueryAsync(ct);
     }
 
-    private static ConfigHistoryEntity Map(SqliteDataReader r) => new()
-    {
-        VersionId = r.GetString(0),
-        Description = r.IsDBNull(1) ? null : r.GetString(1),
-        ClientIp = r.IsDBNull(2) ? null : r.GetString(2),
-        ConfigData = r.GetString(3),
-        DiffData = r.IsDBNull(4) ? null : r.GetString(4),
-        CreatedBy = r.GetString(5),
-        CreatedAt = DateTime.Parse(r.GetString(6), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind)
-    };
+    private static ConfigHistoryEntity Map(SqliteDataReader r) =>
+        new()
+        {
+            VersionId = r.GetString(0),
+            Description = r.IsDBNull(1) ? null : r.GetString(1),
+            ClientIp = r.IsDBNull(2) ? null : r.GetString(2),
+            ConfigData = r.GetString(3),
+            DiffData = r.IsDBNull(4) ? null : r.GetString(4),
+            CreatedBy = r.GetString(5),
+            CreatedAt = DateTime.Parse(
+                r.GetString(6),
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.RoundtripKind
+            ),
+        };
 }

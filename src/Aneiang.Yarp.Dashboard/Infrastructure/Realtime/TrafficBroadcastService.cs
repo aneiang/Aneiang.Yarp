@@ -24,7 +24,8 @@ internal sealed class TrafficBroadcastService : BackgroundService
     public TrafficBroadcastService(
         IHubContext<TrafficHub> hubContext,
         IProxyLogStore logStore,
-        ILogger<TrafficBroadcastService> logger)
+        ILogger<TrafficBroadcastService> logger
+    )
     {
         _hubContext = hubContext;
         _logStore = logStore;
@@ -35,7 +36,8 @@ internal sealed class TrafficBroadcastService : BackgroundService
     {
         _logger.LogDebug(
             "TrafficBroadcastService started — broadcasting every {Interval}s",
-            _broadcastInterval.TotalSeconds);
+            _broadcastInterval.TotalSeconds
+        );
 
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -94,16 +96,16 @@ internal sealed class TrafficBroadcastService : BackgroundService
                 metrics.LastSeen = entry.Timestamp;
         }
 
-        var broadcasts = routeMetrics.Values
-            .Where(m => m.TotalRequests > 0)
+        var broadcasts = routeMetrics
+            .Values.Where(m => m.TotalRequests > 0)
             .Select(m =>
             {
-                double errorRate = m.TotalRequests > 0
-                    ? Math.Round((double)m.ErrorCount / m.TotalRequests * 100, 1)
-                    : 0;
-                double avgLatency = m.LatencyCount > 0
-                    ? Math.Round(m.LatencySum / m.LatencyCount, 1)
-                    : 0;
+                double errorRate =
+                    m.TotalRequests > 0
+                        ? Math.Round((double)m.ErrorCount / m.TotalRequests * 100, 1)
+                        : 0;
+                double avgLatency =
+                    m.LatencyCount > 0 ? Math.Round(m.LatencySum / m.LatencyCount, 1) : 0;
                 double rps = Math.Round(m.TotalRequests / _windowDuration.TotalSeconds, 2);
                 return new RealTimeTrafficData
                 {
@@ -118,17 +120,16 @@ internal sealed class TrafficBroadcastService : BackgroundService
                     BytesOut = 0,
                     ActiveConnections = 0,
                     Status = errorRate > 10 ? "degraded" : "normal",
-                    Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+                    Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
                 };
             })
             .ToList();
 
         if (broadcasts.Count > 0)
         {
-            await _hubContext.Clients.Group("traffic").SendCoreAsync(
-                "TrafficUpdate",
-                new object[] { broadcasts },
-                ct);
+            await _hubContext
+                .Clients.Group("traffic")
+                .SendCoreAsync("TrafficUpdate", new object[] { broadcasts }, ct);
         }
     }
 
@@ -144,4 +145,3 @@ internal sealed class TrafficBroadcastService : BackgroundService
         public DateTime LastSeen { get; set; } = DateTime.MinValue;
     }
 }
-

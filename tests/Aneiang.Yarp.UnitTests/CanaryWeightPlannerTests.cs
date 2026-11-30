@@ -14,7 +14,16 @@ public class CanaryWeightPlannerTests
     {
         var cluster = Cluster(("d1", null), ("d2", null));
 
-        Assert.True(CanaryWeightPlanner.TryPlan(cluster, new[] { "d2" }, 10, out var weights, out var error), error);
+        Assert.True(
+            CanaryWeightPlanner.TryPlan(
+                cluster,
+                new[] { "d2" },
+                10,
+                out var weights,
+                out var error
+            ),
+            error
+        );
 
         Assert.Equal(1000, weights["d2"]);
         Assert.Equal(9000, weights["d1"]);
@@ -28,7 +37,16 @@ public class CanaryWeightPlannerTests
 
         foreach (var percent in new[] { 1, 5, 10, 33, 50, 67, 99, 100 })
         {
-            Assert.True(CanaryWeightPlanner.TryPlan(cluster, new[] { "d3" }, percent, out var weights, out var error), error);
+            Assert.True(
+                CanaryWeightPlanner.TryPlan(
+                    cluster,
+                    new[] { "d3" },
+                    percent,
+                    out var weights,
+                    out var error
+                ),
+                error
+            );
             Assert.Equal(CanaryWeightPlanner.TotalWeight, weights.Values.Sum());
         }
     }
@@ -38,7 +56,16 @@ public class CanaryWeightPlannerTests
     {
         var cluster = Cluster(("d1", null), ("d2", null), ("d3", null));
 
-        Assert.True(CanaryWeightPlanner.TryPlan(cluster, new[] { "d2", "d3" }, 40, out var weights, out var error), error);
+        Assert.True(
+            CanaryWeightPlanner.TryPlan(
+                cluster,
+                new[] { "d2", "d3" },
+                40,
+                out var weights,
+                out var error
+            ),
+            error
+        );
 
         Assert.Equal(2000, weights["d2"]);
         Assert.Equal(2000, weights["d3"]);
@@ -52,7 +79,16 @@ public class CanaryWeightPlannerTests
         // starting a canary silently rewrites a weighting somebody else configured.
         var cluster = Cluster(("d1", 90), ("d2", 10), ("d3", null));
 
-        Assert.True(CanaryWeightPlanner.TryPlan(cluster, new[] { "d3" }, 20, out var weights, out var error), error);
+        Assert.True(
+            CanaryWeightPlanner.TryPlan(
+                cluster,
+                new[] { "d3" },
+                20,
+                out var weights,
+                out var error
+            ),
+            error
+        );
 
         Assert.Equal(2000, weights["d3"]);
         Assert.Equal(7200, weights["d1"]);
@@ -64,7 +100,16 @@ public class CanaryWeightPlannerTests
     {
         var cluster = Cluster(("d1", null), ("d2", null));
 
-        Assert.True(CanaryWeightPlanner.TryPlan(cluster, new[] { "d2" }, 100, out var weights, out var error), error);
+        Assert.True(
+            CanaryWeightPlanner.TryPlan(
+                cluster,
+                new[] { "d2" },
+                100,
+                out var weights,
+                out var error
+            ),
+            error
+        );
 
         Assert.Equal(0, weights["d1"]);
         Assert.Equal(CanaryWeightPlanner.TotalWeight, weights["d2"]);
@@ -86,7 +131,13 @@ public class CanaryWeightPlannerTests
     {
         var cluster = Cluster(("d1", null), ("d2", null));
 
-        var ok = CanaryWeightPlanner.TryPlan(cluster, new[] { "d1", "d2" }, 10, out _, out var error);
+        var ok = CanaryWeightPlanner.TryPlan(
+            cluster,
+            new[] { "d1", "d2" },
+            10,
+            out _,
+            out var error
+        );
 
         Assert.False(ok);
         Assert.Contains("nothing to compare", error);
@@ -97,11 +148,10 @@ public class CanaryWeightPlannerTests
     {
         var cluster = Cluster(("d1", 5), ("d2", null));
 
-        var updated = CanaryWeightPlanner.ApplyWeights(cluster, new Dictionary<string, int>
-        {
-            ["d1"] = 1234,
-            ["d2"] = 0
-        });
+        var updated = CanaryWeightPlanner.ApplyWeights(
+            cluster,
+            new Dictionary<string, int> { ["d1"] = 1234, ["d2"] = 0 }
+        );
 
         Assert.Equal("http://d1", updated.Destinations!["d1"].Address);
         Assert.Equal("blue", updated.Destinations!["d1"].Metadata!["Tag"]);
@@ -115,16 +165,16 @@ public class CanaryWeightPlannerTests
         // A rollback must be exact. Leaving Weight="1" on every destination is a coat of paint the
         // operator never applied, and it quietly changes what the config diff shows.
         var cluster = Cluster(("d1", 5), ("d2", null));
-        var weighted = CanaryWeightPlanner.ApplyWeights(cluster, new Dictionary<string, int>
-        {
-            ["d1"] = 1000,
-            ["d2"] = 9000
-        });
+        var weighted = CanaryWeightPlanner.ApplyWeights(
+            cluster,
+            new Dictionary<string, int> { ["d1"] = 1000, ["d2"] = 9000 }
+        );
 
         var restored = CanaryWeightPlanner.RestoreWeights(
             weighted,
             new Dictionary<string, int> { ["d1"] = 5, ["d2"] = 1 },
-            new[] { "d1" });
+            new[] { "d1" }
+        );
 
         Assert.Equal("5", restored.Destinations!["d1"].Metadata!["Weight"]);
         Assert.False(restored.Destinations!["d2"].Metadata?.ContainsKey("Weight") ?? false);
@@ -137,12 +187,18 @@ public class CanaryWeightPlannerTests
     {
         var cluster = Cluster(("d1", null), ("d2", null)) with
         {
-            Metadata = new Dictionary<string, string> { [CanaryWeightPlanner.WeightKeyOverride] = "Share" }
+            Metadata = new Dictionary<string, string>
+            {
+                [CanaryWeightPlanner.WeightKeyOverride] = "Share",
+            },
         };
 
         Assert.Equal("Share", CanaryWeightPlanner.ResolveWeightKey(cluster));
 
-        var updated = CanaryWeightPlanner.ApplyWeights(cluster, new Dictionary<string, int> { ["d1"] = 1, ["d2"] = 2 });
+        var updated = CanaryWeightPlanner.ApplyWeights(
+            cluster,
+            new Dictionary<string, int> { ["d1"] = 1, ["d2"] = 2 }
+        );
 
         Assert.Equal("2", updated.Destinations!["d2"].Metadata!["Share"]);
         Assert.False(updated.Destinations!["d2"].Metadata!.ContainsKey("Weight"));
@@ -158,14 +214,14 @@ public class CanaryWeightPlannerTests
                 Address = "http://" + id,
                 Metadata = weight is null
                     ? new Dictionary<string, string> { ["Tag"] = "blue" }
-                    : new Dictionary<string, string> { ["Tag"] = "blue", ["Weight"] = weight.Value.ToString() }
+                    : new Dictionary<string, string>
+                    {
+                        ["Tag"] = "blue",
+                        ["Weight"] = weight.Value.ToString(),
+                    },
             };
         }
 
-        return new ClusterConfig
-        {
-            ClusterId = "c1",
-            Destinations = dict
-        };
+        return new ClusterConfig { ClusterId = "c1", Destinations = dict };
     }
 }

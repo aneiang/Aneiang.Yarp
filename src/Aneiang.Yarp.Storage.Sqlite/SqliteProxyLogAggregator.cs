@@ -1,6 +1,6 @@
+using System.Globalization;
 using Aneiang.Yarp.Storage;
 using Microsoft.Data.Sqlite;
-using System.Globalization;
 
 namespace Aneiang.Yarp.Storage.Sqlite;
 
@@ -13,7 +13,10 @@ internal sealed class SqliteProxyLogAggregator
     private readonly SqliteConnectionFactory _connections;
     private readonly SqliteProxyLogBatchWriter _writer;
 
-    public SqliteProxyLogAggregator(SqliteConnectionFactory connections, SqliteProxyLogBatchWriter writer)
+    public SqliteProxyLogAggregator(
+        SqliteConnectionFactory connections,
+        SqliteProxyLogBatchWriter writer
+    )
     {
         _connections = connections;
         _writer = writer;
@@ -52,11 +55,12 @@ internal sealed class SqliteProxyLogAggregator
             TotalRequests = reader.IsDBNull(0) ? 0 : reader.GetInt64(0),
             SuccessCount = reader.IsDBNull(1) ? 0 : reader.GetInt64(1),
             ErrorCount = reader.IsDBNull(2) ? 0 : reader.GetInt64(2),
-            AvgLatencyMs = reader.IsDBNull(3) ? 0 : reader.GetDouble(3)
+            AvgLatencyMs = reader.IsDBNull(3) ? 0 : reader.GetDouble(3),
         };
 
         var recentMinutesSpan = recentMinutes > 0 ? recentMinutes : 1;
-        result.RequestsPerMinute = result.TotalRequests > 0 ? (int)(result.TotalRequests / recentMinutesSpan) : 0;
+        result.RequestsPerMinute =
+            result.TotalRequests > 0 ? (int)(result.TotalRequests / recentMinutesSpan) : 0;
 
         if (HasColumn("ElapsedMs") && HasColumn("EventType"))
         {
@@ -68,9 +72,13 @@ internal sealed class SqliteProxyLogAggregator
         return result;
     }
 
-    public async Task<List<ProxyLogTrafficBucket>> GetTrafficDataAsync(DateTime startTime, CancellationToken ct)
+    public async Task<List<ProxyLogTrafficBucket>> GetTrafficDataAsync(
+        DateTime startTime,
+        CancellationToken ct
+    )
     {
-        if (!HasColumn("StatusCode")) return [];
+        if (!HasColumn("StatusCode"))
+            return [];
 
         await using var conn = _connections.CreateConnection();
         await conn.OpenAsync(ct);
@@ -92,19 +100,30 @@ internal sealed class SqliteProxyLogAggregator
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
         {
-            result.Add(new ProxyLogTrafficBucket
-            {
-                TimeBucket = DateTime.Parse(reader.GetString(0), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
-                RequestCount = reader.GetInt32(1),
-                ErrorCount = reader.IsDBNull(2) ? 0 : reader.GetInt32(2)
-            });
+            result.Add(
+                new ProxyLogTrafficBucket
+                {
+                    TimeBucket = DateTime.Parse(
+                        reader.GetString(0),
+                        CultureInfo.InvariantCulture,
+                        DateTimeStyles.RoundtripKind
+                    ),
+                    RequestCount = reader.GetInt32(1),
+                    ErrorCount = reader.IsDBNull(2) ? 0 : reader.GetInt32(2),
+                }
+            );
         }
         return result;
     }
 
-    public async Task<List<ProxyLogRouteIssue>> GetTopIssuesAsync(DateTime startTime, int count, CancellationToken ct)
+    public async Task<List<ProxyLogRouteIssue>> GetTopIssuesAsync(
+        DateTime startTime,
+        int count,
+        CancellationToken ct
+    )
     {
-        if (!HasColumn("StatusCode") || !HasColumn("RouteId")) return [];
+        if (!HasColumn("StatusCode") || !HasColumn("RouteId"))
+            return [];
 
         await using var conn = _connections.CreateConnection();
         await conn.OpenAsync(ct);
@@ -128,19 +147,22 @@ internal sealed class SqliteProxyLogAggregator
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
         {
-            result.Add(new ProxyLogRouteIssue
-            {
-                RouteId = reader.IsDBNull(0) ? null : reader.GetString(0),
-                TotalCount = reader.GetInt32(1),
-                ErrorCount = reader.IsDBNull(2) ? 0 : reader.GetInt32(2)
-            });
+            result.Add(
+                new ProxyLogRouteIssue
+                {
+                    RouteId = reader.IsDBNull(0) ? null : reader.GetString(0),
+                    TotalCount = reader.GetInt32(1),
+                    ErrorCount = reader.IsDBNull(2) ? 0 : reader.GetInt32(2),
+                }
+            );
         }
         return result;
     }
 
     public async Task<int> GetRecent5xxCountAsync(int minutes, CancellationToken ct)
     {
-        if (!HasColumn("StatusCode")) return 0;
+        if (!HasColumn("StatusCode"))
+            return 0;
 
         await using var conn = _connections.CreateConnection();
         await conn.OpenAsync(ct);
@@ -156,7 +178,12 @@ internal sealed class SqliteProxyLogAggregator
         return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct));
     }
 
-    private static async Task<double> GetPercentileAsync(SqliteConnection conn, string fromTime, double percentile, CancellationToken ct)
+    private static async Task<double> GetPercentileAsync(
+        SqliteConnection conn,
+        string fromTime,
+        double percentile,
+        CancellationToken ct
+    )
     {
         await using var countCmd = conn.CreateCommand();
         countCmd.CommandText = """
@@ -165,7 +192,8 @@ internal sealed class SqliteProxyLogAggregator
             """;
         countCmd.Parameters.AddWithValue("@from", fromTime);
         var total = Convert.ToInt64(await countCmd.ExecuteScalarAsync(ct));
-        if (total == 0) return 0;
+        if (total == 0)
+            return 0;
 
         var offset = (int)(total * percentile);
         await using var cmd = conn.CreateCommand();

@@ -67,9 +67,16 @@ public class DiffSummary
     public int DestinationsAdded { get; set; }
     public int DestinationsRemoved { get; set; }
     public int DestinationsModified { get; set; }
-    public int TotalChanges => RoutesAdded + RoutesRemoved + RoutesModified
-                             + ClustersAdded + ClustersRemoved + ClustersModified
-                             + DestinationsAdded + DestinationsRemoved + DestinationsModified;
+    public int TotalChanges =>
+        RoutesAdded
+        + RoutesRemoved
+        + RoutesModified
+        + ClustersAdded
+        + ClustersRemoved
+        + ClustersModified
+        + DestinationsAdded
+        + DestinationsRemoved
+        + DestinationsModified;
 }
 
 /// <summary>Individual change entry in a diff.</summary>
@@ -93,7 +100,7 @@ public enum DiffChangeType
 {
     Added,
     Removed,
-    Modified
+    Modified,
 }
 
 /// <summary>Type of entity that changed.</summary>
@@ -102,7 +109,7 @@ public enum DiffEntityType
 {
     Route,
     Cluster,
-    Destination
+    Destination,
 }
 
 /// <summary>Details of a field-level change.</summary>

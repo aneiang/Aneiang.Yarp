@@ -28,8 +28,17 @@ public class PluginContractTests
     /// </summary>
     private static readonly string[] ExpectedPluginIds =
     [
-        "waf", "rate-limit", "circuit-breaker", "compression", "request-retry", "response-cache",
-        "proxy-log", "service-discovery", "traffic-metrics", "cluster-metrics", "fault-injection"
+        "waf",
+        "rate-limit",
+        "circuit-breaker",
+        "compression",
+        "request-retry",
+        "response-cache",
+        "proxy-log",
+        "service-discovery",
+        "traffic-metrics",
+        "cluster-metrics",
+        "fault-injection",
     ];
 
     private static readonly Lazy<IReadOnlyList<IGatewayPlugin>> Discovered = new(Discover);
@@ -44,18 +53,24 @@ public class PluginContractTests
         // The test project references the dashboard, which references every built-in plugin, so the
         // assemblies are in the output folder. Loading by path (not by name) keeps this independent
         // of which assemblies the runtime happened to touch first.
-        foreach (var path in Directory.EnumerateFiles(directory, "Aneiang.Yarp.Plugin.*.dll")
-                     .OrderBy(p => p, StringComparer.Ordinal))
+        foreach (
+            var path in Directory
+                .EnumerateFiles(directory, "Aneiang.Yarp.Plugin.*.dll")
+                .OrderBy(p => p, StringComparer.Ordinal)
+        )
         {
             var assembly = Assembly.LoadFrom(path);
             foreach (var type in assembly.GetExportedTypes())
             {
-                if (!typeof(IGatewayPlugin).IsAssignableFrom(type)) continue;
-                if (type.IsAbstract || type.IsInterface) continue;
+                if (!typeof(IGatewayPlugin).IsAssignableFrom(type))
+                    continue;
+                if (type.IsAbstract || type.IsInterface)
+                    continue;
 
                 // The loader instantiates plugins directly, so a missing parameterless constructor
                 // is a load-time failure. Skip here and let the pinned-id test report it.
-                if (type.GetConstructor(Type.EmptyTypes) is null) continue;
+                if (type.GetConstructor(Type.EmptyTypes) is null)
+                    continue;
 
                 plugins.Add((IGatewayPlugin)Activator.CreateInstance(type)!);
             }
@@ -70,7 +85,10 @@ public class PluginContractTests
         var ids = Plugins.Select(p => p.PluginId).ToArray();
 
         Assert.Equal(ExpectedPluginIds.Length, ids.Length);
-        Assert.Equal(ExpectedPluginIds.OrderBy(x => x, StringComparer.Ordinal), ids.OrderBy(x => x, StringComparer.Ordinal));
+        Assert.Equal(
+            ExpectedPluginIds.OrderBy(x => x, StringComparer.Ordinal),
+            ids.OrderBy(x => x, StringComparer.Ordinal)
+        );
     }
 
     [Fact]
@@ -160,8 +178,10 @@ public class PluginContractTests
             // collection; declaring the capability without implementing the interface is a
             // configuration that is accepted and never used.
             if (manifest.Capabilities.Any(PluginCapabilities.RequiresHostRegistration))
-                Assert.True(plugin is IGatewayPluginHostServices,
-                    $"{plugin.PluginId} declares a host-registered capability but does not implement {nameof(IGatewayPluginHostServices)}.");
+                Assert.True(
+                    plugin is IGatewayPluginHostServices,
+                    $"{plugin.PluginId} declares a host-registered capability but does not implement {nameof(IGatewayPluginHostServices)}."
+                );
         }
     }
 
@@ -179,7 +199,10 @@ public class PluginContractTests
             {
                 // Version 0 is the implicit "no schema" value used by the default manifest; a real
                 // reference has to start at 1, because migrations are (from, to) pairs.
-                Assert.True(schema.Version >= 1, $"{plugin.PluginId} has schema version {schema.Version}.");
+                Assert.True(
+                    schema.Version >= 1,
+                    $"{plugin.PluginId} has schema version {schema.Version}."
+                );
                 Assert.False(string.IsNullOrWhiteSpace(schema.Reference));
 
                 // The dashboard renders a form from this string. If it is not JSON, the binding
@@ -200,12 +223,15 @@ public class PluginContractTests
         {
             foreach (var dependency in plugin.Manifest.Dependencies)
             {
-                Assert.True(available.ContainsKey(dependency.PluginId),
-                    $"{plugin.PluginId} depends on '{dependency.PluginId}', which is not a built-in plugin.");
+                Assert.True(
+                    available.ContainsKey(dependency.PluginId),
+                    $"{plugin.PluginId} depends on '{dependency.PluginId}', which is not a built-in plugin."
+                );
 
                 // An empty constraint means "any version"; anything else must be a comparator the
                 // host can parse, otherwise the dependency check silently passes everything.
-                if (string.IsNullOrWhiteSpace(dependency.MinimumVersion)) continue;
+                if (string.IsNullOrWhiteSpace(dependency.MinimumVersion))
+                    continue;
 
                 Assert.Matches(@"^[<>==]=?\s*\d+\.\d+(\.\d+)?$", dependency.MinimumVersion.Trim());
             }
@@ -218,7 +244,11 @@ public class PluginContractTests
         // Not every dashboard plugin adds a nav item (several only add widgets or a detail page), so
         // this only asserts that the call does not throw. It catches the plugin that forgot to
         // override ConfigureDashboard and would render an empty page.
-        foreach (var plugin in Plugins.Where(p => p.Manifest.Capabilities.Contains(PluginCapability.Dashboard)))
+        foreach (
+            var plugin in Plugins.Where(p =>
+                p.Manifest.Capabilities.Contains(PluginCapability.Dashboard)
+            )
+        )
         {
             var builder = new RecordingDashboardBuilder();
             plugin.ConfigureDashboard(builder);
@@ -242,14 +272,16 @@ public class PluginContractTests
         var end = matrix.IndexOf("\n## ", start + 1, StringComparison.Ordinal);
         var section = end > 0 ? matrix[start..end] : matrix[start..];
 
-        var documented = Regex.Matches(section, @"^\| `(?<id>[a-z0-9-]+)` \|", RegexOptions.Multiline)
+        var documented = Regex
+            .Matches(section, @"^\| `(?<id>[a-z0-9-]+)` \|", RegexOptions.Multiline)
             .Select(m => m.Groups["id"].Value)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
 
         Assert.Equal(
             Plugins.Select(p => p.PluginId).OrderBy(x => x, StringComparer.Ordinal),
-            documented.OrderBy(x => x, StringComparer.Ordinal));
+            documented.OrderBy(x => x, StringComparer.Ordinal)
+        );
     }
 
     private static string FindRepositoryFile(string relativePath)
@@ -258,11 +290,14 @@ public class PluginContractTests
         while (directory is not null)
         {
             var candidate = Path.Combine(directory.FullName, relativePath);
-            if (File.Exists(candidate)) return candidate;
+            if (File.Exists(candidate))
+                return candidate;
             directory = directory.Parent;
         }
 
-        throw new FileNotFoundException($"Could not find '{relativePath}' above '{AppContext.BaseDirectory}'.");
+        throw new FileNotFoundException(
+            $"Could not find '{relativePath}' above '{AppContext.BaseDirectory}'."
+        );
     }
 
     private sealed class RecordingDashboardBuilder : IPluginDashboardBuilder

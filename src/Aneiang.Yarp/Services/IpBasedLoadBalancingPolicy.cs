@@ -1,7 +1,7 @@
+using Aneiang.Yarp.Infrastructure;
 using Microsoft.AspNetCore.Http;
 using Yarp.ReverseProxy.LoadBalancing;
 using Yarp.ReverseProxy.Model;
-using Aneiang.Yarp.Infrastructure;
 
 namespace Aneiang.Yarp.Services;
 
@@ -19,20 +19,26 @@ public sealed class IpBasedLoadBalancingPolicy : ILoadBalancingPolicy
     public DestinationState? PickDestination(
         HttpContext context,
         ClusterState cluster,
-        IReadOnlyList<DestinationState> availableDestinations)
+        IReadOnlyList<DestinationState> availableDestinations
+    )
     {
-        if (availableDestinations.Count == 0) return null;
-        if (availableDestinations.Count == 1) return availableDestinations[0];
+        if (availableDestinations.Count == 0)
+            return null;
+        if (availableDestinations.Count == 1)
+            return availableDestinations[0];
 
         var clientIp = GetClientIpAddress(context);
-        if (clientIp == null) return availableDestinations[0];
+        if (clientIp == null)
+            return availableDestinations[0];
 
         foreach (var dest in availableDestinations)
         {
             // Check metadata first (in-memory, from registration)
-            if (dest.Model?.Config?.Metadata != null &&
-                dest.Model.Config.Metadata.TryGetValue("ClientIp", out var ip) &&
-                string.Equals(ip, clientIp, StringComparison.OrdinalIgnoreCase))
+            if (
+                dest.Model?.Config?.Metadata != null
+                && dest.Model.Config.Metadata.TryGetValue("ClientIp", out var ip)
+                && string.Equals(ip, clientIp, StringComparison.OrdinalIgnoreCase)
+            )
             {
                 return dest;
             }
@@ -44,7 +50,13 @@ public sealed class IpBasedLoadBalancingPolicy : ILoadBalancingPolicy
                 // Key format: ip-192-168-1-100 → 192.168.1.100
                 var keySpan = dest.DestinationId.AsSpan(3);
                 var ipFromKey = RestoreIpAddress(keySpan);
-                if (MemoryExtensions.Equals(ipFromKey, clientIp.AsSpan(), StringComparison.OrdinalIgnoreCase))
+                if (
+                    MemoryExtensions.Equals(
+                        ipFromKey,
+                        clientIp.AsSpan(),
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
                 {
                     return dest;
                 }

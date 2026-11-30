@@ -26,7 +26,9 @@ public sealed class PluginResourcesController(IPluginResourceMonitor monitor) : 
         var localizedItems = usage.Select(u => new
         {
             u.PluginId,
-            displayName = dict.TryGetValue($"plugin.name.{u.PluginId}", out var name) ? name : u.DisplayName,
+            displayName = dict.TryGetValue($"plugin.name.{u.PluginId}", out var name)
+                ? name
+                : u.DisplayName,
             u.Enabled,
             u.IsBuiltIn,
             u.MemoryBytes,
@@ -38,7 +40,7 @@ public sealed class PluginResourcesController(IPluginResourceMonitor monitor) : 
             u.OverallHealth,
             u.Uptime,
             u.LastUpdated,
-            u.CustomStatistics
+            u.CustomStatistics,
         });
 
         return Ok(new { items = localizedItems, totals });

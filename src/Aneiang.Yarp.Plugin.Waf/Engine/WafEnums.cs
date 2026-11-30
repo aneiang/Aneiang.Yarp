@@ -20,7 +20,7 @@ public enum WafAction
     /// <see cref="Block"/> this is not a verdict about the request itself — the same request is
     /// fine the first five times and abusive the sixth.
     /// </summary>
-    RateLimit
+    RateLimit,
 }
 
 /// <summary>What a rate-limit quota is counted per.</summary>
@@ -36,7 +36,7 @@ public enum WafPartition
     IpPath,
 
     /// <summary>One bucket for the whole route. Use for a global safety valve, not for abuse control.</summary>
-    Global
+    Global,
 }
 
 /// <summary>Which part of the request a condition reads.</summary>
@@ -51,7 +51,7 @@ public enum WafSource
     UserAgent,
     Ip,
     ContentType,
-    BodySize
+    BodySize,
 }
 
 /// <summary>How a condition compares.</summary>
@@ -64,7 +64,7 @@ public enum WafOperator
     Regex,
     Cidr,
     GreaterThan,
-    LessThan
+    LessThan,
 }
 
 /// <summary>Detectors that ship with the plugin.</summary>
@@ -73,5 +73,5 @@ public enum WafBuiltin
     None,
     SqlInjection,
     Xss,
-    PathTraversal
+    PathTraversal,
 }

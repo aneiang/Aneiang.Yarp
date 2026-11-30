@@ -15,7 +15,7 @@ public class AIConfigStore
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         PropertyNameCaseInsensitive = true,
-        WriteIndented = true
+        WriteIndented = true,
     };
 
     private readonly IOptions<AIOptions> _boundOptions;
@@ -63,11 +63,15 @@ public class AIConfigStore
     {
         try
         {
-            if (!File.Exists(_configPath)) return null;
+            if (!File.Exists(_configPath))
+                return null;
             var json = File.ReadAllText(_configPath);
             return JsonSerializer.Deserialize<AIOptions>(json, FileJsonOpts);
         }
-        catch { return null; }
+        catch
+        {
+            return null;
+        }
     }
 
     private static string ResolveConfigPath(StorageOptions storage)
@@ -82,14 +86,16 @@ public class AIConfigStore
             {
                 var start = idx + "Data Source=".Length;
                 var end = connStr.IndexOf(';', start);
-                if (end < 0) end = connStr.Length;
+                if (end < 0)
+                    end = connStr.Length;
                 dbFileName = connStr[start..end].Trim();
                 if (!Path.IsPathRooted(dbFileName))
                     dbFileName = Path.GetFullPath(dbFileName);
             }
         }
         var dir = Path.GetDirectoryName(dbFileName);
-        if (string.IsNullOrEmpty(dir)) dir = AppContext.BaseDirectory;
+        if (string.IsNullOrEmpty(dir))
+            dir = AppContext.BaseDirectory;
         return Path.Combine(dir, "ai-config.json");
     }
 }

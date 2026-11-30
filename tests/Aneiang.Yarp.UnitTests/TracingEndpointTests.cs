@@ -16,7 +16,9 @@ public class TracingEndpointTests
     [Fact]
     public void A_bare_host_and_port_gets_the_traces_path()
     {
-        var result = GatewayTracingHost.NormalizeHttpTracesEndpoint(new Uri("http://collector:4318"));
+        var result = GatewayTracingHost.NormalizeHttpTracesEndpoint(
+            new Uri("http://collector:4318")
+        );
 
         Assert.Equal("http://collector:4318/v1/traces", result.ToString());
     }
@@ -24,7 +26,9 @@ public class TracingEndpointTests
     [Fact]
     public void An_endpoint_that_already_names_the_traces_path_is_left_alone()
     {
-        var result = GatewayTracingHost.NormalizeHttpTracesEndpoint(new Uri("http://collector:4318/v1/traces"));
+        var result = GatewayTracingHost.NormalizeHttpTracesEndpoint(
+            new Uri("http://collector:4318/v1/traces")
+        );
 
         Assert.Equal("http://collector:4318/v1/traces", result.ToString());
     }
@@ -33,7 +37,9 @@ public class TracingEndpointTests
     public void A_backend_base_path_is_kept_and_the_traces_path_added()
     {
         // OpenObserve serves OTLP/HTTP under /api/{organization}.
-        var result = GatewayTracingHost.NormalizeHttpTracesEndpoint(new Uri("http://obs:5080/api/default"));
+        var result = GatewayTracingHost.NormalizeHttpTracesEndpoint(
+            new Uri("http://obs:5080/api/default")
+        );
 
         Assert.Equal("http://obs:5080/api/default/v1/traces", result.ToString());
     }
@@ -41,7 +47,9 @@ public class TracingEndpointTests
     [Fact]
     public void A_trailing_slash_does_not_produce_a_doubled_separator()
     {
-        var result = GatewayTracingHost.NormalizeHttpTracesEndpoint(new Uri("http://obs:5080/api/default/"));
+        var result = GatewayTracingHost.NormalizeHttpTracesEndpoint(
+            new Uri("http://obs:5080/api/default/")
+        );
 
         Assert.Equal("http://obs:5080/api/default/v1/traces", result.ToString());
     }
@@ -49,7 +57,9 @@ public class TracingEndpointTests
     [Fact]
     public void A_trailing_slash_after_the_traces_path_does_not_append_a_second_one()
     {
-        var result = GatewayTracingHost.NormalizeHttpTracesEndpoint(new Uri("http://collector:4318/v1/traces/"));
+        var result = GatewayTracingHost.NormalizeHttpTracesEndpoint(
+            new Uri("http://collector:4318/v1/traces/")
+        );
 
         Assert.DoesNotContain("/v1/traces/v1/traces", result.ToString(), StringComparison.Ordinal);
         Assert.EndsWith("/v1/traces", result.AbsolutePath.TrimEnd('/'), StringComparison.Ordinal);
@@ -58,7 +68,9 @@ public class TracingEndpointTests
     [Fact]
     public void The_traces_path_is_recognised_regardless_of_case()
     {
-        var result = GatewayTracingHost.NormalizeHttpTracesEndpoint(new Uri("http://collector:4318/V1/Traces"));
+        var result = GatewayTracingHost.NormalizeHttpTracesEndpoint(
+            new Uri("http://collector:4318/V1/Traces")
+        );
 
         Assert.Equal("http://collector:4318/V1/Traces", result.ToString());
     }
@@ -68,7 +80,9 @@ public class TracingEndpointTests
     {
         // Non-default port on purpose: Uri drops :443 from the textual form, which would make the
         // assertion about scheme and port indistinguishable.
-        var result = GatewayTracingHost.NormalizeHttpTracesEndpoint(new Uri("https://ingest.example.com:8443"));
+        var result = GatewayTracingHost.NormalizeHttpTracesEndpoint(
+            new Uri("https://ingest.example.com:8443")
+        );
 
         Assert.Equal("https://ingest.example.com:8443/v1/traces", result.ToString());
     }
@@ -76,7 +90,9 @@ public class TracingEndpointTests
     [Fact]
     public void The_normalised_endpoint_keeps_the_host_and_port_unchanged()
     {
-        var result = GatewayTracingHost.NormalizeHttpTracesEndpoint(new Uri("http://obs.internal:5080/api/default"));
+        var result = GatewayTracingHost.NormalizeHttpTracesEndpoint(
+            new Uri("http://obs.internal:5080/api/default")
+        );
 
         Assert.Equal("obs.internal", result.Host);
         Assert.Equal(5080, result.Port);

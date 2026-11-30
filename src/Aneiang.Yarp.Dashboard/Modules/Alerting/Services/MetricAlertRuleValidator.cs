@@ -39,7 +39,9 @@ public static class MetricAlertRuleValidator
             case AlertScopeKind.Cluster:
             case AlertScopeKind.Route:
                 if (string.IsNullOrWhiteSpace(rule.Scope))
-                    errors.Add($"scope is required for a {rule.ScopeKind.ToString().ToLowerInvariant()} rule");
+                    errors.Add(
+                        $"scope is required for a {rule.ScopeKind.ToString().ToLowerInvariant()} rule"
+                    );
                 break;
 
             default:
@@ -62,12 +64,16 @@ public static class MetricAlertRuleValidator
                 // p99 over 5 samples is the maximum of 5 samples. Requiring a real sample floor is
                 // the difference between "p99 latency" and "the slowest request I happened to see".
                 if (rule.MinSamples < 20)
-                    errors.Add("latency rules need at least 20 samples; a p99 over fewer is just the slowest request");
+                    errors.Add(
+                        "latency rules need at least 20 samples; a p99 over fewer is just the slowest request"
+                    );
                 break;
 
             case MetricAlertKind.CircuitOpen:
                 if (rule.Threshold < 1)
-                    errors.Add("circuit threshold is a count of open circuits and must be at least 1");
+                    errors.Add(
+                        "circuit threshold is a count of open circuits and must be at least 1"
+                    );
                 // Circuits are tracked per cluster/destination, never per route. A route-scoped
                 // circuit rule matches nothing and would sit at "insufficient data" forever.
                 if (rule.ScopeKind == AlertScopeKind.Route)

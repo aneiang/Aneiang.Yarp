@@ -47,7 +47,8 @@ public interface ICircuitStateStore
         string clusterId,
         string destinationId,
         string? clusterUid = null,
-        CircuitBreakerConfig? config = null);
+        CircuitBreakerConfig? config = null
+    );
 
     /// <summary>Record a completed destination attempt for rolling failure-ratio evaluation.</summary>
     void RecordOutcome(
@@ -55,7 +56,8 @@ public interface ICircuitStateStore
         string destinationId,
         bool failed,
         string? clusterUid = null,
-        CircuitBreakerConfig? config = null);
+        CircuitBreakerConfig? config = null
+    );
 
     /// <summary>Get all circuits as DTO for dashboard display.</summary>
     IReadOnlyList<CircuitStateInfo> GetAllStateInfos();

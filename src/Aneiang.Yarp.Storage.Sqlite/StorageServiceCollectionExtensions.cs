@@ -15,8 +15,7 @@ public static class StorageServiceCollectionExtensions
     /// </summary>
     public static IServiceCollection AddAneiangStorage(this IServiceCollection services)
     {
-        services.AddOptions<StorageOptions>()
-            .BindConfiguration(StorageOptions.SectionName);
+        services.AddOptions<StorageOptions>().BindConfiguration(StorageOptions.SectionName);
 
         // Fallback environment resolver so storage works on its own (tests, tools, hosts that only
         // pull in the storage package). The gateway core registers the real one, which additionally
@@ -31,7 +30,9 @@ public static class StorageServiceCollectionExtensions
         // on first connection use (via Lazy<Task> in SqliteConnectionFactory), eliminating the
         // startup race condition that existed when migrator was a parallel IHostedService.
         services.AddSingleton<SqliteConnectionFactory>();
-        services.AddSingleton<IDbConnectionFactory>(sp => sp.GetRequiredService<SqliteConnectionFactory>());
+        services.AddSingleton<IDbConnectionFactory>(sp =>
+            sp.GetRequiredService<SqliteConnectionFactory>()
+        );
 
         // Individual repositories
         services.AddSingleton<IRouteRepository, SqliteRouteRepository>();
@@ -39,12 +40,18 @@ public static class StorageServiceCollectionExtensions
         services.AddSingleton<IConfigHistoryRepository, SqliteConfigHistoryRepository>();
         services.AddSingleton<IAuditLogRepository, SqliteAuditLogRepository>();
         services.AddSingleton<IProxyLogRepository, SqliteProxyLogRepository>();
-        services.AddSingleton<IPluginConfigurationRepository, SqlitePluginConfigurationRepository>();
+        services.AddSingleton<
+            IPluginConfigurationRepository,
+            SqlitePluginConfigurationRepository
+        >();
         services.AddSingleton<IGatewayPluginRepository, SqliteGatewayPluginRepository>();
         services.AddSingleton<IPluginRuntimeStateRepository, SqlitePluginRuntimeStateRepository>();
         services.AddSingleton<ILogSettingsRepository, SqliteLogSettingsRepository>();
         services.AddSingleton<IWebhookSettingsRepository, SqliteWebhookSettingsRepository>();
-        services.AddSingleton<IWebhookDeliveryRecordRepository, SqliteWebhookDeliveryRecordRepository>();
+        services.AddSingleton<
+            IWebhookDeliveryRecordRepository,
+            SqliteWebhookDeliveryRecordRepository
+        >();
 
         // AI repositories (always registered; tables created by migration)
         services.AddSingleton<IAIConversationRepository, SqliteAIConversationRepository>();

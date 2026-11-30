@@ -46,12 +46,15 @@ public sealed class LoginThrottle
 
         foreach (var key in Keys(clientIp, username))
         {
-            if (!_windows.TryGetValue(key, out var window)) continue;
+            if (!_windows.TryGetValue(key, out var window))
+                continue;
 
             var remaining = Remaining(window, now);
-            if (remaining <= TimeSpan.Zero || window.Failures < MaxFailures) continue;
+            if (remaining <= TimeSpan.Zero || window.Failures < MaxFailures)
+                continue;
 
-            if (worst is null || remaining > worst) worst = remaining;
+            if (worst is null || remaining > worst)
+                worst = remaining;
         }
 
         return worst;
@@ -67,7 +70,8 @@ public sealed class LoginThrottle
             // A spray from many addresses must not be able to evict the entry that protects the
             // account, so the cap is enforced by dropping everything rather than by refusing new
             // keys: after a reset the counters are back to zero, which is the safe direction.
-            if (_windows.Count >= MaxTrackedKeys) _windows.Clear();
+            if (_windows.Count >= MaxTrackedKeys)
+                _windows.Clear();
 
             var window = _windows.GetOrAdd(key, _ => new Budget { StartedAt = now });
             lock (window)
@@ -94,7 +98,8 @@ public sealed class LoginThrottle
     public int FailuresFor(string? clientIp, string? username)
     {
         var key = AccountKey(username);
-        if (key is null || !_windows.TryGetValue(key, out var window)) return 0;
+        if (key is null || !_windows.TryGetValue(key, out var window))
+            return 0;
 
         lock (window)
         {
@@ -105,14 +110,15 @@ public sealed class LoginThrottle
     private IEnumerable<string> Keys(string? clientIp, string? username)
     {
         var account = AccountKey(username);
-        if (account is not null) yield return account;
+        if (account is not null)
+            yield return account;
 
         if (!string.IsNullOrWhiteSpace(clientIp))
             yield return "ip:" + clientIp;
     }
 
-    private static string? AccountKey(string? username)
-        => string.IsNullOrWhiteSpace(username) ? null : "user:" + username.Trim().ToLowerInvariant();
+    private static string? AccountKey(string? username) =>
+        string.IsNullOrWhiteSpace(username) ? null : "user:" + username.Trim().ToLowerInvariant();
 
     private TimeSpan Remaining(Budget window, DateTimeOffset now)
     {

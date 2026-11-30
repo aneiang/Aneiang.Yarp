@@ -71,8 +71,10 @@ public static class GatewayTracing
     /// <summary>Exception type that escaped the pipeline.</summary>
     public const string ExceptionTag = "gateway.exception";
 
-    private static readonly string Version =
-        typeof(GatewayTracing).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+    private static readonly string Version = typeof(GatewayTracing)
+        .Assembly.GetName()
+        .Version?.ToString(3)
+        ?? "0.0.0";
 
     private static readonly ActivitySource ActivitySource = new(SourceName, Version);
 
@@ -119,7 +121,10 @@ public static class GatewayTracing
         if (!PluginSpansEnabled || !ActivitySource.HasListeners())
             return null;
 
-        var activity = ActivitySource.StartActivity($"{PluginSpanName} {pluginId}", ActivityKind.Internal);
+        var activity = ActivitySource.StartActivity(
+            $"{PluginSpanName} {pluginId}",
+            ActivityKind.Internal
+        );
         activity?.SetTag(PluginIdTag, pluginId);
         return activity;
     }

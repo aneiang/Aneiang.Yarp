@@ -53,7 +53,7 @@ public sealed class UpstreamConnectionMonitor : IHostedService, IDisposable
                 {
                     if (instrument.Meter.Name == MeterName)
                         l.EnableMeasurementEvents(instrument);
-                }
+                },
             };
 
             listener.SetMeasurementEventCallback<long>(OnMeasurement);
@@ -86,13 +86,25 @@ public sealed class UpstreamConnectionMonitor : IHostedService, IDisposable
         Volatile.Write(ref _started, 0);
     }
 
-    private void OnMeasurement(Instrument instrument, long value, ReadOnlySpan<KeyValuePair<string, object?>> tags, object? state)
-        => Record(instrument, value, tags);
+    private void OnMeasurement(
+        Instrument instrument,
+        long value,
+        ReadOnlySpan<KeyValuePair<string, object?>> tags,
+        object? state
+    ) => Record(instrument, value, tags);
 
-    private void OnMeasurementDouble(Instrument instrument, double value, ReadOnlySpan<KeyValuePair<string, object?>> tags, object? state)
-        => Record(instrument, value, tags);
+    private void OnMeasurementDouble(
+        Instrument instrument,
+        double value,
+        ReadOnlySpan<KeyValuePair<string, object?>> tags,
+        object? state
+    ) => Record(instrument, value, tags);
 
-    private void Record(Instrument instrument, double value, ReadOnlySpan<KeyValuePair<string, object?>> tags)
+    private void Record(
+        Instrument instrument,
+        double value,
+        ReadOnlySpan<KeyValuePair<string, object?>> tags
+    )
     {
         var host = Bucket(TagValue(tags, "server.address") ?? TagValue(tags, "host") ?? "unknown");
 
@@ -132,7 +144,9 @@ public sealed class UpstreamConnectionMonitor : IHostedService, IDisposable
     /// <param name="sb">Destination buffer.</param>
     public void WriteMetrics(StringBuilder sb)
     {
-        sb.AppendLine("# HELP gateway_upstream_connections Open HTTP connections to upstreams, by state.");
+        sb.AppendLine(
+            "# HELP gateway_upstream_connections Open HTTP connections to upstreams, by state."
+        );
         sb.AppendLine("# TYPE gateway_upstream_connections gauge");
 
         if (_open.IsEmpty)
@@ -146,16 +160,18 @@ public sealed class UpstreamConnectionMonitor : IHostedService, IDisposable
             {
                 var separator = key.IndexOf('\u0001');
                 sb.Append("gateway_upstream_connections{host=\"")
-                  .Append(GatewayMetricsCollector.Escape(key[..separator]))
-                  .Append("\",state=\"")
-                  .Append(GatewayMetricsCollector.Escape(key[(separator + 1)..]))
-                  .Append("\"} ")
-                  .Append(value.ToString(CultureInfo.InvariantCulture))
-                  .AppendLine();
+                    .Append(GatewayMetricsCollector.Escape(key[..separator]))
+                    .Append("\",state=\"")
+                    .Append(GatewayMetricsCollector.Escape(key[(separator + 1)..]))
+                    .Append("\"} ")
+                    .Append(value.ToString(CultureInfo.InvariantCulture))
+                    .AppendLine();
             }
         }
 
-        sb.AppendLine("# HELP gateway_upstream_connections_created_total Connections opened since start (cumulative).");
+        sb.AppendLine(
+            "# HELP gateway_upstream_connections_created_total Connections opened since start (cumulative)."
+        );
         sb.AppendLine("# TYPE gateway_upstream_connections_created_total counter");
         if (_created.IsEmpty)
         {
@@ -166,20 +182,22 @@ public sealed class UpstreamConnectionMonitor : IHostedService, IDisposable
             foreach (var (host, value) in _created.OrderBy(k => k.Key, StringComparer.Ordinal))
             {
                 sb.Append("gateway_upstream_connections_created_total{host=\"")
-                  .Append(GatewayMetricsCollector.Escape(host))
-                  .Append("\"} ")
-                  .Append(value.ToString(CultureInfo.InvariantCulture))
-                  .AppendLine();
+                    .Append(GatewayMetricsCollector.Escape(host))
+                    .Append("\"} ")
+                    .Append(value.ToString(CultureInfo.InvariantCulture))
+                    .AppendLine();
             }
         }
 
         // 1 = the runtime publishes client metrics and the listener is attached; 0 = this
         // runtime does not, so the zeroes above mean "unknown" rather than "no connections".
-        sb.AppendLine("# HELP gateway_upstream_metrics_available Whether the runtime publishes System.Net.Http metrics.");
+        sb.AppendLine(
+            "# HELP gateway_upstream_metrics_available Whether the runtime publishes System.Net.Http metrics."
+        );
         sb.AppendLine("# TYPE gateway_upstream_metrics_available gauge");
         sb.Append("gateway_upstream_metrics_available ")
-          .Append(IsListening ? "1" : "0")
-          .AppendLine();
+            .Append(IsListening ? "1" : "0")
+            .AppendLine();
 
         // Observable instruments only fire on demand.
         _listener?.RecordObservableInstruments();
@@ -187,7 +205,8 @@ public sealed class UpstreamConnectionMonitor : IHostedService, IDisposable
 
     private string Bucket(string host)
     {
-        if (host.Length == 0) return "unknown";
+        if (host.Length == 0)
+            return "unknown";
 
         if (_knownHosts.ContainsKey(host) || _knownHosts.Count < MaxTrackedHosts)
         {

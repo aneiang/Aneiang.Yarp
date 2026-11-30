@@ -16,7 +16,10 @@ public sealed class TracingExportProbeTests : IDisposable
 
     public TracingExportProbeTests()
     {
-        _root = Path.Combine(Path.GetTempPath(), "yarp-probe-tests-" + Guid.NewGuid().ToString("N"));
+        _root = Path.Combine(
+            Path.GetTempPath(),
+            "yarp-probe-tests-" + Guid.NewGuid().ToString("N")
+        );
         _store = new TracingAuthStore(_root, NullLogger<TracingAuthStore>.Instance);
     }
 
@@ -52,7 +55,10 @@ public sealed class TracingExportProbeTests : IDisposable
     [Fact]
     public async Task An_explicit_traces_path_is_not_appended_twice()
     {
-        var probe = Probe(Http("http://collector:4318/v1/traces"), new StubHandler(_ => Json(200, "{}")));
+        var probe = Probe(
+            Http("http://collector:4318/v1/traces"),
+            new StubHandler(_ => Json(200, "{}"))
+        );
 
         var result = await probe.RunAsync();
 
@@ -82,7 +88,8 @@ public sealed class TracingExportProbeTests : IDisposable
         Assert.True(result.Ok);
         Assert.Equal(
             "http://obs:5080/opentelemetry.proto.collector.trace.v1.TraceService/Export",
-            result.Url);
+            result.Url
+        );
         Assert.Equal(TracingProbeNote.GrpcPathIgnored, result.Note);
         Assert.Equal("application/grpc", handler.Last!.ContentType);
         Assert.Equal("2.0", handler.Last.Version);
@@ -108,7 +115,10 @@ public sealed class TracingExportProbeTests : IDisposable
     [Fact]
     public async Task A_rejected_batch_is_reported_with_the_status_and_body()
     {
-        var probe = Probe(Http("http://collector:4318"), new StubHandler(_ => Json(401, "invalid token")));
+        var probe = Probe(
+            Http("http://collector:4318"),
+            new StubHandler(_ => Json(401, "invalid token"))
+        );
 
         var result = await probe.RunAsync();
 
@@ -123,7 +133,10 @@ public sealed class TracingExportProbeTests : IDisposable
     {
         // This is the case that used to send people off rotating tokens: the path was one segment
         // short, the backend answered 404 to a perfectly valid credential.
-        var probe = Probe(Http("http://collector:4318"), new StubHandler(_ => Json(404, "not found")));
+        var probe = Probe(
+            Http("http://collector:4318"),
+            new StubHandler(_ => Json(404, "not found"))
+        );
 
         var result = await probe.RunAsync();
 
@@ -137,8 +150,10 @@ public sealed class TracingExportProbeTests : IDisposable
     {
         // OpenObserve answers a Basic credential on its gRPC route with 401 + "Bearer realm=...".
         // Reporting only "401" makes the operator rotate a password that was never wrong.
-        var probe = Probe(Grpc("http://collector:5080"),
-            new StubHandler(_ => Challenge(401, "Bearer", "realm=\"openobserve\"")));
+        var probe = Probe(
+            Grpc("http://collector:5080"),
+            new StubHandler(_ => Challenge(401, "Bearer", "realm=\"openobserve\""))
+        );
 
         var result = await probe.RunAsync();
 
@@ -154,7 +169,10 @@ public sealed class TracingExportProbeTests : IDisposable
     {
         // A plain 401 with no WWW-Authenticate really is "the credential was refused"; inventing a
         // scheme hint here would send people looking for a token they do not need.
-        var probe = Probe(Http("http://collector:4318"), new StubHandler(_ => Json(401, "invalid token")));
+        var probe = Probe(
+            Http("http://collector:4318"),
+            new StubHandler(_ => Json(401, "invalid token"))
+        );
 
         var result = await probe.RunAsync();
 
@@ -166,7 +184,10 @@ public sealed class TracingExportProbeTests : IDisposable
     [Fact]
     public async Task A_zero_grpc_status_with_http_200_is_success()
     {
-        var probe = Probe(Grpc("http://collector:5080"), new StubHandler(_ => GrpcResponse("0", null)));
+        var probe = Probe(
+            Grpc("http://collector:5080"),
+            new StubHandler(_ => GrpcResponse("0", null))
+        );
 
         var result = await probe.RunAsync();
 
@@ -179,8 +200,10 @@ public sealed class TracingExportProbeTests : IDisposable
     {
         // gRPC reports the real verdict in a trailer; trusting the HTTP status here is exactly the
         // false green the probe exists to prevent.
-        var probe = Probe(Grpc("http://collector:5080"),
-            new StubHandler(_ => GrpcResponse("16", "unauthenticated")));
+        var probe = Probe(
+            Grpc("http://collector:5080"),
+            new StubHandler(_ => GrpcResponse("16", "unauthenticated"))
+        );
 
         var result = await probe.RunAsync();
 
@@ -193,10 +216,15 @@ public sealed class TracingExportProbeTests : IDisposable
     [Fact]
     public async Task A_host_that_does_not_resolve_is_reported_as_dns()
     {
-        var probe = Probe(Http("http://openobserve:5080/api/default"),
-            new ThrowingHandler(new HttpRequestException(
-                HttpRequestError.NameResolutionError,
-                "No such host is known. (openobserve:5080)")));
+        var probe = Probe(
+            Http("http://openobserve:5080/api/default"),
+            new ThrowingHandler(
+                new HttpRequestException(
+                    HttpRequestError.NameResolutionError,
+                    "No such host is known. (openobserve:5080)"
+                )
+            )
+        );
 
         var result = await probe.RunAsync();
 
@@ -208,10 +236,15 @@ public sealed class TracingExportProbeTests : IDisposable
     [Fact]
     public async Task A_refused_connection_is_reported_as_connect()
     {
-        var probe = Probe(Http("http://collector:4318"),
-            new ThrowingHandler(new HttpRequestException(
-                HttpRequestError.ConnectionError,
-                "Connection refused (collector:4318)")));
+        var probe = Probe(
+            Http("http://collector:4318"),
+            new ThrowingHandler(
+                new HttpRequestException(
+                    HttpRequestError.ConnectionError,
+                    "Connection refused (collector:4318)"
+                )
+            )
+        );
 
         var result = await probe.RunAsync();
 
@@ -222,10 +255,15 @@ public sealed class TracingExportProbeTests : IDisposable
     [Fact]
     public async Task A_tls_failure_is_reported_as_tls()
     {
-        var probe = Probe(Http("https://collector:443"),
-            new ThrowingHandler(new HttpRequestException(
-                HttpRequestError.SecureConnectionError,
-                "The SSL connection could not be established.")));
+        var probe = Probe(
+            Http("https://collector:443"),
+            new ThrowingHandler(
+                new HttpRequestException(
+                    HttpRequestError.SecureConnectionError,
+                    "The SSL connection could not be established."
+                )
+            )
+        );
 
         Assert.Equal(TracingProbePhase.Tls, (await probe.RunAsync()).Phase);
     }
@@ -236,10 +274,15 @@ public sealed class TracingExportProbeTests : IDisposable
         // gRPC needs HTTP/2; a response in the wrong version is a protocol fact, not a network one.
         // TCP already succeeded, so the page can say "this port will not do h2c" instead of
         // suggesting the host is unreachable.
-        var probe = Probe(Grpc("http://collector:5080"),
-            new ThrowingHandler(new HttpRequestException(
-                HttpRequestError.VersionNegotiationError,
-                "The server does not support the requested HTTP version.")));
+        var probe = Probe(
+            Grpc("http://collector:5080"),
+            new ThrowingHandler(
+                new HttpRequestException(
+                    HttpRequestError.VersionNegotiationError,
+                    "The server does not support the requested HTTP version."
+                )
+            )
+        );
 
         var result = await probe.RunAsync();
 
@@ -252,9 +295,14 @@ public sealed class TracingExportProbeTests : IDisposable
     {
         // RequestVersionExact reports DNS failures as VersionNegotiationError too; without the TCP
         // pre-flight this would blame the protocol for a typo in the host name.
-        var handler = new StubHandler(_ => throw new InvalidOperationException("must not be called"));
-        var probe = Probe(Grpc("http://collector:5080"), handler,
-            tcp: new TcpProbeOutcome(TracingProbePhase.Dns, "No such host is known"));
+        var handler = new StubHandler(_ =>
+            throw new InvalidOperationException("must not be called")
+        );
+        var probe = Probe(
+            Grpc("http://collector:5080"),
+            handler,
+            tcp: new TcpProbeOutcome(TracingProbePhase.Dns, "No such host is known")
+        );
 
         var result = await probe.RunAsync();
 
@@ -266,9 +314,14 @@ public sealed class TracingExportProbeTests : IDisposable
     [Fact]
     public async Task A_gRPC_port_with_nothing_listening_is_connect_not_timeout()
     {
-        var handler = new StubHandler(_ => throw new InvalidOperationException("must not be called"));
-        var probe = Probe(Grpc("http://collector:5080"), handler,
-            tcp: new TcpProbeOutcome(TracingProbePhase.Connect, "Connection refused"));
+        var handler = new StubHandler(_ =>
+            throw new InvalidOperationException("must not be called")
+        );
+        var probe = Probe(
+            Grpc("http://collector:5080"),
+            handler,
+            tcp: new TcpProbeOutcome(TracingProbePhase.Connect, "Connection refused")
+        );
 
         var result = await probe.RunAsync();
 
@@ -279,7 +332,11 @@ public sealed class TracingExportProbeTests : IDisposable
     [Fact]
     public async Task A_silent_endpoint_is_reported_as_timeout()
     {
-        var probe = Probe(Http("http://collector:4318"), new HangingHandler(), TimeSpan.FromMilliseconds(60));
+        var probe = Probe(
+            Http("http://collector:4318"),
+            new HangingHandler(),
+            TimeSpan.FromMilliseconds(60)
+        );
 
         var result = await probe.RunAsync();
 
@@ -295,7 +352,9 @@ public sealed class TracingExportProbeTests : IDisposable
         var options = Http("http://collector:4318");
         options.ExportEnabled = false;
 
-        var handler = new StubHandler(_ => throw new InvalidOperationException("must not be called"));
+        var handler = new StubHandler(_ =>
+            throw new InvalidOperationException("must not be called")
+        );
         var result = await Probe(options, handler).RunAsync();
 
         Assert.False(result.Ok);
@@ -311,7 +370,9 @@ public sealed class TracingExportProbeTests : IDisposable
         var options = Http("http://collector:4318");
         options.Protocol = protocol;
 
-        var handler = new StubHandler(_ => throw new InvalidOperationException("must not be called"));
+        var handler = new StubHandler(_ =>
+            throw new InvalidOperationException("must not be called")
+        );
         var result = await Probe(options, handler).RunAsync();
 
         Assert.Equal(TracingProbePhase.Config, result.Phase);
@@ -323,7 +384,9 @@ public sealed class TracingExportProbeTests : IDisposable
     {
         var options = Http("collector:4318");
 
-        var handler = new StubHandler(_ => throw new InvalidOperationException("must not be called"));
+        var handler = new StubHandler(_ =>
+            throw new InvalidOperationException("must not be called")
+        );
         var result = await Probe(options, handler).RunAsync();
 
         Assert.Equal(TracingProbePhase.Config, result.Phase);
@@ -333,13 +396,14 @@ public sealed class TracingExportProbeTests : IDisposable
 
     // ---------------------------------------------------------------- helpers
 
-    private static GatewayTracingOptions Http(string endpoint) => new()
-    {
-        Enabled = true,
-        ExportEnabled = true,
-        Endpoint = endpoint,
-        Protocol = "http/protobuf"
-    };
+    private static GatewayTracingOptions Http(string endpoint) =>
+        new()
+        {
+            Enabled = true,
+            ExportEnabled = true,
+            Endpoint = endpoint,
+            Protocol = "http/protobuf",
+        };
 
     private static GatewayTracingOptions Grpc(string endpoint)
     {
@@ -352,15 +416,18 @@ public sealed class TracingExportProbeTests : IDisposable
         GatewayTracingOptions options,
         HttpMessageHandler handler,
         TimeSpan? timeout = null,
-        TcpProbeOutcome? tcp = null)
+        TcpProbeOutcome? tcp = null
+    )
     {
         var probe = new TracingExportProbe(
             options,
             _store,
             new StubFactory(handler),
-            NullLogger<TracingExportProbe>.Instance);
+            NullLogger<TracingExportProbe>.Instance
+        );
 
-        if (timeout is not null) probe.Timeout = timeout.Value;
+        if (timeout is not null)
+            probe.Timeout = timeout.Value;
 
         // The pre-flight socket check is replaced everywhere: these tests must not touch a network,
         // and the gRPC cases would otherwise fail on a host name that only exists in the assertions.
@@ -368,29 +435,29 @@ public sealed class TracingExportProbeTests : IDisposable
         return probe;
     }
 
-    private static HttpResponseMessage Json(int status, string body) => new((System.Net.HttpStatusCode)status)
-    {
-        Content = new StringContent(body)
-    };
+    private static HttpResponseMessage Json(int status, string body) =>
+        new((System.Net.HttpStatusCode)status) { Content = new StringContent(body) };
 
     /// <summary>A rejection that names the credential type it wants instead.</summary>
     private static HttpResponseMessage Challenge(int status, string scheme, string parameter)
     {
         var response = new HttpResponseMessage((System.Net.HttpStatusCode)status)
         {
-            Content = new StringContent("Unauthorized Access")
+            Content = new StringContent("Unauthorized Access"),
         };
 
         response.Headers.WwwAuthenticate.Add(
-            new System.Net.Http.Headers.AuthenticationHeaderValue(scheme, parameter));
+            new System.Net.Http.Headers.AuthenticationHeaderValue(scheme, parameter)
+        );
 
         return response;
     }
 
-    private static HttpResponseMessage GrpcResponse(string status, string? message)    {
+    private static HttpResponseMessage GrpcResponse(string status, string? message)
+    {
         var response = new HttpResponseMessage(System.Net.HttpStatusCode.OK)
         {
-            Content = new ByteArrayContent([])
+            Content = new ByteArrayContent([]),
         };
 
         response.TrailingHeaders.TryAddWithoutValidation("grpc-status", status);
@@ -403,7 +470,9 @@ public sealed class TracingExportProbeTests : IDisposable
     private sealed class StubFactory : IHttpClientFactory
     {
         private readonly HttpMessageHandler _handler;
+
         public StubFactory(HttpMessageHandler handler) => _handler = handler;
+
         public HttpClient CreateClient(string name) => new(_handler, disposeHandler: false);
     }
 
@@ -412,20 +481,29 @@ public sealed class TracingExportProbeTests : IDisposable
     {
         private readonly Func<HttpRequestMessage, HttpResponseMessage> _respond;
 
-        public StubHandler(Func<HttpRequestMessage, HttpResponseMessage> respond) => _respond = respond;
+        public StubHandler(Func<HttpRequestMessage, HttpResponseMessage> respond) =>
+            _respond = respond;
 
         public CapturedRequest? Last { get; private set; }
 
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
         {
             Last = new CapturedRequest(
                 request.Method.Method,
                 request.RequestUri!.ToString(),
                 request.Version.ToString(),
                 request.Content?.Headers.ContentType?.MediaType,
-                request.Headers.TryGetValues("Authorization", out var values) ? values.FirstOrDefault() : null,
+                request.Headers.TryGetValues("Authorization", out var values)
+                    ? values.FirstOrDefault()
+                    : null,
                 request.Headers.TryGetValues("TE", out var te) ? te.FirstOrDefault() : null,
-                request.Content is null ? null : await request.Content.ReadAsByteArrayAsync(cancellationToken));
+                request.Content is null
+                    ? null
+                    : await request.Content.ReadAsByteArrayAsync(cancellationToken)
+            );
 
             return _respond(request);
         }
@@ -438,19 +516,27 @@ public sealed class TracingExportProbeTests : IDisposable
         string? ContentType,
         string? AuthorizationValue,
         string? Te,
-        byte[]? Body);
+        byte[]? Body
+    );
 
     private sealed class ThrowingHandler : HttpMessageHandler
     {
         private readonly Exception _error;
+
         public ThrowingHandler(Exception error) => _error = error;
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-            => Task.FromException<HttpResponseMessage>(_error);
+
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        ) => Task.FromException<HttpResponseMessage>(_error);
     }
 
     private sealed class HangingHandler : HttpMessageHandler
     {
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
         {
             await Task.Delay(Timeout.Infinite, cancellationToken);
             throw new InvalidOperationException("unreachable");

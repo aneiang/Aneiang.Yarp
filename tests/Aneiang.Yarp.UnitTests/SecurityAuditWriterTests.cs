@@ -18,14 +18,20 @@ public class SecurityAuditWriterTests
 {
     private sealed class RecordingAuditRepository : IAuditLogRepository
     {
-        public readonly TaskCompletionSource<AuditLogEntity> Written =
-            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public readonly TaskCompletionSource<AuditLogEntity> Written = new(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
 
-        public Task<IReadOnlyList<AuditLogEntity>> GetAuditLogsAsync(int limit = 200, CancellationToken ct = default)
-            => Task.FromResult<IReadOnlyList<AuditLogEntity>>([]);
+        public Task<IReadOnlyList<AuditLogEntity>> GetAuditLogsAsync(
+            int limit = 200,
+            CancellationToken ct = default
+        ) => Task.FromResult<IReadOnlyList<AuditLogEntity>>([]);
 
-        public Task<IReadOnlyList<AuditLogEntity>> GetAuditLogsByTargetAsync(string target, int limit = 50, CancellationToken ct = default)
-            => Task.FromResult<IReadOnlyList<AuditLogEntity>>([]);
+        public Task<IReadOnlyList<AuditLogEntity>> GetAuditLogsByTargetAsync(
+            string target,
+            int limit = 50,
+            CancellationToken ct = default
+        ) => Task.FromResult<IReadOnlyList<AuditLogEntity>>([]);
 
         public Task SaveAuditLogAsync(AuditLogEntity audit, CancellationToken ct = default)
         {
@@ -33,30 +39,43 @@ public class SecurityAuditWriterTests
             return Task.CompletedTask;
         }
 
-        public Task DeleteOldAuditLogsAsync(int keepCount, CancellationToken ct = default) => Task.CompletedTask;
+        public Task DeleteOldAuditLogsAsync(int keepCount, CancellationToken ct = default) =>
+            Task.CompletedTask;
     }
 
     private sealed class ExplodingAuditRepository : IAuditLogRepository
     {
-        public Task<IReadOnlyList<AuditLogEntity>> GetAuditLogsAsync(int limit = 200, CancellationToken ct = default)
-            => Task.FromResult<IReadOnlyList<AuditLogEntity>>([]);
+        public Task<IReadOnlyList<AuditLogEntity>> GetAuditLogsAsync(
+            int limit = 200,
+            CancellationToken ct = default
+        ) => Task.FromResult<IReadOnlyList<AuditLogEntity>>([]);
 
-        public Task<IReadOnlyList<AuditLogEntity>> GetAuditLogsByTargetAsync(string target, int limit = 50, CancellationToken ct = default)
-            => Task.FromResult<IReadOnlyList<AuditLogEntity>>([]);
+        public Task<IReadOnlyList<AuditLogEntity>> GetAuditLogsByTargetAsync(
+            string target,
+            int limit = 50,
+            CancellationToken ct = default
+        ) => Task.FromResult<IReadOnlyList<AuditLogEntity>>([]);
 
-        public Task SaveAuditLogAsync(AuditLogEntity audit, CancellationToken ct = default)
-            => throw new InvalidOperationException("database is gone");
+        public Task SaveAuditLogAsync(AuditLogEntity audit, CancellationToken ct = default) =>
+            throw new InvalidOperationException("database is gone");
 
-        public Task DeleteOldAuditLogsAsync(int keepCount, CancellationToken ct = default) => Task.CompletedTask;
+        public Task DeleteOldAuditLogsAsync(int keepCount, CancellationToken ct = default) =>
+            Task.CompletedTask;
     }
 
-    private static (SecurityAuditWriter Writer, IServiceProvider Services) Build(IAuditLogRepository? repository)
+    private static (SecurityAuditWriter Writer, IServiceProvider Services) Build(
+        IAuditLogRepository? repository
+    )
     {
         var collection = new ServiceCollection();
-        if (repository is not null) collection.AddSingleton(repository);
+        if (repository is not null)
+            collection.AddSingleton(repository);
 
         var services = collection.BuildServiceProvider();
-        return (new SecurityAuditWriter(services, NullLogger<SecurityAuditWriter>.Instance), services);
+        return (
+            new SecurityAuditWriter(services, NullLogger<SecurityAuditWriter>.Instance),
+            services
+        );
     }
 
     [Fact]
@@ -66,15 +85,18 @@ public class SecurityAuditWriterTests
         var (writer, services) = Build(repository);
         using var _ = services as IDisposable;
 
-        writer.Write(new SecurityEvent(
-            SecurityEventType.LoginFailed,
-            Actor: "admin",
-            Role: "admin",
-            ClientIp: "203.0.113.7",
-            UserAgent: "curl/8",
-            Success: false,
-            Reason: "invalid-password",
-            Target: "admin"));
+        writer.Write(
+            new SecurityEvent(
+                SecurityEventType.LoginFailed,
+                Actor: "admin",
+                Role: "admin",
+                ClientIp: "203.0.113.7",
+                UserAgent: "curl/8",
+                Success: false,
+                Reason: "invalid-password",
+                Target: "admin"
+            )
+        );
 
         var saved = await repository.Written.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
@@ -97,7 +119,13 @@ public class SecurityAuditWriterTests
         var (writer, services) = Build(repository: null);
         using var _ = services as IDisposable;
 
-        writer.Write(new SecurityEvent(SecurityEventType.AccessDenied, Actor: "viewer", Reason: "admin-required"));
+        writer.Write(
+            new SecurityEvent(
+                SecurityEventType.AccessDenied,
+                Actor: "viewer",
+                Reason: "admin-required"
+            )
+        );
 
         Assert.Single(writer.Recent);
         Assert.Equal(SecurityEventType.AccessDenied, writer.Recent[0].Type);
@@ -112,7 +140,8 @@ public class SecurityAuditWriterTests
         using var _ = services as IDisposable;
 
         var exception = Record.Exception(() =>
-            writer.Write(new SecurityEvent(SecurityEventType.LoginSucceeded, Actor: "admin")));
+            writer.Write(new SecurityEvent(SecurityEventType.LoginSucceeded, Actor: "admin"))
+        );
 
         Assert.Null(exception);
         Assert.Single(writer.Recent);
@@ -128,7 +157,8 @@ public class SecurityAuditWriterTests
         using var _ = services as IDisposable;
 
         var exception = Record.Exception(() =>
-            writer.Write(new SecurityEvent(SecurityEventType.LoginSucceeded, Actor: "admin")));
+            writer.Write(new SecurityEvent(SecurityEventType.LoginSucceeded, Actor: "admin"))
+        );
 
         Assert.Null(exception);
     }

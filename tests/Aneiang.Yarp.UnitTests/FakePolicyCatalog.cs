@@ -9,18 +9,24 @@ namespace Aneiang.Yarp.UnitTests;
 /// </summary>
 internal sealed class FakePolicyCatalog : IGatewayPolicyCatalog
 {
-    private readonly Dictionary<string, PolicyResolutionStatus> _answers = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, PolicyResolutionStatus> _answers = new(
+        StringComparer.Ordinal
+    );
 
     public List<string> Queried { get; } = new();
 
-    public FakePolicyCatalog Answer(GatewayPolicyKind kind, string name, PolicyResolutionStatus status)
+    public FakePolicyCatalog Answer(
+        GatewayPolicyKind kind,
+        string name,
+        PolicyResolutionStatus status
+    )
     {
         _answers[$"{kind}:{name}"] = status;
         return this;
     }
 
-    public IReadOnlyList<GatewayPolicyInfo> GetPolicies(GatewayPolicyKind kind)
-        => GatewayPolicyDefaults.All.Where(p => p.Kind == kind).ToList();
+    public IReadOnlyList<GatewayPolicyInfo> GetPolicies(GatewayPolicyKind kind) =>
+        GatewayPolicyDefaults.All.Where(p => p.Kind == kind).ToList();
 
     public IReadOnlyList<GatewayPolicyInfo> GetAll() => GatewayPolicyDefaults.All;
 

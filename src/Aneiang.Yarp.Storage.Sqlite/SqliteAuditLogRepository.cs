@@ -1,6 +1,6 @@
+using System.Globalization;
 using Aneiang.Yarp.Storage;
 using Microsoft.Data.Sqlite;
-using System.Globalization;
 
 namespace Aneiang.Yarp.Storage.Sqlite;
 
@@ -11,27 +11,40 @@ public sealed class SqliteAuditLogRepository : IAuditLogRepository
     private bool _initialized;
     private readonly SemaphoreSlim _initLock = new(1, 1);
 
-    public SqliteAuditLogRepository(SqliteConnectionFactory connections) => _connections = connections;
+    public SqliteAuditLogRepository(SqliteConnectionFactory connections) =>
+        _connections = connections;
 
     private async ValueTask EnsureInitializedAsync(CancellationToken ct)
     {
-        if (_initialized) return;
+        if (_initialized)
+            return;
         await _initLock.WaitAsync(ct);
         try
         {
-            if (_initialized) return;
+            if (_initialized)
+                return;
             await InitializeAsync(ct);
         }
-        finally { _initLock.Release(); }
+        finally
+        {
+            _initLock.Release();
+        }
     }
 
     private async Task InitializeAsync(CancellationToken ct)
     {
-        await SqliteRepositoryInitializer.EnsureTableExistsAsync(_connections, "config_audit_logs", ct);
+        await SqliteRepositoryInitializer.EnsureTableExistsAsync(
+            _connections,
+            "config_audit_logs",
+            ct
+        );
         _initialized = true;
     }
 
-    public async Task<IReadOnlyList<AuditLogEntity>> GetAuditLogsAsync(int limit = 200, CancellationToken ct = default)
+    public async Task<IReadOnlyList<AuditLogEntity>> GetAuditLogsAsync(
+        int limit = 200,
+        CancellationToken ct = default
+    )
     {
         await EnsureInitializedAsync(ct);
         await using var conn = _connections.CreateConnection();
@@ -41,22 +54,29 @@ public sealed class SqliteAuditLogRepository : IAuditLogRepository
         cmd.Parameters.AddWithValue("@limit", limit);
         var list = new List<AuditLogEntity>();
         await using var reader = await cmd.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct)) list.Add(Map(reader));
+        while (await reader.ReadAsync(ct))
+            list.Add(Map(reader));
         return list.AsReadOnly();
     }
 
-    public async Task<IReadOnlyList<AuditLogEntity>> GetAuditLogsByTargetAsync(string target, int limit = 50, CancellationToken ct = default)
+    public async Task<IReadOnlyList<AuditLogEntity>> GetAuditLogsByTargetAsync(
+        string target,
+        int limit = 50,
+        CancellationToken ct = default
+    )
     {
         await EnsureInitializedAsync(ct);
         await using var conn = _connections.CreateConnection();
         await conn.OpenAsync(ct);
         await using var cmd = conn.CreateCommand();
-        cmd.CommandText = "SELECT * FROM config_audit_logs WHERE target = @target ORDER BY timestamp DESC LIMIT @limit";
+        cmd.CommandText =
+            "SELECT * FROM config_audit_logs WHERE target = @target ORDER BY timestamp DESC LIMIT @limit";
         cmd.Parameters.AddWithValue("@target", target);
         cmd.Parameters.AddWithValue("@limit", limit);
         var list = new List<AuditLogEntity>();
         await using var reader = await cmd.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct)) list.Add(Map(reader));
+        while (await reader.ReadAsync(ct))
+            list.Add(Map(reader));
         return list.AsReadOnly();
     }
 
@@ -76,7 +96,10 @@ public sealed class SqliteAuditLogRepository : IAuditLogRepository
         cmd.Parameters.AddWithValue("@ttype", audit.TargetType ?? (object)DBNull.Value);
         cmd.Parameters.AddWithValue("@tuid", audit.TargetUid ?? (object)DBNull.Value);
         cmd.Parameters.AddWithValue("@tkey", audit.TargetKeySnapshot ?? audit.Target);
-        cmd.Parameters.AddWithValue("@tdn", audit.TargetDisplayNameSnapshot ?? (object)DBNull.Value);
+        cmd.Parameters.AddWithValue(
+            "@tdn",
+            audit.TargetDisplayNameSnapshot ?? (object)DBNull.Value
+        );
         cmd.Parameters.AddWithValue("@op", audit.Operator ?? (object)DBNull.Value);
         cmd.Parameters.AddWithValue("@ip", audit.ClientIp ?? (object)DBNull.Value);
         cmd.Parameters.AddWithValue("@before", audit.BeforeData ?? (object)DBNull.Value);
@@ -101,18 +124,23 @@ public sealed class SqliteAuditLogRepository : IAuditLogRepository
         await cmd.ExecuteNonQueryAsync(ct);
     }
 
-    private static AuditLogEntity Map(SqliteDataReader r) => new()
-    {
-        Id = r.GetString(0),
-        Action = r.GetString(1),
-        Target = r.GetString(2),
-        TargetType = r.IsDBNull(3) ? null : r.GetString(3),
-        Operator = r.IsDBNull(4) ? null : r.GetString(4),
-        ClientIp = r.IsDBNull(5) ? null : r.GetString(5),
-        BeforeData = r.IsDBNull(6) ? null : r.GetString(6),
-        AfterData = r.IsDBNull(7) ? null : r.GetString(7),
-        Success = r.GetInt32(8) == 1,
-        ErrorMessage = r.IsDBNull(9) ? null : r.GetString(9),
-        Timestamp = DateTime.Parse(r.GetString(10), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind)
-    };
+    private static AuditLogEntity Map(SqliteDataReader r) =>
+        new()
+        {
+            Id = r.GetString(0),
+            Action = r.GetString(1),
+            Target = r.GetString(2),
+            TargetType = r.IsDBNull(3) ? null : r.GetString(3),
+            Operator = r.IsDBNull(4) ? null : r.GetString(4),
+            ClientIp = r.IsDBNull(5) ? null : r.GetString(5),
+            BeforeData = r.IsDBNull(6) ? null : r.GetString(6),
+            AfterData = r.IsDBNull(7) ? null : r.GetString(7),
+            Success = r.GetInt32(8) == 1,
+            ErrorMessage = r.IsDBNull(9) ? null : r.GetString(9),
+            Timestamp = DateTime.Parse(
+                r.GetString(10),
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.RoundtripKind
+            ),
+        };
 }

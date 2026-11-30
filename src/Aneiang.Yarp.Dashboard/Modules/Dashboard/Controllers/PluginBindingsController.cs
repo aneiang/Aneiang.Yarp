@@ -1,13 +1,12 @@
 using System.Text.Json;
+using Aneiang.Yarp.Dashboard.Infrastructure.I18n;
 using Aneiang.Yarp.Dashboard.Infrastructure.Plugin;
 using Aneiang.Yarp.Models;
+using Aneiang.Yarp.Plugins;
 using Aneiang.Yarp.Services;
 using Aneiang.Yarp.Storage;
 using Aneiang.Yarp.Storage.Entities;
 using Microsoft.AspNetCore.Mvc;
-using Aneiang.Yarp.Plugins;
-
-using Aneiang.Yarp.Dashboard.Infrastructure.I18n;
 
 namespace Aneiang.Yarp.Dashboard.Modules.Dashboard.Controllers;
 
@@ -39,7 +38,8 @@ public sealed class PluginBindingsController : ControllerBase
         IClusterRepository clusterRepository,
         IGatewaySnapshotCompiler snapshotCompiler,
         IGatewaySnapshotPublisher snapshotPublisher,
-        IPluginRuntimeDomainManager runtimeDomains)
+        IPluginRuntimeDomainManager runtimeDomains
+    )
     {
         _repository = repository;
         _pluginManager = pluginManager;
@@ -66,7 +66,8 @@ public sealed class PluginBindingsController : ControllerBase
     [HttpGet("plugins")]
     public IActionResult GetInstalledPlugins()
     {
-        var plugins = _pluginManager.GetAllManifests()
+        var plugins = _pluginManager
+            .GetAllManifests()
             .Select(manifest => new InstalledPluginModel(
                 manifest.Id,
                 Localize($"plugin.name.{manifest.Id}", manifest.Name),
@@ -78,7 +79,8 @@ public sealed class PluginBindingsController : ControllerBase
                 manifest.Capabilities.Select(capability => capability.ToString()).ToArray(),
                 manifest.Order,
                 manifest.Resources,
-                manifest.Schemas))
+                manifest.Schemas
+            ))
             .OrderBy(plugin => plugin.DisplayName, StringComparer.OrdinalIgnoreCase)
             .ToArray();
 
@@ -90,15 +92,28 @@ public sealed class PluginBindingsController : ControllerBase
     public async Task<IActionResult> GetBindings(
         [FromQuery] string? scope,
         [FromQuery] string? scopeId,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (string.IsNullOrWhiteSpace(scope) && string.IsNullOrWhiteSpace(scopeId))
             return Ok(new { code = 200, data = await _repository.GetBindingsAsync(ct) });
 
         if (!TryParseScope(scope, out var parsedScope) || string.IsNullOrWhiteSpace(scopeId))
-            return BadRequest(new { code = 400, message = "Both a valid scope (Route or Cluster) and scopeId are required." });
+            return BadRequest(
+                new
+                {
+                    code = 400,
+                    message = "Both a valid scope (Route or Cluster) and scopeId are required.",
+                }
+            );
 
-        return Ok(new { code = 200, data = await _repository.GetBindingsAsync(parsedScope, scopeId.Trim(), ct) });
+        return Ok(
+            new
+            {
+                code = 200,
+                data = await _repository.GetBindingsAsync(parsedScope, scopeId.Trim(), ct),
+            }
+        );
     }
 
     /// <summary>Returns one plugin binding.</summary>
@@ -113,7 +128,10 @@ public sealed class PluginBindingsController : ControllerBase
 
     /// <summary>Creates a plugin binding.</summary>
     [HttpPost]
-    public async Task<IActionResult> CreateBinding([FromBody] SavePluginBindingRequest request, CancellationToken ct)
+    public async Task<IActionResult> CreateBinding(
+        [FromBody] SavePluginBindingRequest request,
+        CancellationToken ct
+    )
     {
         var validationError = ValidateRequest(request, out var scope, out var normalizedJson);
         if (validationError != null)
@@ -121,7 +139,9 @@ public sealed class PluginBindingsController : ControllerBase
 
         var target = await ResolveTargetAsync(scope, request.ScopeId.Trim(), ct);
         if (target == null)
-            return BadRequest(new { code = 400, message = $"{scope} '{request.ScopeId}' does not exist." });
+            return BadRequest(
+                new { code = 400, message = $"{scope} '{request.ScopeId}' does not exist." }
+            );
 
         var now = DateTime.UtcNow;
         var manifest = _pluginManager.GetManifest(request.PluginId.Trim())!;
@@ -140,11 +160,15 @@ public sealed class PluginBindingsController : ControllerBase
             ConfigVersion = 1,
             Order = request.Order,
             CreatedAt = now,
-            UpdatedAt = now
+            UpdatedAt = now,
         };
 
         await PersistAndPublishAsync(binding, ct);
-        return CreatedAtAction(nameof(GetBinding), new { id = binding.Id }, new { code = 201, data = binding });
+        return CreatedAtAction(
+            nameof(GetBinding),
+            new { id = binding.Id },
+            new { code = 201, data = binding }
+        );
     }
 
     /// <summary>Updates an existing plugin binding.</summary>
@@ -152,7 +176,8 @@ public sealed class PluginBindingsController : ControllerBase
     public async Task<IActionResult> UpdateBinding(
         string id,
         [FromBody] SavePluginBindingRequest request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var existing = await _repository.GetBindingAsync(id, ct);
         if (existing == null)
@@ -162,23 +187,52 @@ public sealed class PluginBindingsController : ControllerBase
         if (validationError != null)
             return validationError;
 
-        if (!string.Equals(existing.PluginId, request.PluginId.Trim(), StringComparison.OrdinalIgnoreCase) &&
-            existing.SchemaVersion != request.SchemaVersion)
-            return BadRequest(new { code = 400, message = "PluginId and SchemaVersion cannot be changed in the same update." });
+        if (
+            !string.Equals(
+                existing.PluginId,
+                request.PluginId.Trim(),
+                StringComparison.OrdinalIgnoreCase
+            )
+            && existing.SchemaVersion != request.SchemaVersion
+        )
+            return BadRequest(
+                new
+                {
+                    code = 400,
+                    message = "PluginId and SchemaVersion cannot be changed in the same update.",
+                }
+            );
 
         var candidateJson = normalizedJson;
         if (existing.SchemaVersion != request.SchemaVersion)
         {
-            if (!_migrationService.TryMigrate(existing.PluginId, existing.SchemaVersion, request.SchemaVersion,
-                    existing.ConfigJson, out candidateJson, out var migrationError))
+            if (
+                !_migrationService.TryMigrate(
+                    existing.PluginId,
+                    existing.SchemaVersion,
+                    request.SchemaVersion,
+                    existing.ConfigJson,
+                    out candidateJson,
+                    out var migrationError
+                )
+            )
                 return BadRequest(new { code = 400, message = migrationError });
-            if (!_schemaValidator.TryValidate(candidateJson, "{\"type\":\"object\"}", out candidateJson, out var migratedJsonError))
+            if (
+                !_schemaValidator.TryValidate(
+                    candidateJson,
+                    "{\"type\":\"object\"}",
+                    out candidateJson,
+                    out var migratedJsonError
+                )
+            )
                 return BadRequest(new { code = 400, message = migratedJsonError });
         }
 
         var target = await ResolveTargetAsync(scope, request.ScopeId.Trim(), ct);
         if (target == null)
-            return BadRequest(new { code = 400, message = $"{scope} '{request.ScopeId}' does not exist." });
+            return BadRequest(
+                new { code = 400, message = $"{scope} '{request.ScopeId}' does not exist." }
+            );
 
         var candidate = CloneBinding(existing);
         candidate.PluginId = request.PluginId.Trim();
@@ -207,9 +261,13 @@ public sealed class PluginBindingsController : ControllerBase
         {
             var existing = await _repository.GetBindingAsync(id, ct);
             if (existing == null)
-                return NotFound(new { code = 404, message = $"Plugin binding '{id}' was not found." });
+                return NotFound(
+                    new { code = 404, message = $"Plugin binding '{id}' was not found." }
+                );
 
-            var bindings = (await _repository.GetBindingsAsync(ct)).Where(x => x.Id != id).ToArray();
+            var bindings = (await _repository.GetBindingsAsync(ct))
+                .Where(x => x.Id != id)
+                .ToArray();
             var (ok, error) = await CompilePrepareAndApplyAsync(
                 bindings,
                 applyAsync: async () =>
@@ -218,8 +276,10 @@ public sealed class PluginBindingsController : ControllerBase
                         return false;
                     return true;
                 },
-                rollbackAsync: async () => await _repository.UpsertBindingAsync(existing, CancellationToken.None),
-                ct);
+                rollbackAsync: async () =>
+                    await _repository.UpsertBindingAsync(existing, CancellationToken.None),
+                ct
+            );
             if (!ok)
                 return StatusCode(500, new { code = 500, message = error });
 
@@ -239,10 +299,15 @@ public sealed class PluginBindingsController : ControllerBase
     /// set <c>overwriteExisting</c> to overwrite their ConfigJson/Enabled/Order.
     /// </summary>
     [HttpPost("batch-create")]
-    public async Task<IActionResult> BatchCreateBindings([FromBody] BatchCreateBindingsRequest request, CancellationToken ct)
+    public async Task<IActionResult> BatchCreateBindings(
+        [FromBody] BatchCreateBindingsRequest request,
+        CancellationToken ct
+    )
     {
         if (request is null || request.ScopeIds is null || request.ScopeIds.Count == 0)
-            return BadRequest(new { code = 400, message = "scopeIds is required and must be non-empty" });
+            return BadRequest(
+                new { code = 400, message = "scopeIds is required and must be non-empty" }
+            );
 
         if (!TryParseScope(request.Scope, out var scope))
             return BadRequest(new { code = 400, message = "Scope must be Route or Cluster." });
@@ -250,24 +315,59 @@ public sealed class PluginBindingsController : ControllerBase
         var pluginId = (request.PluginId ?? string.Empty).Trim();
         var manifest = _pluginManager.GetManifest(pluginId);
         if (string.IsNullOrWhiteSpace(pluginId) || manifest == null)
-            return BadRequest(new { code = 400, message = $"Plugin '{request.PluginId}' is not installed." });
+            return BadRequest(
+                new { code = 400, message = $"Plugin '{request.PluginId}' is not installed." }
+            );
 
         if (request.Enabled && !_pluginManager.IsPluginEnabled(pluginId))
-            return BadRequest(new { code = 400, message = $"Plugin '{pluginId}' is disabled and cannot have an enabled binding." });
+            return BadRequest(
+                new
+                {
+                    code = 400,
+                    message = $"Plugin '{pluginId}' is disabled and cannot have an enabled binding.",
+                }
+            );
 
         if (!GetSupportedScopes(pluginId).Contains(scope))
-            return BadRequest(new { code = 400, message = $"Plugin '{pluginId}' does not support {scope} bindings." });
+            return BadRequest(
+                new
+                {
+                    code = 400,
+                    message = $"Plugin '{pluginId}' does not support {scope} bindings.",
+                }
+            );
 
         if (request.SchemaVersion < 1)
-            return BadRequest(new { code = 400, message = "SchemaVersion must be greater than zero." });
+            return BadRequest(
+                new { code = 400, message = "SchemaVersion must be greater than zero." }
+            );
 
         // Validate schema once for the shared config payload.
         var schema = manifest.Schemas.SingleOrDefault(s => s.Version == request.SchemaVersion);
         if (schema == null)
-            return BadRequest(new { code = 400, message = $"Plugin '{pluginId}' does not declare configuration schema v{request.SchemaVersion}." });
+            return BadRequest(
+                new
+                {
+                    code = 400,
+                    message = $"Plugin '{pluginId}' does not declare configuration schema v{request.SchemaVersion}.",
+                }
+            );
         string normalizedJson;
-        if (!_schemaValidator.TryValidate(request.ConfigJson ?? string.Empty, schema.ConfigJsonSchema, out normalizedJson, out var schemaError))
-            return BadRequest(new { code = 400, message = $"ConfigJson is invalid for '{pluginId}' schema v{request.SchemaVersion}: {schemaError}" });
+        if (
+            !_schemaValidator.TryValidate(
+                request.ConfigJson ?? string.Empty,
+                schema.ConfigJsonSchema,
+                out normalizedJson,
+                out var schemaError
+            )
+        )
+            return BadRequest(
+                new
+                {
+                    code = 400,
+                    message = $"ConfigJson is invalid for '{pluginId}' schema v{request.SchemaVersion}: {schemaError}",
+                }
+            );
 
         await PublishGate.WaitAsync(ct);
         try
@@ -283,25 +383,40 @@ public sealed class PluginBindingsController : ControllerBase
                 var scopeId = (rawScopeId ?? string.Empty).Trim();
                 if (string.IsNullOrWhiteSpace(scopeId))
                 {
-                    items.Add(new BatchItemResult(scopeId, false, $"{scope} target UID is required."));
+                    items.Add(
+                        new BatchItemResult(scopeId, false, $"{scope} target UID is required.")
+                    );
                     continue;
                 }
 
                 var target = await ResolveTargetAsync(scope, scopeId, ct);
                 if (target == null)
                 {
-                    items.Add(new BatchItemResult(scopeId, false, $"{scope} '{scopeId}' does not exist."));
+                    items.Add(
+                        new BatchItemResult(scopeId, false, $"{scope} '{scopeId}' does not exist.")
+                    );
                     continue;
                 }
 
                 var match = existing.FirstOrDefault(b =>
                     string.Equals(b.PluginId, pluginId, StringComparison.OrdinalIgnoreCase)
                     && b.Scope == scope
-                    && string.Equals(b.ScopeId, target.Value.currentId, StringComparison.OrdinalIgnoreCase));
+                    && string.Equals(
+                        b.ScopeId,
+                        target.Value.currentId,
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                );
 
                 if (match != null && !request.OverwriteExisting)
                 {
-                    items.Add(new BatchItemResult(scopeId, true, $"Binding already exists for '{pluginId}' on {scope} '{scopeId}' — skipped."));
+                    items.Add(
+                        new BatchItemResult(
+                            scopeId,
+                            true,
+                            $"Binding already exists for '{pluginId}' on {scope} '{scopeId}' — skipped."
+                        )
+                    );
                     continue;
                 }
 
@@ -313,8 +428,10 @@ public sealed class PluginBindingsController : ControllerBase
                     candidate.PluginVersion = manifest.Version;
                     candidate.Scope = scope;
                     candidate.ScopeId = target.Value.currentId;
-                    candidate.RouteUid = scope == PluginBindingScope.Route ? target.Value.uid : null;
-                    candidate.ClusterUid = scope == PluginBindingScope.Cluster ? target.Value.uid : null;
+                    candidate.RouteUid =
+                        scope == PluginBindingScope.Route ? target.Value.uid : null;
+                    candidate.ClusterUid =
+                        scope == PluginBindingScope.Cluster ? target.Value.uid : null;
                     candidate.Enabled = request.Enabled;
                     candidate.ConfigJson = normalizedJson;
                     candidate.SchemaVersion = request.SchemaVersion;
@@ -340,13 +457,20 @@ public sealed class PluginBindingsController : ControllerBase
                         ConfigVersion = 1,
                         Order = request.Order,
                         CreatedAt = now,
-                        UpdatedAt = now
+                        UpdatedAt = now,
                     };
                 }
 
                 toUpsert.Add(candidate);
-                items.Add(new BatchItemResult(scopeId, true,
-                    match != null ? $"Binding updated for '{pluginId}' on {scope} '{scopeId}'." : $"Binding created for '{pluginId}' on {scope} '{scopeId}'."));
+                items.Add(
+                    new BatchItemResult(
+                        scopeId,
+                        true,
+                        match != null
+                            ? $"Binding updated for '{pluginId}' on {scope} '{scopeId}'."
+                            : $"Binding created for '{pluginId}' on {scope} '{scopeId}'."
+                    )
+                );
             }
 
             if (toUpsert.Count == 0)
@@ -371,12 +495,16 @@ public sealed class PluginBindingsController : ControllerBase
                     {
                         var prev = previousForRollback[i];
                         if (prev == null)
-                            await _repository.DeleteBindingAsync(toUpsert[i].Id, CancellationToken.None);
+                            await _repository.DeleteBindingAsync(
+                                toUpsert[i].Id,
+                                CancellationToken.None
+                            );
                         else
                             await _repository.UpsertBindingAsync(prev, CancellationToken.None);
                     }
                 },
-                ct);
+                ct
+            );
             if (!ok)
                 return StatusCode(500, new { code = 500, message = error });
 
@@ -393,10 +521,15 @@ public sealed class PluginBindingsController : ControllerBase
     /// Batch-enable or batch-disable existing plugin bindings in one atomic cycle.
     /// </summary>
     [HttpPost("batch-enabled")]
-    public async Task<IActionResult> BatchSetBindingsEnabled([FromBody] BatchSetBindingsEnabledRequest request, CancellationToken ct)
+    public async Task<IActionResult> BatchSetBindingsEnabled(
+        [FromBody] BatchSetBindingsEnabledRequest request,
+        CancellationToken ct
+    )
     {
         if (request is null || request.BindingIds is null || request.BindingIds.Count == 0)
-            return BadRequest(new { code = 400, message = "bindingIds is required and must be non-empty" });
+            return BadRequest(
+                new { code = 400, message = "bindingIds is required and must be non-empty" }
+            );
 
         await PublishGate.WaitAsync(ct);
         try
@@ -409,7 +542,9 @@ public sealed class PluginBindingsController : ControllerBase
             foreach (var rawId in request.BindingIds)
             {
                 var id = (rawId ?? string.Empty).Trim();
-                var match = existing.FirstOrDefault(b => string.Equals(b.Id, id, StringComparison.Ordinal));
+                var match = existing.FirstOrDefault(b =>
+                    string.Equals(b.Id, id, StringComparison.Ordinal)
+                );
                 if (match == null)
                 {
                     items.Add(new BatchItemResult(id, false, $"Binding '{id}' not found."));
@@ -418,7 +553,13 @@ public sealed class PluginBindingsController : ControllerBase
 
                 if (match.Enabled == request.Enabled)
                 {
-                    items.Add(new BatchItemResult(id, true, $"Binding '{id}' already {(request.Enabled ? "enabled" : "disabled")}."));
+                    items.Add(
+                        new BatchItemResult(
+                            id,
+                            true,
+                            $"Binding '{id}' already {(request.Enabled ? "enabled" : "disabled")}."
+                        )
+                    );
                     continue;
                 }
 
@@ -428,7 +569,13 @@ public sealed class PluginBindingsController : ControllerBase
                 candidate.ConfigVersion = match.ConfigVersion + 1;
                 candidate.UpdatedAt = DateTime.UtcNow;
                 toUpsert.Add(candidate);
-                items.Add(new BatchItemResult(id, true, $"Binding '{id}' {(request.Enabled ? "enabled" : "disabled")}."));
+                items.Add(
+                    new BatchItemResult(
+                        id,
+                        true,
+                        $"Binding '{id}' {(request.Enabled ? "enabled" : "disabled")}."
+                    )
+                );
             }
 
             if (toUpsert.Count == 0)
@@ -452,7 +599,8 @@ public sealed class PluginBindingsController : ControllerBase
                     foreach (var prev in previousForRollback)
                         await _repository.UpsertBindingAsync(prev, CancellationToken.None);
                 },
-                ct);
+                ct
+            );
             if (!ok)
                 return StatusCode(500, new { code = 500, message = error });
 
@@ -469,24 +617,36 @@ public sealed class PluginBindingsController : ControllerBase
     /// Batch-delete plugin bindings in one atomic cycle.
     /// </summary>
     [HttpPost("batch-delete")]
-    public async Task<IActionResult> BatchDeleteBindings([FromBody] BatchDeleteBindingsRequest request, CancellationToken ct)
+    public async Task<IActionResult> BatchDeleteBindings(
+        [FromBody] BatchDeleteBindingsRequest request,
+        CancellationToken ct
+    )
     {
         if (request is null || request.BindingIds is null || request.BindingIds.Count == 0)
-            return BadRequest(new { code = 400, message = "bindingIds is required and must be non-empty" });
+            return BadRequest(
+                new { code = 400, message = "bindingIds is required and must be non-empty" }
+            );
 
         await PublishGate.WaitAsync(ct);
         try
         {
             var existing = await _repository.GetBindingsAsync(ct);
-            var targetIds = new HashSet<string>(request.BindingIds
-                .Where(i => !string.IsNullOrWhiteSpace(i))
-                .Select(i => i!.Trim()), StringComparer.Ordinal);
+            var targetIds = new HashSet<string>(
+                request.BindingIds.Where(i => !string.IsNullOrWhiteSpace(i)).Select(i => i!.Trim()),
+                StringComparer.Ordinal
+            );
 
             var items = new List<BatchItemResult>(request.BindingIds.Count);
             var deletedBindings = new List<PluginBindingEntity>();
-            foreach (var id in request.BindingIds.Where(i => !string.IsNullOrWhiteSpace(i)).Select(i => i!.Trim()))
+            foreach (
+                var id in request
+                    .BindingIds.Where(i => !string.IsNullOrWhiteSpace(i))
+                    .Select(i => i!.Trim())
+            )
             {
-                var match = existing.FirstOrDefault(b => string.Equals(b.Id, id, StringComparison.Ordinal));
+                var match = existing.FirstOrDefault(b =>
+                    string.Equals(b.Id, id, StringComparison.Ordinal)
+                );
                 if (match == null)
                 {
                     items.Add(new BatchItemResult(id, false, $"Binding '{id}' not found."));
@@ -514,7 +674,8 @@ public sealed class PluginBindingsController : ControllerBase
                     foreach (var b in deletedBindings)
                         await _repository.UpsertBindingAsync(b, CancellationToken.None);
                 },
-                ct);
+                ct
+            );
             if (!ok)
                 return StatusCode(500, new { code = 500, message = error });
 
@@ -537,13 +698,22 @@ public sealed class PluginBindingsController : ControllerBase
         IReadOnlyList<PluginBindingEntity> candidateBindings,
         Func<Task<bool>> applyAsync,
         Func<Task> rollbackAsync,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var current = _snapshotPublisher.Current;
         var snapshot = await _snapshotCompiler.CompileAsync(
-            _dynamicConfig.GetRoutes(), _dynamicConfig.GetClusters(), current.Version + 1, ct, candidateBindings);
+            _dynamicConfig.GetRoutes(),
+            _dynamicConfig.GetClusters(),
+            current.Version + 1,
+            ct,
+            candidateBindings
+        );
         var enabledPluginIds = GetEnabledPluginIds(candidateBindings);
-        await using var runtimePreparation = await _runtimeDomains.PrepareAsync(enabledPluginIds, ct);
+        await using var runtimePreparation = await _runtimeDomains.PrepareAsync(
+            enabledPluginIds,
+            ct
+        );
         var health = await runtimePreparation.CheckHealthAsync(ct);
         if (health.Status == PluginHealthStatus.Unhealthy)
             return (false, health.Message ?? "Candidate plugin runtime domain is unhealthy.");
@@ -562,7 +732,13 @@ public sealed class PluginBindingsController : ControllerBase
         {
             if (applied)
             {
-                try { await rollbackAsync(); } catch { /* best-effort rollback; original error will surface */ }
+                try
+                {
+                    await rollbackAsync();
+                }
+                catch
+                { /* best-effort rollback; original error will surface */
+                }
             }
             throw;
         }
@@ -581,15 +757,16 @@ public sealed class PluginBindingsController : ControllerBase
                 succeeded,
                 failed,
                 total = items.Count,
-                items
-            }
+                items,
+            },
         };
     }
 
     private IActionResult? ValidateRequest(
         SavePluginBindingRequest request,
         out PluginBindingScope scope,
-        out string normalizedJson)
+        out string normalizedJson
+    )
     {
         scope = default;
         normalizedJson = string.Empty;
@@ -597,48 +774,98 @@ public sealed class PluginBindingsController : ControllerBase
         var pluginId = request.PluginId?.Trim() ?? string.Empty;
         var manifest = _pluginManager.GetManifest(pluginId);
         if (string.IsNullOrWhiteSpace(pluginId) || manifest == null)
-            return BadRequest(new { code = 400, message = $"Plugin '{request.PluginId}' is not installed." });
+            return BadRequest(
+                new { code = 400, message = $"Plugin '{request.PluginId}' is not installed." }
+            );
 
         if (request.Enabled && !_pluginManager.IsPluginEnabled(pluginId))
-            return BadRequest(new { code = 400, message = $"Plugin '{request.PluginId}' is disabled and cannot have an enabled binding." });
+            return BadRequest(
+                new
+                {
+                    code = 400,
+                    message = $"Plugin '{request.PluginId}' is disabled and cannot have an enabled binding.",
+                }
+            );
 
         if (!TryParseScope(request.Scope, out scope))
             return BadRequest(new { code = 400, message = "Scope must be Route or Cluster." });
 
         if (!GetSupportedScopes(pluginId).Contains(scope))
-            return BadRequest(new { code = 400, message = $"Plugin '{pluginId}' does not support {scope} bindings." });
+            return BadRequest(
+                new
+                {
+                    code = 400,
+                    message = $"Plugin '{pluginId}' does not support {scope} bindings.",
+                }
+            );
 
         if (string.IsNullOrWhiteSpace(request.ScopeId))
             return BadRequest(new { code = 400, message = $"{scope} target UID is required." });
 
         if (request.SchemaVersion < 1)
-            return BadRequest(new { code = 400, message = "SchemaVersion must be greater than zero." });
+            return BadRequest(
+                new { code = 400, message = "SchemaVersion must be greater than zero." }
+            );
 
-        var schema = manifest.Schemas.SingleOrDefault(candidate => candidate.Version == request.SchemaVersion);
+        var schema = manifest.Schemas.SingleOrDefault(candidate =>
+            candidate.Version == request.SchemaVersion
+        );
         if (schema == null)
-            return BadRequest(new { code = 400, message = $"Plugin '{pluginId}' does not declare configuration schema v{request.SchemaVersion}." });
-        if (!_schemaValidator.TryValidate(request.ConfigJson ?? string.Empty, schema.ConfigJsonSchema, out normalizedJson, out var schemaError))
-            return BadRequest(new { code = 400, message = $"ConfigJson is invalid for '{pluginId}' schema v{request.SchemaVersion}: {schemaError}" });
+            return BadRequest(
+                new
+                {
+                    code = 400,
+                    message = $"Plugin '{pluginId}' does not declare configuration schema v{request.SchemaVersion}.",
+                }
+            );
+        if (
+            !_schemaValidator.TryValidate(
+                request.ConfigJson ?? string.Empty,
+                schema.ConfigJsonSchema,
+                out normalizedJson,
+                out var schemaError
+            )
+        )
+            return BadRequest(
+                new
+                {
+                    code = 400,
+                    message = $"ConfigJson is invalid for '{pluginId}' schema v{request.SchemaVersion}: {schemaError}",
+                }
+            );
 
         return null;
     }
 
     private async Task<(string uid, string currentId)?> ResolveTargetAsync(
-        PluginBindingScope scope, string targetUid, CancellationToken ct)
+        PluginBindingScope scope,
+        string targetUid,
+        CancellationToken ct
+    )
     {
         if (scope == PluginBindingScope.Route)
         {
             var routes = await _routeRepository.GetAllRoutesAsync(ct);
-            var route = routes.FirstOrDefault(x => string.Equals(x.RouteUid, targetUid, StringComparison.Ordinal));
-            if (route != null) return (route.RouteUid, route.RouteId);
-            route = routes.FirstOrDefault(x => string.Equals(x.RouteId, targetUid, StringComparison.OrdinalIgnoreCase));
+            var route = routes.FirstOrDefault(x =>
+                string.Equals(x.RouteUid, targetUid, StringComparison.Ordinal)
+            );
+            if (route != null)
+                return (route.RouteUid, route.RouteId);
+            route = routes.FirstOrDefault(x =>
+                string.Equals(x.RouteId, targetUid, StringComparison.OrdinalIgnoreCase)
+            );
             return route == null ? null : (route.RouteUid, route.RouteId);
         }
 
         var clusters = await _clusterRepository.GetAllClustersAsync(ct);
-        var cluster = clusters.FirstOrDefault(x => string.Equals(x.ClusterUid, targetUid, StringComparison.Ordinal));
-        if (cluster != null) return (cluster.ClusterUid, cluster.ClusterId);
-        cluster = clusters.FirstOrDefault(x => string.Equals(x.ClusterId, targetUid, StringComparison.OrdinalIgnoreCase));
+        var cluster = clusters.FirstOrDefault(x =>
+            string.Equals(x.ClusterUid, targetUid, StringComparison.Ordinal)
+        );
+        if (cluster != null)
+            return (cluster.ClusterUid, cluster.ClusterId);
+        cluster = clusters.FirstOrDefault(x =>
+            string.Equals(x.ClusterId, targetUid, StringComparison.OrdinalIgnoreCase)
+        );
         return cluster == null ? null : (cluster.ClusterUid, cluster.ClusterId);
     }
 
@@ -648,16 +875,30 @@ public sealed class PluginBindingsController : ControllerBase
         try
         {
             var previous = await _repository.GetBindingAsync(candidate.Id, ct);
-            var bindings = (await _repository.GetBindingsAsync(ct)).Where(x => x.Id != candidate.Id).Append(candidate).ToArray();
+            var bindings = (await _repository.GetBindingsAsync(ct))
+                .Where(x => x.Id != candidate.Id)
+                .Append(candidate)
+                .ToArray();
             var current = _snapshotPublisher.Current;
             var routes = _dynamicConfig.GetRoutes();
             var clusters = _dynamicConfig.GetClusters();
-            var snapshot = await _snapshotCompiler.CompileAsync(routes, clusters, current.Version + 1, ct, bindings);
+            var snapshot = await _snapshotCompiler.CompileAsync(
+                routes,
+                clusters,
+                current.Version + 1,
+                ct,
+                bindings
+            );
             var enabledPluginIds = GetEnabledPluginIds(bindings);
-            await using var runtimePreparation = await _runtimeDomains.PrepareAsync(enabledPluginIds, ct);
+            await using var runtimePreparation = await _runtimeDomains.PrepareAsync(
+                enabledPluginIds,
+                ct
+            );
             var health = await runtimePreparation.CheckHealthAsync(ct);
             if (health.Status == PluginHealthStatus.Unhealthy)
-                throw new InvalidOperationException(health.Message ?? "Candidate plugin runtime domain is unhealthy.");
+                throw new InvalidOperationException(
+                    health.Message ?? "Candidate plugin runtime domain is unhealthy."
+                );
 
             await _repository.UpsertBindingAsync(candidate, ct);
             try
@@ -684,49 +925,58 @@ public sealed class PluginBindingsController : ControllerBase
 
     private string[] GetEnabledPluginIds(IReadOnlyCollection<PluginBindingEntity> bindings)
     {
-        var knownIds = _pluginManager.GetAllManifests().Select(m => m.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var knownIds = _pluginManager
+            .GetAllManifests()
+            .Select(m => m.Id)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
         return bindings
             .Where(x => x.Enabled && knownIds.Contains(x.PluginId))
             .Select(x => x.PluginId)
-            .Concat(_pluginManager.GetAllManifests().Where(x => _pluginManager.IsPluginEnabled(x.Id)).Select(x => x.Id))
+            .Concat(
+                _pluginManager
+                    .GetAllManifests()
+                    .Where(x => _pluginManager.IsPluginEnabled(x.Id))
+                    .Select(x => x.Id)
+            )
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
     }
 
-    private static PluginBindingEntity CloneBinding(PluginBindingEntity source) => new()
-    {
-        Id = source.Id,
-        PluginId = source.PluginId,
-        PluginVersion = source.PluginVersion,
-        Scope = source.Scope,
-        ScopeId = source.ScopeId,
-        RouteUid = source.RouteUid,
-        ClusterUid = source.ClusterUid,
-        Enabled = source.Enabled,
-        ConfigJson = source.ConfigJson,
-        SchemaVersion = source.SchemaVersion,
-        ConfigVersion = source.ConfigVersion,
-        Order = source.Order,
-        CreatedAt = source.CreatedAt,
-        UpdatedAt = source.UpdatedAt
-    };
+    private static PluginBindingEntity CloneBinding(PluginBindingEntity source) =>
+        new()
+        {
+            Id = source.Id,
+            PluginId = source.PluginId,
+            PluginVersion = source.PluginVersion,
+            Scope = source.Scope,
+            ScopeId = source.ScopeId,
+            RouteUid = source.RouteUid,
+            ClusterUid = source.ClusterUid,
+            Enabled = source.Enabled,
+            ConfigJson = source.ConfigJson,
+            SchemaVersion = source.SchemaVersion,
+            ConfigVersion = source.ConfigVersion,
+            Order = source.Order,
+            CreatedAt = source.CreatedAt,
+            UpdatedAt = source.UpdatedAt,
+        };
 
     private IReadOnlyList<PluginBindingScope> GetSupportedScopes(string pluginId) =>
         _pluginManager.GetManifest(pluginId)?.Scopes.Select(ToStorageScope).ToArray()
         ?? Array.Empty<PluginBindingScope>();
 
-    private static PluginBindingScope ToStorageScope(PluginScope scope) => scope switch
-    {
-        PluginScope.Route => PluginBindingScope.Route,
-        PluginScope.Cluster => PluginBindingScope.Cluster,
-        _ => throw new ArgumentOutOfRangeException(nameof(scope), scope, null)
-    };
+    private static PluginBindingScope ToStorageScope(PluginScope scope) =>
+        scope switch
+        {
+            PluginScope.Route => PluginBindingScope.Route,
+            PluginScope.Cluster => PluginBindingScope.Cluster,
+            _ => throw new ArgumentOutOfRangeException(nameof(scope), scope, null),
+        };
 
     private static bool TryParseScope(string? value, out PluginBindingScope scope)
     {
         return Enum.TryParse(value, true, out scope) && Enum.IsDefined(scope);
     }
-
 }
 
 public sealed class SavePluginBindingRequest
@@ -745,18 +995,25 @@ public sealed class BatchCreateBindingsRequest
 {
     /// <summary>Plugin id to bind (e.g. "CircuitBreaker").</summary>
     public string PluginId { get; set; } = string.Empty;
+
     /// <summary>"Route" or "Cluster".</summary>
     public string Scope { get; set; } = string.Empty;
+
     /// <summary>Route/cluster UIDs (or current ids) to bind the plugin to.</summary>
     public List<string> ScopeIds { get; set; } = new();
+
     /// <summary>Shared configuration JSON for all bindings in this batch.</summary>
     public string ConfigJson { get; set; } = "{}";
+
     /// <summary>Whether the new bindings should be enabled.</summary>
     public bool Enabled { get; set; } = true;
+
     /// <summary>Plugin configuration schema version.</summary>
     public int SchemaVersion { get; set; } = 1;
+
     /// <summary>Execution order for the bindings.</summary>
     public int Order { get; set; }
+
     /// <summary>
     /// When true, existing bindings for the same (pluginId, scope, scopeId) are overwritten
     /// with the new ConfigJson/Enabled/Order. Default false: existing bindings are skipped.
@@ -788,4 +1045,5 @@ public sealed record InstalledPluginModel(
     IReadOnlyList<string> Capabilities,
     int Order,
     PluginResourceRequirements Resources,
-    IReadOnlyList<PluginSchemaReference> Schemas);
+    IReadOnlyList<PluginSchemaReference> Schemas
+);

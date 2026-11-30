@@ -10,7 +10,11 @@ internal sealed class Migration004_ColumnAdditions : ISchemaMigration
     public string Id => "004_uid_snapshot_columns";
     public string Description => "Add UID and snapshot columns to all tables";
 
-    public async Task UpAsync(SqliteConnection conn, SqliteTransaction transaction, CancellationToken ct)
+    public async Task UpAsync(
+        SqliteConnection conn,
+        SqliteTransaction transaction,
+        CancellationToken ct
+    )
     {
         var columns = new (string table, string column, string definition)[]
         {
@@ -50,12 +54,30 @@ internal sealed class Migration004_ColumnAdditions : ISchemaMigration
             await AddColumnIfNotExistsAsync(conn, transaction, table, column, definition, ct);
 
         // Rebuild yarp_destinations with composite PK if old single-PK exists
-        var createSql = await ExecuteScalarStringAsync(conn, transaction,
-            "SELECT sql FROM sqlite_master WHERE type='table' AND name='yarp_destinations'", ct);
-        if (createSql != null && !createSql.Contains("PRIMARY KEY (cluster_id, destination_id)", StringComparison.OrdinalIgnoreCase))
+        var createSql = await ExecuteScalarStringAsync(
+            conn,
+            transaction,
+            "SELECT sql FROM sqlite_master WHERE type='table' AND name='yarp_destinations'",
+            ct
+        );
+        if (
+            createSql != null
+            && !createSql.Contains(
+                "PRIMARY KEY (cluster_id, destination_id)",
+                StringComparison.OrdinalIgnoreCase
+            )
+        )
         {
-            await ExecuteAsync(conn, transaction, "ALTER TABLE yarp_destinations RENAME TO yarp_destinations_old", ct);
-            await ExecuteAsync(conn, transaction, """
+            await ExecuteAsync(
+                conn,
+                transaction,
+                "ALTER TABLE yarp_destinations RENAME TO yarp_destinations_old",
+                ct
+            );
+            await ExecuteAsync(
+                conn,
+                transaction,
+                """
                 CREATE TABLE yarp_destinations (
                     destination_id TEXT NOT NULL,
                     cluster_id TEXT NOT NULL,
@@ -66,12 +88,19 @@ internal sealed class Migration004_ColumnAdditions : ISchemaMigration
                     PRIMARY KEY (cluster_id, destination_id),
                     FOREIGN KEY (cluster_id) REFERENCES yarp_clusters(cluster_id) ON DELETE CASCADE
                 )
-                """, ct);
-            await ExecuteAsync(conn, transaction, """
+                """,
+                ct
+            );
+            await ExecuteAsync(
+                conn,
+                transaction,
+                """
                 INSERT INTO yarp_destinations (destination_id, cluster_id, address, host, healthy, metadata)
                 SELECT destination_id, cluster_id, address, host, healthy, metadata
                 FROM yarp_destinations_old
-                """, ct);
+                """,
+                ct
+            );
             await ExecuteAsync(conn, transaction, "DROP TABLE yarp_destinations_old", ct);
         }
     }

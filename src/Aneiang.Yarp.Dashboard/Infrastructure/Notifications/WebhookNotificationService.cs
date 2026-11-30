@@ -24,11 +24,18 @@ public static class WebhookPlatforms
     /// <summary>All known platforms, in UI display order.</summary>
     public static readonly string[] All =
     [
-        DingTalk, WeChat, Feishu, Slack, Discord, Telegram, Teams, Generic
+        DingTalk,
+        WeChat,
+        Feishu,
+        Slack,
+        Discord,
+        Telegram,
+        Teams,
+        Generic,
     ];
 
-    public static bool IsKnown(string platform)
-        => All.Contains(platform, StringComparer.OrdinalIgnoreCase);
+    public static bool IsKnown(string platform) =>
+        All.Contains(platform, StringComparer.OrdinalIgnoreCase);
 }
 
 /// <summary>A notification message to be delivered to webhook endpoints.</summary>
@@ -87,7 +94,8 @@ public sealed class WebhookNotificationService
         IHttpClientFactory httpFactory,
         IServiceProvider services,
         IConfiguration configuration,
-        ILogger<WebhookNotificationService> logger)
+        ILogger<WebhookNotificationService> logger
+    )
     {
         _httpFactory = httpFactory;
         _services = services;
@@ -111,7 +119,10 @@ public sealed class WebhookNotificationService
     }
 
     /// <summary>Persist webhook settings.</summary>
-    public async Task SaveSettingsAsync(WebhookSettingsData settings, CancellationToken ct = default)
+    public async Task SaveSettingsAsync(
+        WebhookSettingsData settings,
+        CancellationToken ct = default
+    )
     {
         using var scope = _services.CreateScope();
         var repo = scope.ServiceProvider.GetRequiredService<IWebhookSettingsRepository>();
@@ -119,13 +130,16 @@ public sealed class WebhookNotificationService
     }
 
     /// <summary>Send a test message to every persisted endpoint of the given platform.</summary>
-    public Task<WebhookDeliveryReport> TestPlatformAsync(string platform, CancellationToken ct = default)
+    public Task<WebhookDeliveryReport> TestPlatformAsync(
+        string platform,
+        CancellationToken ct = default
+    )
     {
         var message = new WebhookNotificationMessage
         {
             EventType = "Test",
             Detail = "This is a test notification from Aneiang.Yarp gateway.",
-            Severity = "Info"
+            Severity = "Info",
         };
         return SendToPlatformsAsync(message, [platform], recordHistory: true, ct: ct);
     }
@@ -135,10 +149,14 @@ public sealed class WebhookNotificationService
     /// Used by the inline "test while typing" flow on the notification settings page.
     /// </summary>
     public async Task<WebhookDeliveryReport> TestEndpointsAsync(
-        string platform, IReadOnlyList<WebhookEndpointConfig> endpoints, CancellationToken ct = default)
+        string platform,
+        IReadOnlyList<WebhookEndpointConfig> endpoints,
+        CancellationToken ct = default
+    )
     {
         var report = new WebhookDeliveryReport();
-        if (endpoints.Count == 0) return report;
+        if (endpoints.Count == 0)
+            return report;
 
         WebhookSettingsData settings;
         try
@@ -159,16 +177,25 @@ public sealed class WebhookNotificationService
         {
             EventType = "Test",
             Detail = "This is a test notification from Aneiang.Yarp gateway.",
-            Severity = "Info"
+            Severity = "Info",
         };
 
         foreach (var endpoint in endpoints)
         {
-            if (string.IsNullOrWhiteSpace(endpoint.Url)) continue;
+            if (string.IsNullOrWhiteSpace(endpoint.Url))
+                continue;
             report.Total++;
 
-            var detail = await SendWithRetryAsync(platform, endpoint, message, timeout, maxAttempts, ct);
-            if (detail.Success) report.Succeeded++;
+            var detail = await SendWithRetryAsync(
+                platform,
+                endpoint,
+                message,
+                timeout,
+                maxAttempts,
+                ct
+            );
+            if (detail.Success)
+                report.Succeeded++;
             report.Details.Add(detail);
             await RecordDeliveryAsync(platform, message, detail, ct);
         }
@@ -185,7 +212,8 @@ public sealed class WebhookNotificationService
         WebhookNotificationMessage message,
         IReadOnlyCollection<string> platformKeys,
         bool recordHistory = true,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var report = new WebhookDeliveryReport();
 
@@ -197,7 +225,9 @@ public sealed class WebhookNotificationService
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Failed to load webhook settings");
-            report.Details.Add(new WebhookDeliveryDetail { Platform = "*", Error = "settings-load-failed" });
+            report.Details.Add(
+                new WebhookDeliveryDetail { Platform = "*", Error = "settings-load-failed" }
+            );
             return report;
         }
 
@@ -206,23 +236,39 @@ public sealed class WebhookNotificationService
 
         foreach (var platformKey in platformKeys)
         {
-            if (!settings.Platforms.TryGetValue(platformKey, out var endpoints) || endpoints.Count == 0)
+            if (
+                !settings.Platforms.TryGetValue(platformKey, out var endpoints)
+                || endpoints.Count == 0
+            )
                 continue;
 
             foreach (var endpoint in endpoints)
             {
-                if (string.IsNullOrWhiteSpace(endpoint.Url)) continue;
+                if (string.IsNullOrWhiteSpace(endpoint.Url))
+                    continue;
                 report.Total++;
 
-                var detail = await SendWithRetryAsync(platformKey, endpoint, message, timeout, maxAttempts, ct);
-                if (detail.Success) report.Succeeded++;
+                var detail = await SendWithRetryAsync(
+                    platformKey,
+                    endpoint,
+                    message,
+                    timeout,
+                    maxAttempts,
+                    ct
+                );
+                if (detail.Success)
+                    report.Succeeded++;
                 report.Details.Add(detail);
 
                 // The URL carries the credential on DingTalk/Slack/Telegram. Masking it here is what
                 // keeps a collected log file from being a list of working webhook tokens.
-                _logger.LogDebug("Webhook {Platform} -> {Result} after {Attempts} attempt(s) ({Url})",
-                    platformKey, detail.Success ? "OK" : detail.Error, detail.Attempts,
-                    WebhookUrlMasker.MaskForLog(endpoint.Url));
+                _logger.LogDebug(
+                    "Webhook {Platform} -> {Result} after {Attempts} attempt(s) ({Url})",
+                    platformKey,
+                    detail.Success ? "OK" : detail.Error,
+                    detail.Attempts,
+                    WebhookUrlMasker.MaskForLog(endpoint.Url)
+                );
 
                 if (recordHistory)
                     await RecordDeliveryAsync(platformKey, message, detail, ct);
@@ -234,11 +280,20 @@ public sealed class WebhookNotificationService
     }
 
     private async Task<WebhookDeliveryDetail> SendWithRetryAsync(
-        string platform, WebhookEndpointConfig endpoint, WebhookNotificationMessage message,
-        TimeSpan timeout, int maxAttempts, CancellationToken ct)
+        string platform,
+        WebhookEndpointConfig endpoint,
+        WebhookNotificationMessage message,
+        TimeSpan timeout,
+        int maxAttempts,
+        CancellationToken ct
+    )
     {
         // Already masked: this object is returned to the browser and persisted into delivery history.
-        var detail = new WebhookDeliveryDetail { Platform = platform, Url = WebhookUrlMasker.MaskForDisplay(endpoint.Url) };
+        var detail = new WebhookDeliveryDetail
+        {
+            Platform = platform,
+            Url = WebhookUrlMasker.MaskForDisplay(endpoint.Url),
+        };
         var stopwatch = System.Diagnostics.Stopwatch.StartNew();
 
         var client = _httpFactory.CreateClient("webhook");
@@ -262,14 +317,16 @@ public sealed class WebhookNotificationService
                         detail.Error = "blocked:" + guard.Reason;
                         _logger.LogWarning(
                             "Webhook {Platform} -> target refused ({Reason}); set Gateway:Notifications:AllowPrivateTargets to allow an internal receiver.",
-                            platform, guard.Reason);
+                            platform,
+                            guard.Reason
+                        );
                         break;
                     }
                 }
 
                 using var request = new HttpRequestMessage(HttpMethod.Post, requestUrl)
                 {
-                    Content = new StringContent(payload, Encoding.UTF8, "application/json")
+                    Content = new StringContent(payload, Encoding.UTF8, "application/json"),
                 };
                 using var response = await client.SendAsync(request, ct);
                 detail.HttpStatusCode = (int)response.StatusCode;
@@ -296,12 +353,19 @@ public sealed class WebhookNotificationService
                 detail.Error = Truncate(ex.Message, 200);
             }
 
-            if (detail.Success || attempt >= maxAttempts) break;
+            if (detail.Success || attempt >= maxAttempts)
+                break;
 
             // Exponential backoff: 1s, 4s, 16s ...
             var delay = TimeSpan.FromSeconds(Math.Min(60, Math.Pow(4, attempt - 1)));
-            try { await Task.Delay(delay, ct); }
-            catch (OperationCanceledException) { break; }
+            try
+            {
+                await Task.Delay(delay, ct);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
         }
 
         stopwatch.Stop();
@@ -310,26 +374,37 @@ public sealed class WebhookNotificationService
     }
 
     private async Task RecordDeliveryAsync(
-        string platform, WebhookNotificationMessage message, WebhookDeliveryDetail detail, CancellationToken ct)
+        string platform,
+        WebhookNotificationMessage message,
+        WebhookDeliveryDetail detail,
+        CancellationToken ct
+    )
     {
         try
         {
             using var scope = _services.CreateScope();
             var repo = scope.ServiceProvider.GetRequiredService<IWebhookDeliveryRecordRepository>();
-            await repo.AddAsync(new WebhookDeliveryRecord
-            {
-                Platform = platform,
-                EventType = message.EventType,
-                Target = message.Target,
-                Success = detail.Success,
-                HttpStatusCode = detail.HttpStatusCode,
-                Error = detail.Error,
-                DurationMs = detail.DurationMs
-            }, ct: ct);
+            await repo.AddAsync(
+                new WebhookDeliveryRecord
+                {
+                    Platform = platform,
+                    EventType = message.EventType,
+                    Target = message.Target,
+                    Success = detail.Success,
+                    HttpStatusCode = detail.HttpStatusCode,
+                    Error = detail.Error,
+                    DurationMs = detail.DurationMs,
+                },
+                ct: ct
+            );
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Failed to record webhook delivery history for {Platform}", platform);
+            _logger.LogWarning(
+                ex,
+                "Failed to record webhook delivery history for {Platform}",
+                platform
+            );
         }
     }
 
@@ -337,7 +412,11 @@ public sealed class WebhookNotificationService
 
     /// <summary>Build the JSON payload for the given platform. Outputs the request URL (DingTalk sign appended).</summary>
     internal static string BuildPayload(
-        string platform, WebhookNotificationMessage message, WebhookEndpointConfig endpoint, out string requestUrl)
+        string platform,
+        WebhookNotificationMessage message,
+        WebhookEndpointConfig endpoint,
+        out string requestUrl
+    )
     {
         var title = $"[Aneiang.Yarp] {message.EventType}";
         var timestamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
@@ -348,27 +427,31 @@ public sealed class WebhookNotificationService
         if (p == WebhookPlatforms.DingTalk)
         {
             requestUrl = BuildDingTalkSignedUrl(endpoint);
-            return JsonSerializer.Serialize(new Dictionary<string, object?>
-            {
-                ["msgtype"] = "markdown",
-                ["markdown"] = new Dictionary<string, object?>
+            return JsonSerializer.Serialize(
+                new Dictionary<string, object?>
                 {
-                    ["title"] = title,
-                    ["text"] = MarkdownBody(title, message, timestamp)
+                    ["msgtype"] = "markdown",
+                    ["markdown"] = new Dictionary<string, object?>
+                    {
+                        ["title"] = title,
+                        ["text"] = MarkdownBody(title, message, timestamp),
+                    },
                 }
-            });
+            );
         }
 
         if (p == WebhookPlatforms.WeChat)
         {
-            return JsonSerializer.Serialize(new Dictionary<string, object?>
-            {
-                ["msgtype"] = "markdown",
-                ["markdown"] = new Dictionary<string, object?>
+            return JsonSerializer.Serialize(
+                new Dictionary<string, object?>
                 {
-                    ["content"] = MarkdownBody(title, message, timestamp)
+                    ["msgtype"] = "markdown",
+                    ["markdown"] = new Dictionary<string, object?>
+                    {
+                        ["content"] = MarkdownBody(title, message, timestamp),
+                    },
                 }
-            });
+            );
         }
 
         if (p == WebhookPlatforms.Feishu)
@@ -381,13 +464,17 @@ public sealed class WebhookNotificationService
                     ["config"] = new Dictionary<string, object?> { ["wide_screen_mode"] = true },
                     ["header"] = new Dictionary<string, object?>
                     {
-                        ["title"] = new Dictionary<string, object?> { ["tag"] = "plain_text", ["content"] = title },
+                        ["title"] = new Dictionary<string, object?>
+                        {
+                            ["tag"] = "plain_text",
+                            ["content"] = title,
+                        },
                         ["template"] = message.Severity switch
                         {
                             "Error" => "red",
                             "Warning" => "orange",
-                            _ => "blue"
-                        }
+                            _ => "blue",
+                        },
                     },
                     ["elements"] = new object[]
                     {
@@ -397,11 +484,11 @@ public sealed class WebhookNotificationService
                             ["text"] = new Dictionary<string, object?>
                             {
                                 ["tag"] = "lark_md",
-                                ["content"] = MarkdownBody(null, message, timestamp)
-                            }
-                        }
-                    }
-                }
+                                ["content"] = MarkdownBody(null, message, timestamp),
+                            },
+                        },
+                    },
+                },
             };
 
             // Feishu sign: Base64(HMACSHA256(key = timestamp+"\n"+secret, data = empty))
@@ -421,47 +508,81 @@ public sealed class WebhookNotificationService
             {
                 "Error" => ":rotating_light:",
                 "Warning" => ":warning:",
-                _ => ":white_check_mark:"
+                _ => ":white_check_mark:",
             };
 
             var fields = new List<object>
             {
-                new Dictionary<string, object?> { ["type"] = "mrkdwn", ["text"] = $"*Event:*\n{message.EventType}" }
+                new Dictionary<string, object?>
+                {
+                    ["type"] = "mrkdwn",
+                    ["text"] = $"*Event:*\n{message.EventType}",
+                },
             };
             if (!string.IsNullOrEmpty(message.Target))
-                fields.Add(new Dictionary<string, object?> { ["type"] = "mrkdwn", ["text"] = $"*Target:*\n{message.Target}" });
+                fields.Add(
+                    new Dictionary<string, object?>
+                    {
+                        ["type"] = "mrkdwn",
+                        ["text"] = $"*Target:*\n{message.Target}",
+                    }
+                );
             if (!string.IsNullOrEmpty(message.Operator))
-                fields.Add(new Dictionary<string, object?> { ["type"] = "mrkdwn", ["text"] = $"*Operator:*\n{message.Operator}" });
+                fields.Add(
+                    new Dictionary<string, object?>
+                    {
+                        ["type"] = "mrkdwn",
+                        ["text"] = $"*Operator:*\n{message.Operator}",
+                    }
+                );
 
             var blocks = new List<object>
             {
                 new Dictionary<string, object?>
                 {
                     ["type"] = "header",
-                    ["text"] = new Dictionary<string, object?> { ["type"] = "plain_text", ["text"] = $"{emoji} {title}" }
+                    ["text"] = new Dictionary<string, object?>
+                    {
+                        ["type"] = "plain_text",
+                        ["text"] = $"{emoji} {title}",
+                    },
                 },
-                new Dictionary<string, object?> { ["type"] = "section", ["fields"] = fields }
+                new Dictionary<string, object?> { ["type"] = "section", ["fields"] = fields },
             };
             if (!string.IsNullOrEmpty(message.Detail))
-                blocks.Add(new Dictionary<string, object?>
+                blocks.Add(
+                    new Dictionary<string, object?>
+                    {
+                        ["type"] = "section",
+                        ["text"] = new Dictionary<string, object?>
+                        {
+                            ["type"] = "mrkdwn",
+                            ["text"] = message.Detail,
+                        },
+                    }
+                );
+            blocks.Add(
+                new Dictionary<string, object?>
                 {
-                    ["type"] = "section",
-                    ["text"] = new Dictionary<string, object?> { ["type"] = "mrkdwn", ["text"] = message.Detail }
-                });
-            blocks.Add(new Dictionary<string, object?>
-            {
-                ["type"] = "context",
-                ["elements"] = new object[]
-                {
-                    new Dictionary<string, object?> { ["type"] = "mrkdwn", ["text"] = $"{message.Severity} · {timestamp}" }
+                    ["type"] = "context",
+                    ["elements"] = new object[]
+                    {
+                        new Dictionary<string, object?>
+                        {
+                            ["type"] = "mrkdwn",
+                            ["text"] = $"{message.Severity} · {timestamp}",
+                        },
+                    },
                 }
-            });
+            );
 
-            return JsonSerializer.Serialize(new Dictionary<string, object?>
-            {
-                ["text"] = $"{emoji} {title}",
-                ["blocks"] = blocks
-            });
+            return JsonSerializer.Serialize(
+                new Dictionary<string, object?>
+                {
+                    ["text"] = $"{emoji} {title}",
+                    ["blocks"] = blocks,
+                }
+            );
         }
 
         if (p == WebhookPlatforms.Discord)
@@ -470,43 +591,55 @@ public sealed class WebhookNotificationService
             {
                 "Error" => 0xE74C3C,
                 "Warning" => 0xF1C40F,
-                _ => 0x2ECC71
+                _ => 0x2ECC71,
             };
 
-            var description = new StringBuilder()
-                .Append("**Event**: ").Append(message.EventType);
-            if (!string.IsNullOrEmpty(message.Target)) description.Append("\n**Target**: ").Append(message.Target);
-            if (!string.IsNullOrEmpty(message.Operator)) description.Append("\n**Operator**: ").Append(message.Operator);
-            if (!string.IsNullOrEmpty(message.Detail)) description.Append('\n').Append(message.Detail);
+            var description = new StringBuilder().Append("**Event**: ").Append(message.EventType);
+            if (!string.IsNullOrEmpty(message.Target))
+                description.Append("\n**Target**: ").Append(message.Target);
+            if (!string.IsNullOrEmpty(message.Operator))
+                description.Append("\n**Operator**: ").Append(message.Operator);
+            if (!string.IsNullOrEmpty(message.Detail))
+                description.Append('\n').Append(message.Detail);
 
-            return JsonSerializer.Serialize(new Dictionary<string, object?>
-            {
-                ["embeds"] = new object[]
+            return JsonSerializer.Serialize(
+                new Dictionary<string, object?>
                 {
-                    new Dictionary<string, object?>
+                    ["embeds"] = new object[]
                     {
-                        ["title"] = title,
-                        ["description"] = Truncate(description.ToString(), 4000),
-                        ["color"] = color,
-                        ["footer"] = new Dictionary<string, object?> { ["text"] = $"{message.Severity} · {timestamp}" }
-                    }
+                        new Dictionary<string, object?>
+                        {
+                            ["title"] = title,
+                            ["description"] = Truncate(description.ToString(), 4000),
+                            ["color"] = color,
+                            ["footer"] = new Dictionary<string, object?>
+                            {
+                                ["text"] = $"{message.Severity} · {timestamp}",
+                            },
+                        },
+                    },
                 }
-            });
+            );
         }
 
         if (p == WebhookPlatforms.Telegram)
         {
             var text = new StringBuilder().Append(title);
-            if (!string.IsNullOrEmpty(message.Target)) text.Append("\nTarget: ").Append(message.Target);
-            if (!string.IsNullOrEmpty(message.Operator)) text.Append("\nOperator: ").Append(message.Operator);
-            if (!string.IsNullOrEmpty(message.Detail)) text.Append("\n\n").Append(message.Detail);
+            if (!string.IsNullOrEmpty(message.Target))
+                text.Append("\nTarget: ").Append(message.Target);
+            if (!string.IsNullOrEmpty(message.Operator))
+                text.Append("\nOperator: ").Append(message.Operator);
+            if (!string.IsNullOrEmpty(message.Detail))
+                text.Append("\n\n").Append(message.Detail);
             text.Append("\n\n").Append(timestamp);
 
-            return JsonSerializer.Serialize(new Dictionary<string, object?>
-            {
-                ["chat_id"] = endpoint.Secret ?? string.Empty,
-                ["text"] = text.ToString()
-            });
+            return JsonSerializer.Serialize(
+                new Dictionary<string, object?>
+                {
+                    ["chat_id"] = endpoint.Secret ?? string.Empty,
+                    ["text"] = text.ToString(),
+                }
+            );
         }
 
         if (p == WebhookPlatforms.Teams)
@@ -514,46 +647,90 @@ public sealed class WebhookNotificationService
             // Power Automate Workflows (O365 connectors retired 2026-03): Adaptive Card wrapper.
             var facts = new List<object>
             {
-                new Dictionary<string, object?> { ["title"] = "Event", ["value"] = message.EventType }
+                new Dictionary<string, object?>
+                {
+                    ["title"] = "Event",
+                    ["value"] = message.EventType,
+                },
             };
             if (!string.IsNullOrEmpty(message.Target))
-                facts.Add(new Dictionary<string, object?> { ["title"] = "Target", ["value"] = message.Target });
-            if (!string.IsNullOrEmpty(message.Operator))
-                facts.Add(new Dictionary<string, object?> { ["title"] = "Operator", ["value"] = message.Operator });
-            facts.Add(new Dictionary<string, object?> { ["title"] = "Severity", ["value"] = message.Severity });
-
-            return JsonSerializer.Serialize(new Dictionary<string, object?>
-            {
-                ["type"] = "message",
-                ["attachments"] = new object[]
-                {
+                facts.Add(
                     new Dictionary<string, object?>
                     {
-                        ["contentType"] = "application/vnd.microsoft.card.adaptive",
-                        ["content"] = new Dictionary<string, object?>
-                        {
-                            ["type"] = "AdaptiveCard",
-                            ["$schema"] = "http://adaptivecards.io/schemas/adaptive-card.json",
-                            ["version"] = "1.4",
-                            ["body"] = new object[]
-                            {
-                                new Dictionary<string, object?>
-                                {
-                                    ["type"] = "TextBlock", ["size"] = "Medium", ["weight"] = "Bolder", ["text"] = title
-                                },
-                                new Dictionary<string, object?> { ["type"] = "FactSet", ["facts"] = facts },
-                                !string.IsNullOrEmpty(message.Detail)
-                                    ? new Dictionary<string, object?> { ["type"] = "TextBlock", ["text"] = message.Detail, ["wrap"] = true }
-                                    : new Dictionary<string, object?> { ["type"] = "TextBlock", ["text"] = string.Empty, ["wrap"] = true },
-                                new Dictionary<string, object?>
-                                {
-                                    ["type"] = "TextBlock", ["text"] = timestamp, ["isSubtle"] = true, ["size"] = "Small"
-                                }
-                            }
-                        }
+                        ["title"] = "Target",
+                        ["value"] = message.Target,
                     }
+                );
+            if (!string.IsNullOrEmpty(message.Operator))
+                facts.Add(
+                    new Dictionary<string, object?>
+                    {
+                        ["title"] = "Operator",
+                        ["value"] = message.Operator,
+                    }
+                );
+            facts.Add(
+                new Dictionary<string, object?>
+                {
+                    ["title"] = "Severity",
+                    ["value"] = message.Severity,
                 }
-            });
+            );
+
+            return JsonSerializer.Serialize(
+                new Dictionary<string, object?>
+                {
+                    ["type"] = "message",
+                    ["attachments"] = new object[]
+                    {
+                        new Dictionary<string, object?>
+                        {
+                            ["contentType"] = "application/vnd.microsoft.card.adaptive",
+                            ["content"] = new Dictionary<string, object?>
+                            {
+                                ["type"] = "AdaptiveCard",
+                                ["$schema"] = "http://adaptivecards.io/schemas/adaptive-card.json",
+                                ["version"] = "1.4",
+                                ["body"] = new object[]
+                                {
+                                    new Dictionary<string, object?>
+                                    {
+                                        ["type"] = "TextBlock",
+                                        ["size"] = "Medium",
+                                        ["weight"] = "Bolder",
+                                        ["text"] = title,
+                                    },
+                                    new Dictionary<string, object?>
+                                    {
+                                        ["type"] = "FactSet",
+                                        ["facts"] = facts,
+                                    },
+                                    !string.IsNullOrEmpty(message.Detail)
+                                        ? new Dictionary<string, object?>
+                                        {
+                                            ["type"] = "TextBlock",
+                                            ["text"] = message.Detail,
+                                            ["wrap"] = true,
+                                        }
+                                        : new Dictionary<string, object?>
+                                        {
+                                            ["type"] = "TextBlock",
+                                            ["text"] = string.Empty,
+                                            ["wrap"] = true,
+                                        },
+                                    new Dictionary<string, object?>
+                                    {
+                                        ["type"] = "TextBlock",
+                                        ["text"] = timestamp,
+                                        ["isSubtle"] = true,
+                                        ["size"] = "Small",
+                                    },
+                                },
+                            },
+                        },
+                    },
+                }
+            );
         }
 
         // Generic JSON contract for custom integrations.
@@ -563,23 +740,34 @@ public sealed class WebhookNotificationService
             ["event"] = message.EventType,
             ["title"] = title,
             ["severity"] = message.Severity,
-            ["timestamp"] = timestamp
+            ["timestamp"] = timestamp,
         };
-        if (!string.IsNullOrEmpty(message.Target)) generic["target"] = message.Target;
-        if (!string.IsNullOrEmpty(message.Operator)) generic["operator"] = message.Operator;
-        if (!string.IsNullOrEmpty(message.Detail)) generic["detail"] = message.Detail;
+        if (!string.IsNullOrEmpty(message.Target))
+            generic["target"] = message.Target;
+        if (!string.IsNullOrEmpty(message.Operator))
+            generic["operator"] = message.Operator;
+        if (!string.IsNullOrEmpty(message.Detail))
+            generic["detail"] = message.Detail;
         return JsonSerializer.Serialize(generic);
     }
 
-    private static string MarkdownBody(string? title, WebhookNotificationMessage message, string timestamp)
+    private static string MarkdownBody(
+        string? title,
+        WebhookNotificationMessage message,
+        string timestamp
+    )
     {
         var sb = new StringBuilder(256);
-        if (title != null) sb.Append("#### ").Append(title).Append("\n\n");
+        if (title != null)
+            sb.Append("#### ").Append(title).Append("\n\n");
         sb.Append("**Event**: ").Append(message.EventType).Append("\n\n");
-        if (!string.IsNullOrEmpty(message.Target)) sb.Append("**Target**: ").Append(message.Target).Append("\n\n");
-        if (!string.IsNullOrEmpty(message.Operator)) sb.Append("**Operator**: ").Append(message.Operator).Append("\n\n");
+        if (!string.IsNullOrEmpty(message.Target))
+            sb.Append("**Target**: ").Append(message.Target).Append("\n\n");
+        if (!string.IsNullOrEmpty(message.Operator))
+            sb.Append("**Operator**: ").Append(message.Operator).Append("\n\n");
         sb.Append("**Severity**: ").Append(message.Severity);
-        if (!string.IsNullOrEmpty(message.Detail)) sb.Append("\n\n").Append(message.Detail);
+        if (!string.IsNullOrEmpty(message.Detail))
+            sb.Append("\n\n").Append(message.Detail);
         sb.Append("\n\n> ").Append(timestamp);
         return sb.ToString();
     }
@@ -614,7 +802,8 @@ public sealed class WebhookNotificationService
 
     private static TimeSpan Max(TimeSpan a, TimeSpan b) => a > b ? a : b;
 
-    private static string Truncate(string? text, int maxLength)
-        => string.IsNullOrEmpty(text) ? string.Empty
-           : text.Length <= maxLength ? text : text[..maxLength];
+    private static string Truncate(string? text, int maxLength) =>
+        string.IsNullOrEmpty(text) ? string.Empty
+        : text.Length <= maxLength ? text
+        : text[..maxLength];
 }

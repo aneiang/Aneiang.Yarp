@@ -13,9 +13,16 @@ internal sealed class Migration014_PluginConfigPresets : ISchemaMigration
     public string Id => "014_plugin_config_presets";
     public string Description => "Create plugin_config_presets table for strategy presets";
 
-    public async Task UpAsync(SqliteConnection conn, SqliteTransaction transaction, CancellationToken ct)
+    public async Task UpAsync(
+        SqliteConnection conn,
+        SqliteTransaction transaction,
+        CancellationToken ct
+    )
     {
-        await ExecuteAsync(conn, transaction, """
+        await ExecuteAsync(
+            conn,
+            transaction,
+            """
             CREATE TABLE IF NOT EXISTS plugin_config_presets (
                 id             TEXT    NOT NULL PRIMARY KEY,
                 name           TEXT    NOT NULL,
@@ -26,11 +33,18 @@ internal sealed class Migration014_PluginConfigPresets : ISchemaMigration
                 created_at     TEXT    NOT NULL DEFAULT (datetime('now')),
                 updated_at     TEXT    NOT NULL DEFAULT (datetime('now'))
             ) WITHOUT ROWID;
-            """, ct);
+            """,
+            ct
+        );
 
-        await ExecuteAsync(conn, transaction, """
+        await ExecuteAsync(
+            conn,
+            transaction,
+            """
             CREATE INDEX IF NOT EXISTS idx_plugin_config_presets_plugin
             ON plugin_config_presets (plugin_id);
-            """, ct);
+            """,
+            ct
+        );
     }
 }

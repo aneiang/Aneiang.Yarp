@@ -11,17 +11,23 @@ namespace Aneiang.Yarp.UnitTests;
 /// </summary>
 public class GatewayEnvironmentRegistryTests
 {
-    private static GatewayEnvironmentRegistry Create(string runtime = "prod", params string[] names)
-        => new(
-            Options.Create(new StorageOptions
-            {
-                Environments = new StorageEnvironmentOptions
+    private static GatewayEnvironmentRegistry Create(
+        string runtime = "prod",
+        params string[] names
+    ) =>
+        new(
+            Options.Create(
+                new StorageOptions
                 {
-                    Runtime = runtime,
-                    Names = names.Length == 0 ? new List<string> { runtime } : names.ToList()
+                    Environments = new StorageEnvironmentOptions
+                    {
+                        Runtime = runtime,
+                        Names = names.Length == 0 ? new List<string> { runtime } : names.ToList(),
+                    },
                 }
-            }),
-            NullLogger<GatewayEnvironmentRegistry>.Instance);
+            ),
+            NullLogger<GatewayEnvironmentRegistry>.Instance
+        );
 
     [Fact]
     public void Default_configuration_has_one_environment_and_nothing_to_switch()

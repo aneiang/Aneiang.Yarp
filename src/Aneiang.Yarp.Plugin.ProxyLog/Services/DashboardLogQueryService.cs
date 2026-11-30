@@ -1,8 +1,8 @@
+using System.Text.Json;
 using Aneiang.Yarp.Plugin.ProxyLog.Models;
 using Aneiang.Yarp.Storage;
 using Aneiang.Yarp.Storage.Entities;
 using Microsoft.Extensions.Options;
-using System.Text.Json;
 
 namespace Aneiang.Yarp.Plugin.ProxyLog.Services;
 
@@ -22,7 +22,8 @@ public sealed class DashboardLogQueryService : IDashboardLogQueryService
     public DashboardLogQueryService(
         ProxyLogStore logStore,
         IProxyLogRepository logRepository,
-        IOptions<ProxyLogPluginOptions> options)
+        IOptions<ProxyLogPluginOptions> options
+    )
     {
         _logStore = logStore;
         _logRepository = logRepository;
@@ -43,10 +44,7 @@ public sealed class DashboardLogQueryService : IDashboardLogQueryService
 
         var snapshot = _logStore.GetRecent(_options.LogBufferCapacity);
         var total = snapshot.BufferSize;
-        snapshot.Entries = snapshot.Entries
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToList();
+        snapshot.Entries = snapshot.Entries.Skip((page - 1) * pageSize).Take(pageSize).ToList();
         snapshot.Page = page;
         snapshot.PageSize = pageSize;
         snapshot.Total = total;
@@ -61,20 +59,39 @@ public sealed class DashboardLogQueryService : IDashboardLogQueryService
     }
 
     /// <inheritdoc />
-    public async Task<ProxyLogSearchResult> GetHistoryLogsAsync(ProxyLogSearchRequest request, CancellationToken ct = default)
+    public async Task<ProxyLogSearchResult> GetHistoryLogsAsync(
+        ProxyLogSearchRequest request,
+        CancellationToken ct = default
+    )
     {
         if (!_options.LogPersistenceEnabled)
-            return new ProxyLogSearchResult { Items = new(), TotalCount = 0, Page = request.Page, PageSize = request.PageSize, HasMore = false };
+            return new ProxyLogSearchResult
+            {
+                Items = new(),
+                TotalCount = 0,
+                Page = request.Page,
+                PageSize = request.PageSize,
+                HasMore = false,
+            };
 
         var (items, totalCount) = await _logRepository.SearchAsync(
-            request.Page, request.PageSize,
-            request.RouteId, request.ClusterId, request.Level,
-            request.StatusCodeMin, request.StatusCodeMax,
-            request.StartTime, request.EndTime,
-            request.Keyword, request.EventType, ct);
+            request.Page,
+            request.PageSize,
+            request.RouteId,
+            request.ClusterId,
+            request.Level,
+            request.StatusCodeMin,
+            request.StatusCodeMax,
+            request.StartTime,
+            request.EndTime,
+            request.Keyword,
+            request.EventType,
+            ct
+        );
 
         var metaItems = items.Select(MapToMetaItem).ToList();
-        var totalPages = totalCount == 0 ? 0 : (int)Math.Ceiling(totalCount / (double)request.PageSize);
+        var totalPages =
+            totalCount == 0 ? 0 : (int)Math.Ceiling(totalCount / (double)request.PageSize);
 
         return new ProxyLogSearchResult
         {
@@ -82,17 +99,22 @@ public sealed class DashboardLogQueryService : IDashboardLogQueryService
             TotalCount = totalCount,
             Page = request.Page,
             PageSize = request.PageSize,
-            HasMore = request.Page < totalPages
+            HasMore = request.Page < totalPages,
         };
     }
 
     /// <inheritdoc />
-    public async Task<ProxyLogDetailResult?> GetLogDetailAsync(long metaId, CancellationToken ct = default)
+    public async Task<ProxyLogDetailResult?> GetLogDetailAsync(
+        long metaId,
+        CancellationToken ct = default
+    )
     {
-        if (!_options.LogPersistenceEnabled) return null;
+        if (!_options.LogPersistenceEnabled)
+            return null;
 
         var meta = await _logRepository.GetMetaByIdAsync(metaId, ct);
-        if (meta == null) return null;
+        if (meta == null)
+            return null;
 
         var body = await _logRepository.GetBodyByMetaIdAsync(metaId, ct);
 
@@ -119,32 +141,40 @@ public sealed class DashboardLogQueryService : IDashboardLogQueryService
             RequestHeaders = DeserializeHeaders(body?.RequestHeaders),
             ResponseHeaders = DeserializeHeaders(body?.ResponseHeaders),
             DownstreamBody = body?.DownstreamBody,
-            Exception = body?.Exception
+            Exception = body?.Exception,
         };
     }
 
-    private static ProxyLogMetaItem MapToMetaItem(ProxyLogMetaEntity meta) => new()
-    {
-        Id = meta.Id,
-        Timestamp = DateTime.Parse(meta.Timestamp),
-        EventType = meta.EventType,
-        Level = meta.Level,
-        RouteId = meta.RouteId,
-        ClusterId = meta.ClusterId,
-        Method = meta.Method,
-        UpstreamPath = meta.UpstreamPath,
-        StatusCode = meta.StatusCode,
-        ElapsedMs = meta.ElapsedMs,
-        TraceId = meta.TraceId,
-        HasRequestBody = meta.HasRequestBody != 0,
-        HasResponseBody = meta.HasResponseBody != 0,
-        DownstreamUrl = meta.DownstreamUrl
-    };
+    private static ProxyLogMetaItem MapToMetaItem(ProxyLogMetaEntity meta) =>
+        new()
+        {
+            Id = meta.Id,
+            Timestamp = DateTime.Parse(meta.Timestamp),
+            EventType = meta.EventType,
+            Level = meta.Level,
+            RouteId = meta.RouteId,
+            ClusterId = meta.ClusterId,
+            Method = meta.Method,
+            UpstreamPath = meta.UpstreamPath,
+            StatusCode = meta.StatusCode,
+            ElapsedMs = meta.ElapsedMs,
+            TraceId = meta.TraceId,
+            HasRequestBody = meta.HasRequestBody != 0,
+            HasResponseBody = meta.HasResponseBody != 0,
+            DownstreamUrl = meta.DownstreamUrl,
+        };
 
     private static HeaderList? DeserializeHeaders(string? json)
     {
-        if (string.IsNullOrEmpty(json)) return null;
-        try { return JsonSerializer.Deserialize<HeaderList>(json); }
-        catch { return null; }
+        if (string.IsNullOrEmpty(json))
+            return null;
+        try
+        {
+            return JsonSerializer.Deserialize<HeaderList>(json);
+        }
+        catch
+        {
+            return null;
+        }
     }
 }

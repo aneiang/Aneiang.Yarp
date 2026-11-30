@@ -11,11 +11,15 @@ namespace Aneiang.Yarp.UnitTests;
 /// </summary>
 public class SqliteEnvironmentConnectionStringTests
 {
-    private static StorageOptions Options(string connectionString, string runtime = "prod")
-        => new()
+    private static StorageOptions Options(string connectionString, string runtime = "prod") =>
+        new()
         {
             Sqlite = new SqliteStorageOptions { ConnectionString = connectionString },
-            Environments = new StorageEnvironmentOptions { Runtime = runtime, Names = new List<string> { runtime, "dev" } }
+            Environments = new StorageEnvironmentOptions
+            {
+                Runtime = runtime,
+                Names = new List<string> { runtime, "dev" },
+            },
         };
 
     [Fact]
@@ -23,8 +27,10 @@ public class SqliteEnvironmentConnectionStringTests
     {
         var options = Options("Data Source=gateway-store.db");
 
-        Assert.Equal("Data Source=gateway-store.db",
-            SqliteConnectionFactory.ResolveConnectionString(options, "prod"));
+        Assert.Equal(
+            "Data Source=gateway-store.db",
+            SqliteConnectionFactory.ResolveConnectionString(options, "prod")
+        );
     }
 
     [Fact]
@@ -32,8 +38,10 @@ public class SqliteEnvironmentConnectionStringTests
     {
         var options = Options("Data Source=gateway-store.db");
 
-        Assert.Equal("Data Source=gateway-store.db",
-            SqliteConnectionFactory.ResolveConnectionString(options, "PROD"));
+        Assert.Equal(
+            "Data Source=gateway-store.db",
+            SqliteConnectionFactory.ResolveConnectionString(options, "PROD")
+        );
     }
 
     [Fact]
@@ -43,7 +51,10 @@ public class SqliteEnvironmentConnectionStringTests
 
         var resolved = SqliteConnectionFactory.ResolveConnectionString(options, "dev");
 
-        Assert.Equal("gateway-store.dev.db", new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder(resolved).DataSource);
+        Assert.Equal(
+            "gateway-store.dev.db",
+            new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder(resolved).DataSource
+        );
     }
 
     [Fact]
@@ -54,7 +65,8 @@ public class SqliteEnvironmentConnectionStringTests
         var options = Options("Data Source=/var/lib/gateway/store.sqlite");
 
         var dataSource = new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder(
-            SqliteConnectionFactory.ResolveConnectionString(options, "staging")).DataSource;
+            SqliteConnectionFactory.ResolveConnectionString(options, "staging")
+        ).DataSource;
 
         // Path.Combine normalises the separator to the current platform, so assert the file name
         // and keep the directory assertion platform-independent.
@@ -68,7 +80,8 @@ public class SqliteEnvironmentConnectionStringTests
         var options = Options("Data Source=data/gateway.db");
 
         var dataSource = new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder(
-            SqliteConnectionFactory.ResolveConnectionString(options, "dev")).DataSource;
+            SqliteConnectionFactory.ResolveConnectionString(options, "dev")
+        ).DataSource;
 
         Assert.Equal(Path.Combine("data", "gateway.dev.db"), dataSource);
     }
@@ -78,8 +91,12 @@ public class SqliteEnvironmentConnectionStringTests
     {
         var options = Options("Data Source=store");
 
-        Assert.Equal("store.dev", new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder(
-            SqliteConnectionFactory.ResolveConnectionString(options, "dev")).DataSource);
+        Assert.Equal(
+            "store.dev",
+            new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder(
+                SqliteConnectionFactory.ResolveConnectionString(options, "dev")
+            ).DataSource
+        );
     }
 
     [Fact]
@@ -102,8 +119,10 @@ public class SqliteEnvironmentConnectionStringTests
     {
         var options = Options("Data Source=:memory:");
 
-        Assert.Equal("Data Source=:memory:",
-            SqliteConnectionFactory.ResolveConnectionString(options, "dev"));
+        Assert.Equal(
+            "Data Source=:memory:",
+            SqliteConnectionFactory.ResolveConnectionString(options, "dev")
+        );
     }
 
     [Fact]
@@ -111,10 +130,16 @@ public class SqliteEnvironmentConnectionStringTests
     {
         var options = Options("");
 
-        Assert.Equal("Data Source=gateway-store.db",
-            SqliteConnectionFactory.ResolveConnectionString(options, "prod"));
-        Assert.Equal("gateway-store.dev.db", new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder(
-            SqliteConnectionFactory.ResolveConnectionString(options, "dev")).DataSource);
+        Assert.Equal(
+            "Data Source=gateway-store.db",
+            SqliteConnectionFactory.ResolveConnectionString(options, "prod")
+        );
+        Assert.Equal(
+            "gateway-store.dev.db",
+            new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder(
+                SqliteConnectionFactory.ResolveConnectionString(options, "dev")
+            ).DataSource
+        );
     }
 
     [Fact]
@@ -122,8 +147,10 @@ public class SqliteEnvironmentConnectionStringTests
     {
         var options = Options("not a connection string");
 
-        Assert.Equal("not a connection string",
-            SqliteConnectionFactory.ResolveConnectionString(options, "dev"));
+        Assert.Equal(
+            "not a connection string",
+            SqliteConnectionFactory.ResolveConnectionString(options, "dev")
+        );
     }
 
     [Fact]
@@ -132,8 +159,11 @@ public class SqliteEnvironmentConnectionStringTests
         var options = Options("Data Source=gateway-store.db");
 
         var files = new[] { "prod", "dev", "staging" }
-            .Select(e => new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder(
-                SqliteConnectionFactory.ResolveConnectionString(options, e)).DataSource)
+            .Select(e =>
+                new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder(
+                    SqliteConnectionFactory.ResolveConnectionString(options, e)
+                ).DataSource
+            )
             .ToList();
 
         Assert.Equal(files.Count, files.Distinct(StringComparer.OrdinalIgnoreCase).Count());

@@ -45,9 +45,17 @@ var deployment = app.Services.GetRequiredService<IOptions<DeploymentOptions>>().
 var dashboard = app.Services.GetRequiredService<IOptions<DashboardOptions>>().Value;
 app.Logger.LogInformation("Aneiang.Yarp gateway starting in {Mode} mode", deployment.Mode);
 foreach (var endpoint in deployment.ResolvedEndpoints)
-    app.Logger.LogInformation("  {Role,-10} {IpAddress}:{Port}  ({Name})",
-        endpoint.Role, endpoint.IpAddress, endpoint.Port, endpoint.EndpointName);
-app.Logger.LogInformation("  Dashboard  /{Prefix}  (login at /{Prefix}/login)",
-    dashboard.RoutePrefix, dashboard.RoutePrefix);
+    app.Logger.LogInformation(
+        "  {Role,-10} {IpAddress}:{Port}  ({Name})",
+        endpoint.Role,
+        endpoint.IpAddress,
+        endpoint.Port,
+        endpoint.EndpointName
+    );
+app.Logger.LogInformation(
+    "  Dashboard  /{Prefix}  (login at /{Prefix}/login)",
+    dashboard.RoutePrefix,
+    dashboard.RoutePrefix
+);
 
 app.Run();

@@ -68,14 +68,23 @@ public sealed class EnvironmentDiff
 /// <summary>Computes the diff between two environments' configurations.</summary>
 public sealed class EnvironmentDiffService
 {
-    public EnvironmentDiff Compare(string source, GatewayDynamicConfig sourceConfig, string target, GatewayDynamicConfig targetConfig)
+    public EnvironmentDiff Compare(
+        string source,
+        GatewayDynamicConfig sourceConfig,
+        string target,
+        GatewayDynamicConfig targetConfig
+    )
     {
         var diff = new EnvironmentDiff { Source = source, Target = target };
 
         var sourceRoutes = Index(sourceConfig.Routes);
         var targetRoutes = Index(targetConfig.Routes);
 
-        foreach (var id in sourceRoutes.Keys.Union(targetRoutes.Keys, StringComparer.OrdinalIgnoreCase).OrderBy(k => k, StringComparer.OrdinalIgnoreCase))
+        foreach (
+            var id in sourceRoutes
+                .Keys.Union(targetRoutes.Keys, StringComparer.OrdinalIgnoreCase)
+                .OrderBy(k => k, StringComparer.OrdinalIgnoreCase)
+        )
         {
             sourceRoutes.TryGetValue(id, out var inSource);
             targetRoutes.TryGetValue(id, out var inTarget);
@@ -94,13 +103,24 @@ public sealed class EnvironmentDiffService
 
             var changes = CompareRoute(inSource.Config, inTarget.Config);
             if (changes.Count > 0)
-                diff.RouteChanges.Add(new RouteDiffEntry { Kind = "changed", RouteId = id, Changes = changes });
+                diff.RouteChanges.Add(
+                    new RouteDiffEntry
+                    {
+                        Kind = "changed",
+                        RouteId = id,
+                        Changes = changes,
+                    }
+                );
         }
 
         var sourceClusters = Index(sourceConfig.Clusters);
         var targetClusters = Index(targetConfig.Clusters);
 
-        foreach (var id in sourceClusters.Keys.Union(targetClusters.Keys, StringComparer.OrdinalIgnoreCase).OrderBy(k => k, StringComparer.OrdinalIgnoreCase))
+        foreach (
+            var id in sourceClusters
+                .Keys.Union(targetClusters.Keys, StringComparer.OrdinalIgnoreCase)
+                .OrderBy(k => k, StringComparer.OrdinalIgnoreCase)
+        )
         {
             sourceClusters.TryGetValue(id, out var inSource);
             targetClusters.TryGetValue(id, out var inTarget);
@@ -125,7 +145,8 @@ public sealed class EnvironmentDiffService
         return diff;
     }
 
-    private static Dictionary<string, T> Index<T>(IEnumerable<T> items) where T : class
+    private static Dictionary<string, T> Index<T>(IEnumerable<T> items)
+        where T : class
     {
         var map = new Dictionary<string, T>(StringComparer.OrdinalIgnoreCase);
         foreach (var item in items)
@@ -134,10 +155,11 @@ public sealed class EnvironmentDiffService
             {
                 DynamicRouteConfig route => route.Config.RouteId,
                 DynamicClusterConfig cluster => cluster.Config.ClusterId,
-                _ => null
+                _ => null,
             };
 
-            if (!string.IsNullOrWhiteSpace(id)) map[id] = item;
+            if (!string.IsNullOrWhiteSpace(id))
+                map[id] = item;
         }
 
         return map;
@@ -157,13 +179,23 @@ public sealed class EnvironmentDiffService
         Add(changes, "hosts", Join(target.Match?.Hosts), Join(source.Match?.Hosts));
         Add(changes, "methods", Join(target.Match?.Methods), Join(source.Match?.Methods));
         Add(changes, "order", target.Order?.ToString(), source.Order?.ToString());
-        Add(changes, "transforms", DescribeTransforms(target.Transforms), DescribeTransforms(source.Transforms));
+        Add(
+            changes,
+            "transforms",
+            DescribeTransforms(target.Transforms),
+            DescribeTransforms(source.Transforms)
+        );
         Add(changes, "authorizationPolicy", target.AuthorizationPolicy, source.AuthorizationPolicy);
         Add(changes, "corsPolicy", target.CorsPolicy, source.CorsPolicy);
         Add(changes, "rateLimiterPolicy", target.RateLimiterPolicy, source.RateLimiterPolicy);
         Add(changes, "outputCachePolicy", target.OutputCachePolicy, source.OutputCachePolicy);
         Add(changes, "timeout", target.Timeout?.ToString(), source.Timeout?.ToString());
-        Add(changes, "maxRequestBodySize", target.MaxRequestBodySize?.ToString(), source.MaxRequestBodySize?.ToString());
+        Add(
+            changes,
+            "maxRequestBodySize",
+            target.MaxRequestBodySize?.ToString(),
+            source.MaxRequestBodySize?.ToString()
+        );
 
         return changes;
     }
@@ -173,24 +205,56 @@ public sealed class EnvironmentDiffService
         var changes = new List<FieldChange>();
 
         Add(changes, "loadBalancingPolicy", target.LoadBalancingPolicy, source.LoadBalancingPolicy);
-        Add(changes, "sessionAffinity", DescribeAffinity(target.SessionAffinity), DescribeAffinity(source.SessionAffinity));
-        Add(changes, "healthCheck",
-            target.HealthCheck?.Active?.Enabled == true || target.HealthCheck?.Passive?.Enabled == true ? "on" : "off",
-            source.HealthCheck?.Active?.Enabled == true || source.HealthCheck?.Passive?.Enabled == true ? "on" : "off");
+        Add(
+            changes,
+            "sessionAffinity",
+            DescribeAffinity(target.SessionAffinity),
+            DescribeAffinity(source.SessionAffinity)
+        );
+        Add(
+            changes,
+            "healthCheck",
+            target.HealthCheck?.Active?.Enabled == true
+            || target.HealthCheck?.Passive?.Enabled == true
+                ? "on"
+                : "off",
+            source.HealthCheck?.Active?.Enabled == true
+            || source.HealthCheck?.Passive?.Enabled == true
+                ? "on"
+                : "off"
+        );
 
         var sourceDestinations = source.Destinations ?? new Dictionary<string, DestinationConfig>();
         var targetDestinations = target.Destinations ?? new Dictionary<string, DestinationConfig>();
 
-        var added = sourceDestinations.Keys.Except(targetDestinations.Keys, StringComparer.OrdinalIgnoreCase).OrderBy(k => k).ToList();
-        var removed = targetDestinations.Keys.Except(sourceDestinations.Keys, StringComparer.OrdinalIgnoreCase).OrderBy(k => k).ToList();
+        var added = sourceDestinations
+            .Keys.Except(targetDestinations.Keys, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(k => k)
+            .ToList();
+        var removed = targetDestinations
+            .Keys.Except(sourceDestinations.Keys, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(k => k)
+            .ToList();
 
         var moved = new List<FieldChange>();
-        foreach (var name in sourceDestinations.Keys.Intersect(targetDestinations.Keys, StringComparer.OrdinalIgnoreCase))
+        foreach (
+            var name in sourceDestinations.Keys.Intersect(
+                targetDestinations.Keys,
+                StringComparer.OrdinalIgnoreCase
+            )
+        )
         {
             var before = targetDestinations[name].Address;
             var after = sourceDestinations[name].Address;
             if (!string.Equals(before, after, StringComparison.Ordinal))
-                moved.Add(new FieldChange { Field = name, Before = before, After = after });
+                moved.Add(
+                    new FieldChange
+                    {
+                        Field = name,
+                        Before = before,
+                        After = after,
+                    }
+                );
         }
 
         if (changes.Count == 0 && added.Count == 0 && removed.Count == 0 && moved.Count == 0)
@@ -203,14 +267,22 @@ public sealed class EnvironmentDiffService
             Changes = changes,
             DestinationsAdded = added,
             DestinationsRemoved = removed,
-            DestinationsChanged = moved
+            DestinationsChanged = moved,
         };
     }
 
     private static void Add(List<FieldChange> changes, string field, string? before, string? after)
     {
-        if (string.Equals(before, after, StringComparison.Ordinal)) return;
-        changes.Add(new FieldChange { Field = field, Before = before, After = after });
+        if (string.Equals(before, after, StringComparison.Ordinal))
+            return;
+        changes.Add(
+            new FieldChange
+            {
+                Field = field,
+                Before = before,
+                After = after,
+            }
+        );
     }
 
     private static string? Join(IReadOnlyList<string>? values) =>
@@ -223,15 +295,21 @@ public sealed class EnvironmentDiffService
     /// </summary>
     private static string DescribeAffinity(SessionAffinityConfig? affinity)
     {
-        if (affinity is null || affinity.Enabled != true) return "off";
+        if (affinity is null || affinity.Enabled != true)
+            return "off";
         return affinity.Policy?.ToString() ?? "enabled";
     }
 
-    private static string? DescribeTransforms(IReadOnlyList<IReadOnlyDictionary<string, string>>? transforms)
+    private static string? DescribeTransforms(
+        IReadOnlyList<IReadOnlyDictionary<string, string>>? transforms
+    )
     {
-        if (transforms is not { Count: > 0 }) return null;
+        if (transforms is not { Count: > 0 })
+            return null;
 
-        return string.Join("; ", transforms.Select(transform =>
-            string.Join(",", transform.Select(pair => pair.Key))));
+        return string.Join(
+            "; ",
+            transforms.Select(transform => string.Join(",", transform.Select(pair => pair.Key)))
+        );
     }
 }

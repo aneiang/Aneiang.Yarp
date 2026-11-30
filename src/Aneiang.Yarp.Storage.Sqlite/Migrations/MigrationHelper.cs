@@ -8,7 +8,12 @@ namespace Aneiang.Yarp.Storage.Sqlite.Migrations;
 internal static class MigrationHelper
 {
     internal static async Task<bool> ColumnExistsAsync(
-        SqliteConnection conn, SqliteTransaction transaction, string table, string column, CancellationToken ct)
+        SqliteConnection conn,
+        SqliteTransaction transaction,
+        string table,
+        string column,
+        CancellationToken ct
+    )
     {
         await using var cmd = conn.CreateCommand();
         cmd.Transaction = transaction;
@@ -19,13 +24,29 @@ internal static class MigrationHelper
     }
 
     internal static async Task AddColumnIfNotExistsAsync(
-        SqliteConnection conn, SqliteTransaction transaction, string table, string column, string definition, CancellationToken ct)
+        SqliteConnection conn,
+        SqliteTransaction transaction,
+        string table,
+        string column,
+        string definition,
+        CancellationToken ct
+    )
     {
         if (!await ColumnExistsAsync(conn, transaction, table, column, ct))
-            await ExecuteAsync(conn, transaction, $"ALTER TABLE {table} ADD COLUMN {column} {definition}", ct);
+            await ExecuteAsync(
+                conn,
+                transaction,
+                $"ALTER TABLE {table} ADD COLUMN {column} {definition}",
+                ct
+            );
     }
 
-    internal static async Task<int> ExecuteAsync(SqliteConnection conn, SqliteTransaction transaction, string sql, CancellationToken ct)
+    internal static async Task<int> ExecuteAsync(
+        SqliteConnection conn,
+        SqliteTransaction transaction,
+        string sql,
+        CancellationToken ct
+    )
     {
         await using var cmd = conn.CreateCommand();
         cmd.Transaction = transaction;
@@ -34,7 +55,11 @@ internal static class MigrationHelper
         return await cmd.ExecuteNonQueryAsync(ct);
     }
 
-    internal static async Task<int> ExecuteAsync(SqliteConnection conn, string sql, CancellationToken ct)
+    internal static async Task<int> ExecuteAsync(
+        SqliteConnection conn,
+        string sql,
+        CancellationToken ct
+    )
     {
         await using var cmd = conn.CreateCommand();
         cmd.CommandTimeout = 30;
@@ -42,7 +67,12 @@ internal static class MigrationHelper
         return await cmd.ExecuteNonQueryAsync(ct);
     }
 
-    internal static async Task<string?> ExecuteScalarStringAsync(SqliteConnection conn, SqliteTransaction transaction, string sql, CancellationToken ct)
+    internal static async Task<string?> ExecuteScalarStringAsync(
+        SqliteConnection conn,
+        SqliteTransaction transaction,
+        string sql,
+        CancellationToken ct
+    )
     {
         await using var cmd = conn.CreateCommand();
         cmd.Transaction = transaction;

@@ -37,7 +37,8 @@ public class ApiDocsController : Controller
     public ApiDocsController(
         IEnumerable<EndpointDataSource> endpointSources,
         IOptions<DashboardOptions> options,
-        ILogger<ApiDocsController> logger)
+        ILogger<ApiDocsController> logger
+    )
     {
         _endpointSources = endpointSources;
         _options = options.Value;
@@ -51,14 +52,20 @@ public class ApiDocsController : Controller
         try
         {
             var document = new OpenApiDocumentBuilder(_endpointSources, BuildOptions()).Build();
-            return Content(document.ToJsonString(new JsonSerializerOptions { WriteIndented = true }), "application/json");
+            return Content(
+                document.ToJsonString(new JsonSerializerOptions { WriteIndented = true }),
+                "application/json"
+            );
         }
         catch (Exception ex)
         {
             // A documentation endpoint that throws is worse than a missing one: the person opening it
             // is usually already trying to work out why an integration fails.
             _logger.LogError(ex, "Failed to build the OpenAPI document");
-            return StatusCode(500, new { code = 500, message = "Failed to build the OpenAPI document" });
+            return StatusCode(
+                500,
+                new { code = 500, message = "Failed to build the OpenAPI document" }
+            );
         }
     }
 
@@ -77,15 +84,18 @@ public class ApiDocsController : Controller
         var options = new OpenApiBuilderOptions
         {
             BasePath = "/" + DashboardPagesController.RoutePrefix,
-            ProductVersion = typeof(ApiDocsController).Assembly.GetName().Version?.ToString() ?? "2.3.0.40",
+            ProductVersion = typeof(ApiDocsController).Assembly.GetName().Version?.ToString()
+                ?? "2.3.0.40",
             ApiKeyHeaderName = _options.Auth.ApiKeyHeaderName,
-            DocumentationAssembly = typeof(ApiDocsController).Assembly
+            DocumentationAssembly = typeof(ApiDocsController).Assembly,
         };
 
         options.TagDescriptions["DashboardAuth"] = "登录、登出与两步验证。";
-        options.TagDescriptions["RouteConfig"] = "路由配置。写入前会做校验，指向不存在集群的路由会被拒绝。";
+        options.TagDescriptions["RouteConfig"] =
+            "路由配置。写入前会做校验，指向不存在集群的路由会被拒绝。";
         options.TagDescriptions["ClusterConfig"] = "集群与目标节点配置。";
-        options.TagDescriptions["ConfigState"] = "配置版本、预检与体检。写操作带 `X-Config-Version` 以防并发覆盖。";
+        options.TagDescriptions["ConfigState"] =
+            "配置版本、预检与体检。写操作带 `X-Config-Version` 以防并发覆盖。";
         options.TagDescriptions["ConfigHistory"] = "配置快照与回滚。";
         options.TagDescriptions["ProxyConfigErrors"] = "最近一次配置应用失败的原因。";
         options.TagDescriptions["PluginBindings"] = "路由/集群上的插件绑定。";
@@ -103,7 +113,8 @@ public class ApiDocsController : Controller
     private string ResolveLocale()
     {
         var cookie = Request.Cookies["dashboard_locale"];
-        if (!string.IsNullOrEmpty(cookie)) return cookie == "en-US" ? "en-US" : "zh-CN";
+        if (!string.IsNullOrEmpty(cookie))
+            return cookie == "en-US" ? "en-US" : "zh-CN";
         return _options.Locale == "en-US" ? "en-US" : "zh-CN";
     }
 }

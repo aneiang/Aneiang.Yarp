@@ -18,14 +18,17 @@ public class ConfigChangeAudit
     /// Gets or sets the target type.
     /// </summary>
     public string? TargetType { get; set; }
+
     /// <summary>
     /// Gets or sets the target uid.
     /// </summary>
     public string? TargetUid { get; set; }
+
     /// <summary>
     /// Gets or sets the target key snapshot.
     /// </summary>
     public string? TargetKeySnapshot { get; set; }
+
     /// <summary>
     /// Gets or sets the target display name snapshot.
     /// </summary>

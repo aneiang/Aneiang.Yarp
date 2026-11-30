@@ -21,8 +21,10 @@ public static unsafe class UnsafeOptimizations
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool Utf8Equals(ReadOnlySpan<byte> a, ReadOnlySpan<byte> b)
     {
-        if (a.Length != b.Length) return false;
-        if (a.Length == 0) return true;
+        if (a.Length != b.Length)
+            return false;
+        if (a.Length == 0)
+            return true;
 
         fixed (byte* pa = a)
         fixed (byte* pb = b)
@@ -104,7 +106,8 @@ public static unsafe class UnsafeOptimizations
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static uint FastHash(ReadOnlySpan<byte> data)
     {
-        if (data.Length == 0) return 2166136261;
+        if (data.Length == 0)
+            return 2166136261;
         fixed (byte* ptr = data)
         {
             return FastHash(ptr, data.Length);
@@ -119,7 +122,8 @@ public static unsafe class UnsafeOptimizations
     public static bool TryParseInt32(byte* start, int length, out int value)
     {
         value = 0;
-        if (length == 0) return false;
+        if (length == 0)
+            return false;
 
         bool negative = false;
         int i = 0;
@@ -159,11 +163,12 @@ public static unsafe class UnsafeOptimizations
     /// </summary>
     public static Span<byte> CopyUtf8String(ReadOnlySpan<char> source, Span<byte> destination)
     {
-        if (source.IsEmpty) return destination.Slice(0, 0);
+        if (source.IsEmpty)
+            return destination.Slice(0, 0);
 
         // Estimate UTF-8 length (worst case: 3 bytes per char)
         var maxByteCount = Encoding.UTF8.GetMaxByteCount(source.Length);
-        
+
         if (maxByteCount <= destination.Length)
         {
             var actualBytes = Encoding.UTF8.GetBytes(source, destination);
@@ -200,7 +205,8 @@ public static unsafe class UnsafeOptimizations
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static int NextPowerOf2(int value)
     {
-        if (value <= 1) return 2;
+        if (value <= 1)
+            return 2;
         value--;
         value |= value >> 1;
         value |= value >> 2;
@@ -263,7 +269,8 @@ public static unsafe class UnsafeOptimizations
 /// Prefetching and cache-line alignment for maximum throughput.
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]
-public unsafe struct CacheOptimizedRingBuffer<T> where T : unmanaged
+public unsafe struct CacheOptimizedRingBuffer<T>
+    where T : unmanaged
 {
     private readonly T* _buffer;
     private readonly int _capacity;
@@ -292,7 +299,8 @@ public unsafe struct CacheOptimizedRingBuffer<T> where T : unmanaged
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool TryEnqueue(in T item)
     {
-        if (IsFull) return false;
+        if (IsFull)
+            return false;
 
         var index = (int)(_head & _mask);
         _buffer[index] = item;
@@ -318,7 +326,8 @@ public unsafe struct CacheOptimizedRingBuffer<T> where T : unmanaged
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public T Peek()
     {
-        if (IsEmpty) throw new InvalidOperationException("Buffer empty");
+        if (IsEmpty)
+            throw new InvalidOperationException("Buffer empty");
         var index = (int)(_tail & _mask);
         return _buffer[index];
     }
@@ -349,10 +358,10 @@ internal static class BitManipulation
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static ulong PackInts(int a, int b, int c, int d)
     {
-        return ((ulong)(uint)a << 48) |
-               ((ulong)(uint)b << 32) |
-               ((ulong)(uint)c << 16) |
-               (ulong)(uint)d;
+        return ((ulong)(uint)a << 48)
+            | ((ulong)(uint)b << 32)
+            | ((ulong)(uint)c << 16)
+            | (ulong)(uint)d;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -376,7 +385,8 @@ internal static class BitManipulation
         }
 
         // Software fallback
-        if (value == 0) return 32;
+        if (value == 0)
+            return 32;
         int count = 0;
         while ((value & 0x80000000) == 0)
         {
@@ -431,4 +441,3 @@ internal static class BitManipulation
         return (int)(value & 0x7F);
     }
 }
-

@@ -12,7 +12,8 @@ public sealed record ConfigurationGuardIssue(
     string Severity,
     string Field,
     string Message,
-    string? Hint = null)
+    string? Hint = null
+)
 {
     /// <summary>Severity name used for blocking findings.</summary>
     public const string ErrorSeverity = "Error";
@@ -28,21 +29,35 @@ public sealed record ConfigurationGuardIssue(
 public sealed record ConfigurationGuardResult(
     bool Ok,
     IReadOnlyList<ConfigurationGuardIssue> Errors,
-    IReadOnlyList<ConfigurationGuardIssue> Warnings)
+    IReadOnlyList<ConfigurationGuardIssue> Warnings
+)
 {
     /// <summary>A pass with nothing to report.</summary>
-    public static readonly ConfigurationGuardResult Allowed =
-        new(true, Array.Empty<ConfigurationGuardIssue>(), Array.Empty<ConfigurationGuardIssue>());
+    public static readonly ConfigurationGuardResult Allowed = new(
+        true,
+        Array.Empty<ConfigurationGuardIssue>(),
+        Array.Empty<ConfigurationGuardIssue>()
+    );
 
     /// <summary>Splits a flat issue list into the blocking and non-blocking buckets.</summary>
     public static ConfigurationGuardResult From(IEnumerable<ConfigurationGuardIssue> issues)
     {
         var all = issues as IList<ConfigurationGuardIssue> ?? issues.ToList();
-        var errors = all
-            .Where(i => string.Equals(i.Severity, ConfigurationGuardIssue.ErrorSeverity, StringComparison.Ordinal))
+        var errors = all.Where(i =>
+                string.Equals(
+                    i.Severity,
+                    ConfigurationGuardIssue.ErrorSeverity,
+                    StringComparison.Ordinal
+                )
+            )
             .ToList();
-        var warnings = all
-            .Where(i => !string.Equals(i.Severity, ConfigurationGuardIssue.ErrorSeverity, StringComparison.Ordinal))
+        var warnings = all.Where(i =>
+                !string.Equals(
+                    i.Severity,
+                    ConfigurationGuardIssue.ErrorSeverity,
+                    StringComparison.Ordinal
+                )
+            )
             .ToList();
         return new ConfigurationGuardResult(errors.Count == 0, errors, warnings);
     }
@@ -68,12 +83,18 @@ public interface IConfigurationGuard
     /// </param>
     /// <param name="ct">Cancellation token.</param>
     Task<ConfigurationGuardResult> CheckRouteAsync(
-        RouteConfig route, bool clusterWillBeCreated, CancellationToken ct = default);
+        RouteConfig route,
+        bool clusterWillBeCreated,
+        CancellationToken ct = default
+    );
 
     /// <summary>Checks a single cluster in isolation.</summary>
     /// <param name="cluster">Cluster about to be written.</param>
     /// <param name="ct">Cancellation token.</param>
-    Task<ConfigurationGuardResult> CheckClusterAsync(ClusterConfig cluster, CancellationToken ct = default);
+    Task<ConfigurationGuardResult> CheckClusterAsync(
+        ClusterConfig cluster,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Checks a whole proposed configuration as one unit — the shape used by import and
@@ -85,7 +106,8 @@ public interface IConfigurationGuard
     Task<ConfigurationGuardResult> CheckBatchAsync(
         IReadOnlyList<RouteConfig> routes,
         IReadOnlyList<ClusterConfig> clusters,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>Cross-checks the configuration that is currently in effect.</summary>
     /// <param name="ct">Cancellation token.</param>
@@ -101,23 +123,27 @@ public sealed class PermissiveConfigurationGuard : IConfigurationGuard
 {
     /// <inheritdoc />
     public Task<ConfigurationGuardResult> CheckRouteAsync(
-        RouteConfig route, bool clusterWillBeCreated, CancellationToken ct = default)
-        => Task.FromResult(ConfigurationGuardResult.Allowed);
+        RouteConfig route,
+        bool clusterWillBeCreated,
+        CancellationToken ct = default
+    ) => Task.FromResult(ConfigurationGuardResult.Allowed);
 
     /// <inheritdoc />
-    public Task<ConfigurationGuardResult> CheckClusterAsync(ClusterConfig cluster, CancellationToken ct = default)
-        => Task.FromResult(ConfigurationGuardResult.Allowed);
+    public Task<ConfigurationGuardResult> CheckClusterAsync(
+        ClusterConfig cluster,
+        CancellationToken ct = default
+    ) => Task.FromResult(ConfigurationGuardResult.Allowed);
 
     /// <inheritdoc />
     public Task<ConfigurationGuardResult> CheckBatchAsync(
         IReadOnlyList<RouteConfig> routes,
         IReadOnlyList<ClusterConfig> clusters,
-        CancellationToken ct = default)
-        => Task.FromResult(ConfigurationGuardResult.Allowed);
+        CancellationToken ct = default
+    ) => Task.FromResult(ConfigurationGuardResult.Allowed);
 
     /// <inheritdoc />
-    public Task<ConfigurationGuardResult> CheckCurrentAsync(CancellationToken ct = default)
-        => Task.FromResult(ConfigurationGuardResult.Allowed);
+    public Task<ConfigurationGuardResult> CheckCurrentAsync(CancellationToken ct = default) =>
+        Task.FromResult(ConfigurationGuardResult.Allowed);
 }
 
 /// <summary>
@@ -154,22 +180,22 @@ public static class ConfigConcurrency
     /// </summary>
     /// <param name="expectedVersion">Version echoed by the caller, or <c>null</c>.</param>
     /// <param name="currentVersion">Version currently in effect.</param>
-    public static bool IsStale(long? expectedVersion, long currentVersion)
-        => expectedVersion is > 0 && expectedVersion.Value != currentVersion;
+    public static bool IsStale(long? expectedVersion, long currentVersion) =>
+        expectedVersion is > 0 && expectedVersion.Value != currentVersion;
 
     /// <summary>
     /// The canonical 409 body, so the dashboard, the CLI and the tests all read the same shape.
     /// </summary>
     /// <param name="expectedVersion">Version echoed by the caller.</param>
     /// <param name="currentVersion">Version currently in effect.</param>
-    public static object BuildConflictPayload(long expectedVersion, long currentVersion) => new
-    {
-        code = StatusCodes.Status409Conflict,
-        message =
-            $"Configuration was changed elsewhere (your version {expectedVersion}, current {currentVersion}). " +
-            "Reload and re-apply your change.",
-        currentVersion
-    };
+    public static object BuildConflictPayload(long expectedVersion, long currentVersion) =>
+        new
+        {
+            code = StatusCodes.Status409Conflict,
+            message = $"Configuration was changed elsewhere (your version {expectedVersion}, current {currentVersion}). "
+                + "Reload and re-apply your change.",
+            currentVersion,
+        };
 }
 
 /// <summary>
@@ -182,12 +208,18 @@ public static class ConfigurationGuardResultExtensions
     /// human message, and the full report rides along so a machine client can render it.
     /// </summary>
     /// <param name="result">Guard result to project.</param>
-    public static object ToErrorPayload(this ConfigurationGuardResult result) => new
-    {
-        code = StatusCodes.Status400BadRequest,
-        message = result.Errors.Count > 0
-            ? $"{result.Errors[0].Field}: {result.Errors[0].Message}"
-            : "Configuration validation failed",
-        validation = new { ok = result.Ok, errors = result.Errors, warnings = result.Warnings }
-    };
+    public static object ToErrorPayload(this ConfigurationGuardResult result) =>
+        new
+        {
+            code = StatusCodes.Status400BadRequest,
+            message = result.Errors.Count > 0
+                ? $"{result.Errors[0].Field}: {result.Errors[0].Message}"
+                : "Configuration validation failed",
+            validation = new
+            {
+                ok = result.Ok,
+                errors = result.Errors,
+                warnings = result.Warnings,
+            },
+        };
 }

@@ -18,7 +18,7 @@ public enum DeploymentMode
     ProxyOnly,
 
     /// <summary>Disable YARP proxy forwarding; only Dashboard UI/API is active.</summary>
-    DashboardOnly
+    DashboardOnly,
 }
 
 /// <summary>

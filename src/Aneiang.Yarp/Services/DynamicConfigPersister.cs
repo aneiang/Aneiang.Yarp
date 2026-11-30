@@ -19,7 +19,8 @@ internal class DynamicConfigPersister : IDynamicConfigPersister
     public DynamicConfigPersister(
         IRouteRepository routeRepo,
         IClusterRepository clusterRepo,
-        ILogger<DynamicConfigPersister> logger)
+        ILogger<DynamicConfigPersister> logger
+    )
     {
         _routeRepo = routeRepo;
         _clusterRepo = clusterRepo;
@@ -34,10 +35,7 @@ internal class DynamicConfigPersister : IDynamicConfigPersister
             var routeEntities = await _routeRepo.GetAllRoutesAsync();
             var clusterEntities = await _clusterRepo.GetAllClustersAsync();
 
-            var config = new GatewayDynamicConfig
-            {
-                Routes = routeEntities.ToRouteConfigs()
-            };
+            var config = new GatewayDynamicConfig { Routes = routeEntities.ToRouteConfigs() };
 
             foreach (var clusterEntity in clusterEntities)
             {
@@ -45,7 +43,7 @@ internal class DynamicConfigPersister : IDynamicConfigPersister
                 var destEntities = await _clusterRepo.GetDestinationsAsync(clusterEntity.ClusterId);
                 cluster.Config = cluster.Config with
                 {
-                    Destinations = destEntities.ToDestinations()
+                    Destinations = destEntities.ToDestinations(),
                 };
                 config.Clusters.Add(cluster);
             }
@@ -54,13 +52,20 @@ internal class DynamicConfigPersister : IDynamicConfigPersister
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Failed to load config from repository, starting with empty config");
+            _logger.LogWarning(
+                ex,
+                "Failed to load config from repository, starting with empty config"
+            );
             return new GatewayDynamicConfig();
         }
     }
 
     /// <inheritdoc />
-    public async Task SaveAsync(GatewayDynamicConfig config, string operationName, string? targetName = null)
+    public async Task SaveAsync(
+        GatewayDynamicConfig config,
+        string operationName,
+        string? targetName = null
+    )
     {
         try
         {
@@ -69,10 +74,12 @@ internal class DynamicConfigPersister : IDynamicConfigPersister
 
             var targetRouteIds = new HashSet<string>(
                 config.Routes.Select(r => r.Config.RouteId ?? string.Empty),
-                StringComparer.OrdinalIgnoreCase);
+                StringComparer.OrdinalIgnoreCase
+            );
             var targetClusterIds = new HashSet<string>(
                 config.Clusters.Select(c => c.Config.ClusterId ?? string.Empty),
-                StringComparer.OrdinalIgnoreCase);
+                StringComparer.OrdinalIgnoreCase
+            );
 
             // Clean up stale routes
             var existingRoutes = await _routeRepo.GetAllRoutesAsync();
@@ -123,28 +130,44 @@ internal class DynamicConfigPersister : IDynamicConfigPersister
                 operationName,
                 targetName ?? "n/a",
                 config.Routes.Count,
-                config.Clusters.Count);
+                config.Clusters.Count
+            );
             throw;
         }
     }
 
-    private async Task<bool> TryPersistIncrementalAsync(GatewayDynamicConfig config, string operationName, string? targetName)
+    private async Task<bool> TryPersistIncrementalAsync(
+        GatewayDynamicConfig config,
+        string operationName,
+        string? targetName
+    )
     {
-        if (string.IsNullOrWhiteSpace(targetName)) return false;
+        if (string.IsNullOrWhiteSpace(targetName))
+            return false;
 
         if (operationName is "AddOrUpdateRoute")
         {
             var route = config.Routes.FirstOrDefault(r =>
-                string.Equals(r.Config.RouteId, targetName, StringComparison.OrdinalIgnoreCase));
-            if (route == null) return false;
+                string.Equals(r.Config.RouteId, targetName, StringComparison.OrdinalIgnoreCase)
+            );
+            if (route == null)
+                return false;
 
             await _routeRepo.SaveRouteAsync(route.ToEntity());
 
             // When TryAddRoute creates an implicit cluster, persist it too.
-            if (operationName == "AddOrUpdateRoute" && !string.IsNullOrEmpty(route.Config.ClusterId))
+            if (
+                operationName == "AddOrUpdateRoute"
+                && !string.IsNullOrEmpty(route.Config.ClusterId)
+            )
             {
                 var cluster = config.Clusters.FirstOrDefault(c =>
-                    string.Equals(c.Config.ClusterId, route.Config.ClusterId, StringComparison.OrdinalIgnoreCase));
+                    string.Equals(
+                        c.Config.ClusterId,
+                        route.Config.ClusterId,
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                );
                 if (cluster != null)
                 {
                     var clusterId = cluster.Config.ClusterId ?? string.Empty;
@@ -153,18 +176,27 @@ internal class DynamicConfigPersister : IDynamicConfigPersister
                         clusterId,
                         DestinationsToDict(cluster.Config.Destinations)
                             .Select(d => d.ToEntity(clusterId))
-                            .ToList());
+                            .ToList()
+                    );
                 }
             }
 
             return true;
         }
 
-        if (operationName is "AddCluster" or "UpdateCluster" or "CreateCluster" or "UpdateClusterCircuitBreaker")
+        if (
+            operationName
+            is "AddCluster"
+                or "UpdateCluster"
+                or "CreateCluster"
+                or "UpdateClusterCircuitBreaker"
+        )
         {
             var cluster = config.Clusters.FirstOrDefault(c =>
-                string.Equals(c.Config.ClusterId, targetName, StringComparison.OrdinalIgnoreCase));
-            if (cluster == null) return false;
+                string.Equals(c.Config.ClusterId, targetName, StringComparison.OrdinalIgnoreCase)
+            );
+            if (cluster == null)
+                return false;
 
             var clusterId = cluster.Config.ClusterId ?? string.Empty;
             await _clusterRepo.SaveClusterAsync(cluster.ToEntity());
@@ -172,15 +204,18 @@ internal class DynamicConfigPersister : IDynamicConfigPersister
                 clusterId,
                 DestinationsToDict(cluster.Config.Destinations)
                     .Select(d => d.ToEntity(clusterId))
-                    .ToList());
+                    .ToList()
+            );
             return true;
         }
 
         return false;
     }
 
-    private static Dictionary<string, DestinationConfig> DestinationsToDict(IReadOnlyDictionary<string, DestinationConfig>? dests)
-        => dests is { Count: > 0 }
+    private static Dictionary<string, DestinationConfig> DestinationsToDict(
+        IReadOnlyDictionary<string, DestinationConfig>? dests
+    ) =>
+        dests is { Count: > 0 }
             ? new Dictionary<string, DestinationConfig>(dests)
             : new Dictionary<string, DestinationConfig>();
 }

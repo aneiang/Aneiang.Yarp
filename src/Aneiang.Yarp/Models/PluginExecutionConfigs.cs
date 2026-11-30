@@ -139,7 +139,7 @@ public sealed record CompressionExecutionConfig
         "application/xml",
         "text/xml",
         "application/javascript",
-        "image/svg+xml"
+        "image/svg+xml",
     ];
 }
 

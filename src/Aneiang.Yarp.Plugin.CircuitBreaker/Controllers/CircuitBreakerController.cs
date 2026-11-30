@@ -9,7 +9,8 @@ namespace Aneiang.Yarp.Plugins.CircuitBreaker.Controllers;
 [Route("api/circuit-breaker")]
 public sealed class CircuitBreakerController(
     ICircuitStateStore stateStore,
-    GatewayPluginExecutionPlanProvider planProvider) : ControllerBase
+    GatewayPluginExecutionPlanProvider planProvider
+) : ControllerBase
 {
     [HttpGet("status")]
     public IActionResult GetStates()

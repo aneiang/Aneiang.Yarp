@@ -10,8 +10,15 @@ internal sealed class Migration016_WebhookDeliveryRecords : ISchemaMigration
     public string Id => "016_webhook_delivery_records";
     public string Description => "Create webhook delivery records table for notification history";
 
-    public Task UpAsync(SqliteConnection conn, SqliteTransaction transaction, CancellationToken ct)
-        => ExecuteAsync(conn, transaction, """
+    public Task UpAsync(
+        SqliteConnection conn,
+        SqliteTransaction transaction,
+        CancellationToken ct
+    ) =>
+        ExecuteAsync(
+            conn,
+            transaction,
+            """
             CREATE TABLE IF NOT EXISTS webhook_delivery_records (
                 Id             INTEGER PRIMARY KEY AUTOINCREMENT,
                 Platform       TEXT NOT NULL,
@@ -25,5 +32,7 @@ internal sealed class Migration016_WebhookDeliveryRecords : ISchemaMigration
             );
             CREATE INDEX IF NOT EXISTS idx_webhook_delivery_created
                 ON webhook_delivery_records (Id DESC);
-            """, ct);
+            """,
+            ct
+        );
 }

@@ -21,9 +21,7 @@ public sealed class NotificationDispatcher : BackgroundService
     private readonly object _cooldownLock = new();
     private readonly Dictionary<string, DateTimeOffset> _cooldownUntil = new();
 
-    public NotificationDispatcher(
-        IServiceProvider services,
-        ILogger<NotificationDispatcher> logger)
+    public NotificationDispatcher(IServiceProvider services, ILogger<NotificationDispatcher> logger)
     {
         _services = services;
         _logger = logger;
@@ -31,29 +29,39 @@ public sealed class NotificationDispatcher : BackgroundService
             new BoundedChannelOptions(1000)
             {
                 FullMode = BoundedChannelFullMode.DropOldest,
-                SingleReader = true
-            });
+                SingleReader = true,
+            }
+        );
     }
 
     /// <summary>Enqueue a config-change notification (fire-and-forget).</summary>
-    public void EnqueueConfigChange(string eventType, string? target, string? operatorName)
-        => Enqueue(new WebhookNotificationMessage
-        {
-            EventType = eventType,
-            Target = target,
-            Operator = operatorName,
-            Severity = "Info"
-        });
+    public void EnqueueConfigChange(string eventType, string? target, string? operatorName) =>
+        Enqueue(
+            new WebhookNotificationMessage
+            {
+                EventType = eventType,
+                Target = target,
+                Operator = operatorName,
+                Severity = "Info",
+            }
+        );
 
     /// <summary>Enqueue a gateway alert notification (fire-and-forget).</summary>
-    public void EnqueueAlert(string alertType, string? target, string message, string severity = "Warning")
-        => Enqueue(new WebhookNotificationMessage
-        {
-            EventType = alertType,
-            Target = target,
-            Detail = message,
-            Severity = severity
-        });
+    public void EnqueueAlert(
+        string alertType,
+        string? target,
+        string message,
+        string severity = "Warning"
+    ) =>
+        Enqueue(
+            new WebhookNotificationMessage
+            {
+                EventType = alertType,
+                Target = target,
+                Detail = message,
+                Severity = severity,
+            }
+        );
 
     /// <summary>Reset all cooldowns so suppressed events deliver again immediately.</summary>
     public void ClearCooldown()
@@ -67,14 +75,23 @@ public sealed class NotificationDispatcher : BackgroundService
     private void Enqueue(WebhookNotificationMessage message)
     {
         if (!_queue.Writer.TryWrite(message))
-            _logger.LogWarning("Notification queue is full - dropped {EventType} event", message.EventType);
+            _logger.LogWarning(
+                "Notification queue is full - dropped {EventType} event",
+                message.EventType
+            );
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         // Give the host time to finish initializing before draining the queue.
-        try { await Task.Delay(TimeSpan.FromSeconds(3), stoppingToken); }
-        catch (OperationCanceledException) { return; }
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(3), stoppingToken);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
 
         _logger.LogDebug("NotificationDispatcher started");
 
@@ -90,7 +107,11 @@ public sealed class NotificationDispatcher : BackgroundService
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "Failed to dispatch webhook notification {EventType}", message.EventType);
+                _logger.LogWarning(
+                    ex,
+                    "Failed to dispatch webhook notification {EventType}",
+                    message.EventType
+                );
             }
         }
     }
@@ -110,11 +131,16 @@ public sealed class NotificationDispatcher : BackgroundService
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Failed to load webhook settings for {EventType}", message.EventType);
+            _logger.LogWarning(
+                ex,
+                "Failed to load webhook settings for {EventType}",
+                message.EventType
+            );
             return;
         }
 
-        if (settings.Platforms.Count == 0) return;
+        if (settings.Platforms.Count == 0)
+            return;
 
         // Route: platforms with an explicit subscription list only receive their
         // subscribed events; platforms without one fall back to the global list.
@@ -123,13 +149,17 @@ public sealed class NotificationDispatcher : BackgroundService
         {
             var subscribed = settings.PlatformEvents.TryGetValue(platform, out var events)
                 ? events.Contains(message.EventType, StringComparer.OrdinalIgnoreCase)
-                : settings.EnabledEvents.Contains(message.EventType, StringComparer.OrdinalIgnoreCase);
+                : settings.EnabledEvents.Contains(
+                    message.EventType,
+                    StringComparer.OrdinalIgnoreCase
+                );
 
             if (subscribed)
                 platforms.Add(platform);
         }
 
-        if (platforms.Count == 0) return;
+        if (platforms.Count == 0)
+            return;
 
         // Cooldown dedup per (platform, event, target).
         var cooldown = TimeSpan.FromSeconds(Math.Clamp(settings.CooldownSeconds, 0, 3600));
@@ -153,7 +183,10 @@ public sealed class NotificationDispatcher : BackgroundService
 
             if (platforms.Count == 0)
             {
-                _logger.LogDebug("Notification {EventType} suppressed by cooldown", message.EventType);
+                _logger.LogDebug(
+                    "Notification {EventType} suppressed by cooldown",
+                    message.EventType
+                );
                 return;
             }
         }
@@ -163,7 +196,10 @@ public sealed class NotificationDispatcher : BackgroundService
         {
             _logger.LogWarning(
                 "Webhook notification {EventType} partially failed: {Succeeded}/{Total} delivered",
-                message.EventType, report.Succeeded, report.Total);
+                message.EventType,
+                report.Succeeded,
+                report.Total
+            );
         }
     }
 }

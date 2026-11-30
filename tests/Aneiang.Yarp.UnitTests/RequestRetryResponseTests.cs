@@ -40,9 +40,11 @@ public class RequestRetryResponseTests
         await middleware.InvokeAsync(context);
 
         Assert.Equal(3, next.Attempts);
-        Assert.True(probe.HeaderPresentOnFirstByte,
-            "X-Retry-Count must be set before the buffered response is copied: after the copy starts, " +
-            "headers are read-only and setting it throws.");
+        Assert.True(
+            probe.HeaderPresentOnFirstByte,
+            "X-Retry-Count must be set before the buffered response is copied: after the copy starts, "
+                + "headers are read-only and setting it throws."
+        );
         Assert.Equal("2", context.Response.Headers["X-Retry-Count"].ToString());
     }
 
@@ -59,21 +61,34 @@ public class RequestRetryResponseTests
         Assert.Equal(503, context.Response.StatusCode);
     }
 
-    private static (RequestRetryMiddleware Middleware, HeaderProbeStream Probe, HttpContext Context, CountingNext Next) Create(
-        int maxRetries)
+    private static (
+        RequestRetryMiddleware Middleware,
+        HeaderProbeStream Probe,
+        HttpContext Context,
+        CountingNext Next
+    ) Create(int maxRetries)
     {
-        var routePlugins = ImmutableDictionary<string, ImmutableArray<PluginBindingSnapshot>>.Empty.Add(
+        var routePlugins = ImmutableDictionary<
+            string,
+            ImmutableArray<PluginBindingSnapshot>
+        >.Empty.Add(
             RouteId,
-            [new PluginBindingSnapshot(
-                "b1",
-                "request-retry",
-                PluginBindingScope.Route,
-                RouteId,
-                $$"""
-                {"enabled":true,"maxRetries":{{maxRetries}},"backoffBaseMs":1,"backoffJitterMs":0,
-                 "timeoutSeconds":30,"retryOnStatusCodes":[503]}
-                """,
-                1, 1, 0)]);
+            [
+                new PluginBindingSnapshot(
+                    "b1",
+                    "request-retry",
+                    PluginBindingScope.Route,
+                    RouteId,
+                    $$"""
+                    {"enabled":true,"maxRetries":{{maxRetries}},"backoffBaseMs":1,"backoffJitterMs":0,
+                     "timeoutSeconds":30,"retryOnStatusCodes":[503]}
+                    """,
+                    1,
+                    1,
+                    0
+                ),
+            ]
+        );
 
         var snapshot = GatewaySnapshot.Empty with
         {
@@ -84,15 +99,16 @@ public class RequestRetryResponseTests
                 {
                     RouteId = RouteId,
                     ClusterId = "c1",
-                    Match = new RouteMatch { Path = "/{**catchAll}" }
-                }
+                    Match = new RouteMatch { Path = "/{**catchAll}" },
+                },
             ],
-            RoutePlugins = routePlugins
+            RoutePlugins = routePlugins,
         };
 
         var plans = new GatewayPluginExecutionPlanProvider(
             new FakePublisher(snapshot),
-            NullLogger<GatewayPluginExecutionPlanProvider>.Instance);
+            NullLogger<GatewayPluginExecutionPlanProvider>.Instance
+        );
 
         var context = new DefaultHttpContext();
         context.Features.Set<IReverseProxyFeature>(new FakeReverseProxyFeature(RouteId));
@@ -115,7 +131,8 @@ public class RequestRetryResponseTests
             new RecyclableMemoryStreamManager(),
             new UnusedCircuitStore(),
             new SingleDestinationCoordinator(),
-            plans);
+            plans
+        );
 
         return (middleware, probe, context, next);
     }
@@ -167,7 +184,8 @@ public class RequestRetryResponseTests
 
         public override void Flush() => _inner.Flush();
 
-        public override int Read(byte[] buffer, int offset, int count) => _inner.Read(buffer, offset, count);
+        public override int Read(byte[] buffer, int offset, int count) =>
+            _inner.Read(buffer, offset, count);
 
         public override long Seek(long offset, SeekOrigin origin) => _inner.Seek(offset, origin);
 
@@ -185,13 +203,21 @@ public class RequestRetryResponseTests
             _inner.Write(buffer);
         }
 
-        public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+        public override Task WriteAsync(
+            byte[] buffer,
+            int offset,
+            int count,
+            CancellationToken cancellationToken
+        )
         {
             Capture();
             return _inner.WriteAsync(buffer, offset, count, cancellationToken);
         }
 
-        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+        public override ValueTask WriteAsync(
+            ReadOnlyMemory<byte> buffer,
+            CancellationToken cancellationToken = default
+        )
         {
             Capture();
             return _inner.WriteAsync(buffer, cancellationToken);
@@ -208,8 +234,10 @@ public class RequestRetryResponseTests
     private sealed class SingleDestinationCoordinator : IDestinationCandidateCoordinator
     {
         public ValueTask<IReadOnlyList<DestinationState>> ApplyAsync(
-            HttpContext context, bool excludeAttempted, CancellationToken cancellationToken = default)
-            => ValueTask.FromResult<IReadOnlyList<DestinationState>>([new DestinationState("d1")]);
+            HttpContext context,
+            bool excludeAttempted,
+            CancellationToken cancellationToken = default
+        ) => ValueTask.FromResult<IReadOnlyList<DestinationState>>([new DestinationState("d1")]);
 
         public void MarkAttempted(HttpContext context, DestinationState? destination) { }
     }
@@ -219,31 +247,56 @@ public class RequestRetryResponseTests
     {
         public int Count => 0;
 
-        public CircuitState GetOrAdd(string key, Func<string, CircuitState> factory) => throw new NotSupportedException();
+        public CircuitState GetOrAdd(string key, Func<string, CircuitState> factory) =>
+            throw new NotSupportedException();
 
-        public bool TryGet(string key, out CircuitState? state) => throw new NotSupportedException();
+        public bool TryGet(string key, out CircuitState? state) =>
+            throw new NotSupportedException();
 
         public bool ContainsKey(string key) => throw new NotSupportedException();
 
-        public IReadOnlyList<KeyValuePair<string, CircuitState>> GetAll() => throw new NotSupportedException();
+        public IReadOnlyList<KeyValuePair<string, CircuitState>> GetAll() =>
+            throw new NotSupportedException();
 
         public bool TryRemove(string key) => throw new NotSupportedException();
 
-        public void RemoveForCluster(string clusterId, string? clusterUid) => throw new NotSupportedException();
+        public void RemoveForCluster(string clusterId, string? clusterUid) =>
+            throw new NotSupportedException();
 
         public void ResetAll() => throw new NotSupportedException();
 
-        public void RenameClusterKey(string oldClusterId, string newClusterId) => throw new NotSupportedException();
+        public void RenameClusterKey(string oldClusterId, string newClusterId) =>
+            throw new NotSupportedException();
 
-        public void EnsureCircuitExists(string clusterId, CircuitBreakerConfig cbConfig, string? clusterUid) => throw new NotSupportedException();
+        public void EnsureCircuitExists(
+            string clusterId,
+            CircuitBreakerConfig cbConfig,
+            string? clusterUid
+        ) => throw new NotSupportedException();
 
-        public bool IsCircuitOpen(string clusterId, string? destinationId = null, string? clusterUid = null) => false;
+        public bool IsCircuitOpen(
+            string clusterId,
+            string? destinationId = null,
+            string? clusterUid = null
+        ) => false;
 
-        public bool TryAcquire(string clusterId, string destinationId, string? clusterUid = null, CircuitBreakerConfig? config = null) => true;
+        public bool TryAcquire(
+            string clusterId,
+            string destinationId,
+            string? clusterUid = null,
+            CircuitBreakerConfig? config = null
+        ) => true;
 
-        public void RecordOutcome(string clusterId, string destinationId, bool failed, string? clusterUid = null, CircuitBreakerConfig? config = null) { }
+        public void RecordOutcome(
+            string clusterId,
+            string destinationId,
+            bool failed,
+            string? clusterUid = null,
+            CircuitBreakerConfig? config = null
+        ) { }
 
-        public IReadOnlyList<CircuitStateInfo> GetAllStateInfos() => throw new NotSupportedException();
+        public IReadOnlyList<CircuitStateInfo> GetAllStateInfos() =>
+            throw new NotSupportedException();
 
         public void CleanupStale(TimeSpan threshold) => throw new NotSupportedException();
     }
@@ -260,21 +313,30 @@ public class RequestRetryResponseTests
 
         public bool IsPluginEnabled(string pluginId) => true;
 
-        public Aneiang.Yarp.Plugins.PluginStateChangeResult ValidatePluginStateChange(string pluginId, bool enabled)
-            => Aneiang.Yarp.Plugins.PluginStateChangeResult.Success;
+        public Aneiang.Yarp.Plugins.PluginStateChangeResult ValidatePluginStateChange(
+            string pluginId,
+            bool enabled
+        ) => Aneiang.Yarp.Plugins.PluginStateChangeResult.Success;
 
-        public Aneiang.Yarp.Plugins.PluginStateChangeResult SetPluginEnabled(string pluginId, bool enabled)
-            => Aneiang.Yarp.Plugins.PluginStateChangeResult.Success;
+        public Aneiang.Yarp.Plugins.PluginStateChangeResult SetPluginEnabled(
+            string pluginId,
+            bool enabled
+        ) => Aneiang.Yarp.Plugins.PluginStateChangeResult.Success;
 
         public IReadOnlyList<Aneiang.Yarp.Plugins.PluginRuntimeState> GetPluginStates() => [];
 
         public void SaveState() { }
 
-        public Aneiang.Yarp.Plugins.PluginStateChangeResult InstallPlugin(string sourceDirectory) => throw new NotSupportedException();
+        public Aneiang.Yarp.Plugins.PluginStateChangeResult InstallPlugin(string sourceDirectory) =>
+            throw new NotSupportedException();
 
-        public Aneiang.Yarp.Plugins.PluginStateChangeResult UninstallPlugin(string pluginId) => throw new NotSupportedException();
+        public Aneiang.Yarp.Plugins.PluginStateChangeResult UninstallPlugin(string pluginId) =>
+            throw new NotSupportedException();
 
-        public Aneiang.Yarp.Plugins.PluginStateChangeResult UpgradePlugin(string pluginId, string sourceDirectory) => throw new NotSupportedException();
+        public Aneiang.Yarp.Plugins.PluginStateChangeResult UpgradePlugin(
+            string pluginId,
+            string sourceDirectory
+        ) => throw new NotSupportedException();
     }
 
     private sealed class FakePublisher(GatewaySnapshot snapshot) : IGatewaySnapshotPublisher

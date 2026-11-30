@@ -1,11 +1,11 @@
+using System.Threading.Channels;
 using Aneiang.Yarp.Infrastructure.Middleware;
-using Aneiang.Yarp.Plugins;
 using Aneiang.Yarp.Plugin.ProxyLog.Models;
+using Aneiang.Yarp.Plugins;
 using Aneiang.Yarp.Storage;
 using Aneiang.Yarp.Storage.Entities;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using System.Threading.Channels;
 
 namespace Aneiang.Yarp.Plugin.ProxyLog.Services;
 
@@ -15,7 +15,7 @@ namespace Aneiang.Yarp.Plugin.ProxyLog.Services;
 /// </summary>
 /// <remarks>
 /// Flow: ProxyLogStore.Add() → bounded Channel → AsyncLogPersistenceService → SqliteProxyLogWriter → SQLite
-/// 
+///
 /// Features:
 /// - Batch writes: accumulates up to 100 entries or flushes every 500ms
 /// - Hourly cleanup: deletes expired meta/body rows + WAL checkpoint
@@ -48,7 +48,8 @@ public sealed class AsyncLogPersistenceService : IProxyLogPersistenceService, IP
         SqliteProxyLogWriter writer,
         ProxyLogRuntimeSettings runtimeSettings,
         IGatewayPluginManager pluginManager,
-        ILogger<AsyncLogPersistenceService> logger)
+        ILogger<AsyncLogPersistenceService> logger
+    )
     {
         _logStore = logStore;
         _writer = writer;
@@ -65,10 +66,15 @@ public sealed class AsyncLogPersistenceService : IProxyLogPersistenceService, IP
 
     public ValueTask StartResourceAsync(CancellationToken cancellationToken)
     {
-        if (_consumeTask is { IsCompleted: false }) return ValueTask.CompletedTask;
+        if (_consumeTask is { IsCompleted: false })
+            return ValueTask.CompletedTask;
         var settings = _runtimeSettings.Current;
-        _logger.LogInformation("AsyncLogPersistenceService starting: enabled={Enabled}, meta={MetaDays}d, body={BodyDays}d",
-            settings.PersistenceEnabled, settings.MetaRetentionDays, settings.BodyRetentionDays);
+        _logger.LogInformation(
+            "AsyncLogPersistenceService starting: enabled={Enabled}, meta={MetaDays}d, body={BodyDays}d",
+            settings.PersistenceEnabled,
+            settings.MetaRetentionDays,
+            settings.BodyRetentionDays
+        );
         _lastError = null;
         _startedAt = DateTimeOffset.UtcNow;
         _cts = new CancellationTokenSource();
@@ -78,9 +84,13 @@ public sealed class AsyncLogPersistenceService : IProxyLogPersistenceService, IP
 
     public async ValueTask StopResourceAsync(CancellationToken cancellationToken)
     {
-        if (_consumeTask is null) return;
+        if (_consumeTask is null)
+            return;
         _cts?.Cancel();
-        try { await _consumeTask.WaitAsync(cancellationToken); }
+        try
+        {
+            await _consumeTask.WaitAsync(cancellationToken);
+        }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { }
         catch (Exception ex)
         {
@@ -92,22 +102,40 @@ public sealed class AsyncLogPersistenceService : IProxyLogPersistenceService, IP
         _cts = null;
         _consumeTask = null;
         _stoppedAt = DateTimeOffset.UtcNow;
-        _logger.LogInformation("AsyncLogPersistenceService stopped. Written: {WrittenCount}, Dropped: {DroppedCount}", WrittenCount, DroppedCount);
+        _logger.LogInformation(
+            "AsyncLogPersistenceService stopped. Written: {WrittenCount}, Dropped: {DroppedCount}",
+            WrittenCount,
+            DroppedCount
+        );
     }
 
-    public ValueTask<PluginRuntimeResourceSnapshot> CheckHealthAsync(CancellationToken cancellationToken = default)
+    public ValueTask<PluginRuntimeResourceSnapshot> CheckHealthAsync(
+        CancellationToken cancellationToken = default
+    )
     {
         var running = _consumeTask is { IsCompleted: false };
-        var health = _lastError is not null ? PluginResourceHealthStatus.Faulted :
-            running ? PluginResourceHealthStatus.Healthy : PluginResourceHealthStatus.Stopped;
-        return ValueTask.FromResult(new PluginRuntimeResourceSnapshot(ResourceId, ResourceType, running, health,
-            _startedAt, _stoppedAt, _lastError?.Message, new Dictionary<string, long>
-            {
-                ["writtenEntries"] = WrittenCount,
-                ["droppedEntries"] = DroppedCount,
-                ["failures"] = Interlocked.Read(ref _failureCount),
-                ["memoryBytes"] = _logStore.GetEstimatedMemoryBytes()
-            }));
+        var health =
+            _lastError is not null ? PluginResourceHealthStatus.Faulted
+            : running ? PluginResourceHealthStatus.Healthy
+            : PluginResourceHealthStatus.Stopped;
+        return ValueTask.FromResult(
+            new PluginRuntimeResourceSnapshot(
+                ResourceId,
+                ResourceType,
+                running,
+                health,
+                _startedAt,
+                _stoppedAt,
+                _lastError?.Message,
+                new Dictionary<string, long>
+                {
+                    ["writtenEntries"] = WrittenCount,
+                    ["droppedEntries"] = DroppedCount,
+                    ["failures"] = Interlocked.Read(ref _failureCount),
+                    ["memoryBytes"] = _logStore.GetEstimatedMemoryBytes(),
+                }
+            )
+        );
     }
 
     private async Task ConsumeLoopAsync(CancellationToken ct)
@@ -150,7 +178,11 @@ public sealed class AsyncLogPersistenceService : IProxyLogPersistenceService, IP
                 if (DateTime.Now - _lastCleanup > TimeSpan.FromHours(1))
                 {
                     var settings = _runtimeSettings.Current;
-                    await _writer.CleanupAsync(settings.MetaRetentionDays, settings.BodyRetentionDays, ct);
+                    await _writer.CleanupAsync(
+                        settings.MetaRetentionDays,
+                        settings.BodyRetentionDays,
+                        ct
+                    );
                     _lastCleanup = DateTime.Now;
                 }
             }
@@ -193,16 +225,21 @@ public sealed class AsyncLogPersistenceService : IProxyLogPersistenceService, IP
             }
             catch (Exception ex) when (attempt < 3)
             {
-                _logger.LogWarning(ex,
+                _logger.LogWarning(
+                    ex,
                     "Failed to write {Count} entries to SQLite (attempt {Attempt}/3)",
-                    batch.Count, attempt);
+                    batch.Count,
+                    attempt
+                );
                 await Task.Delay(TimeSpan.FromMilliseconds(100 * attempt), ct);
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex,
+                _logger.LogError(
+                    ex,
                     "Failed to write {Count} entries to SQLite after 3 attempts; batch dropped",
-                    batch.Count);
+                    batch.Count
+                );
             }
         }
     }

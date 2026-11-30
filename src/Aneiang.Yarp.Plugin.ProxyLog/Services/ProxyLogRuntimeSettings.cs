@@ -14,7 +14,8 @@ public sealed record ProxyLogRuntimeSnapshot(
     bool SamplingEnabled,
     double SamplingRate,
     bool ErrorsOnly,
-    int MinLogLevelNumeric);
+    int MinLogLevelNumeric
+);
 
 public sealed class ProxyLogRuntimeSettings
 {
@@ -45,25 +46,28 @@ public sealed class ProxyLogRuntimeSettings
         Volatile.Write(ref _current, updater(current));
     }
 
-    private static ProxyLogRuntimeSnapshot FromOptions(ProxyLogPluginOptions options) => new(
-        options.LogPersistenceEnabled,
-        options.LogMetaRetentionDays,
-        options.LogBodyRetentionDays,
-        options.EnableProxyRequestBodyCapture,
-        options.EnableProxyResponseBodyCapture,
-        options.LogMaxBodyLength,
-        options.LogMaxBodyBufferBytes,
-        options.EnableLogSampling,
-        options.LogSamplingRate,
-        options.LogErrorsOnly,
-        ParseLogLevel(options.MinLogLevel));
+    private static ProxyLogRuntimeSnapshot FromOptions(ProxyLogPluginOptions options) =>
+        new(
+            options.LogPersistenceEnabled,
+            options.LogMetaRetentionDays,
+            options.LogBodyRetentionDays,
+            options.EnableProxyRequestBodyCapture,
+            options.EnableProxyResponseBodyCapture,
+            options.LogMaxBodyLength,
+            options.LogMaxBodyBufferBytes,
+            options.EnableLogSampling,
+            options.LogSamplingRate,
+            options.LogErrorsOnly,
+            ParseLogLevel(options.MinLogLevel)
+        );
 
-    private static int ParseLogLevel(string? level) => level switch
-    {
-        "Critical" => 4,
-        "Error" => 3,
-        "Warning" => 2,
-        "Information" => 1,
-        _ => 0
-    };
+    private static int ParseLogLevel(string? level) =>
+        level switch
+        {
+            "Critical" => 4,
+            "Error" => 3,
+            "Warning" => 2,
+            "Information" => 1,
+            _ => 0,
+        };
 }

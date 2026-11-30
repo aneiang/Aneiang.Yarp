@@ -3,10 +3,10 @@ using System.Runtime.Loader;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using Aneiang.Yarp.Plugins;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Aneiang.Yarp.Plugins;
 
 namespace Aneiang.Yarp.Dashboard.Infrastructure.Plugin;
 
@@ -17,7 +17,8 @@ public sealed record ExternalPluginRegistration(
     ExternalPluginRegistrationStatus Status,
     string? Error = null,
     bool IsCollectible = false,
-    bool? IsLoadContextAlive = null);
+    bool? IsLoadContextAlive = null
+);
 
 /// <summary>Discovers plugin.json files without loading plugin assemblies and activates enabled plugins in collectible contexts.</summary>
 public sealed class ExternalGatewayPluginHost : IDisposable
@@ -27,34 +28,47 @@ public sealed class ExternalGatewayPluginHost : IDisposable
     /// this an <c>"id": "../../../app"</c> manifest installs outside the plugin root — and the
     /// installer deletes the target directory before copying into it.
     /// </summary>
-    private static readonly Regex PluginIdPattern =
-        new("^[a-z0-9][a-z0-9._-]{0,63}$", RegexOptions.CultureInvariant);
+    private static readonly Regex PluginIdPattern = new(
+        "^[a-z0-9][a-z0-9._-]{0,63}$",
+        RegexOptions.CultureInvariant
+    );
 
-    private static readonly StringComparison PathComparison =
-        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+    private static readonly StringComparison PathComparison = OperatingSystem.IsWindows()
+        ? StringComparison.OrdinalIgnoreCase
+        : StringComparison.Ordinal;
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
         PropertyNameCaseInsensitive = true,
-        Converters = { new JsonStringEnumConverter() }
+        Converters = { new JsonStringEnumConverter() },
     };
 
     private readonly ILogger<ExternalGatewayPluginHost> _logger;
     private readonly string _pluginRoot;
-    private readonly Dictionary<string, ExternalPluginRegistration> _registrations = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, LoadedExternalPlugin> _loaded = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, WeakReference> _unloadingContexts = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, ExternalPluginRegistration> _registrations = new(
+        StringComparer.OrdinalIgnoreCase
+    );
+    private readonly Dictionary<string, LoadedExternalPlugin> _loaded = new(
+        StringComparer.OrdinalIgnoreCase
+    );
+    private readonly Dictionary<string, WeakReference> _unloadingContexts = new(
+        StringComparer.OrdinalIgnoreCase
+    );
 
     public ExternalGatewayPluginHost(
         IHostEnvironment environment,
         IConfiguration configuration,
-        ILogger<ExternalGatewayPluginHost> logger)
+        ILogger<ExternalGatewayPluginHost> logger
+    )
     {
         _logger = logger;
         var configuredRoot = configuration["Gateway:Dashboard:PluginDirectory"];
-        _pluginRoot = Path.GetFullPath(string.IsNullOrWhiteSpace(configuredRoot)
-            ? Path.Combine(environment.ContentRootPath, "plugins")
-            : Path.IsPathRooted(configuredRoot) ? configuredRoot : Path.Combine(environment.ContentRootPath, configuredRoot));
+        _pluginRoot = Path.GetFullPath(
+            string.IsNullOrWhiteSpace(configuredRoot)
+                ? Path.Combine(environment.ContentRootPath, "plugins")
+            : Path.IsPathRooted(configuredRoot) ? configuredRoot
+            : Path.Combine(environment.ContentRootPath, configuredRoot)
+        );
 
         Discover();
     }
@@ -64,17 +78,23 @@ public sealed class ExternalGatewayPluginHost : IDisposable
         get
         {
             RefreshUnloadStatuses();
-            return _registrations.Values.OrderBy(x => x.Manifest.Order).ThenBy(x => x.Manifest.Id, StringComparer.OrdinalIgnoreCase).ToList();
+            return _registrations
+                .Values.OrderBy(x => x.Manifest.Order)
+                .ThenBy(x => x.Manifest.Id, StringComparer.OrdinalIgnoreCase)
+                .ToList();
         }
     }
 
-    public IReadOnlyList<PluginManifest> Manifests => Registrations.Select(x => x.Manifest).ToList();
+    public IReadOnlyList<PluginManifest> Manifests =>
+        Registrations.Select(x => x.Manifest).ToList();
 
-    public IReadOnlyList<IGatewayPlugin> LoadedPlugins => _loaded.Values.Select(x => x.Plugin).ToList();
+    public IReadOnlyList<IGatewayPlugin> LoadedPlugins =>
+        _loaded.Values.Select(x => x.Plugin).ToList();
 
     public void ActivateEnabled(
         Func<string, bool> isEnabled,
-        IReadOnlyDictionary<string, PluginManifest> availableManifests)
+        IReadOnlyDictionary<string, PluginManifest> availableManifests
+    )
     {
         foreach (var registration in Registrations)
         {
@@ -88,10 +108,17 @@ public sealed class ExternalGatewayPluginHost : IDisposable
                 continue;
             }
 
-            var dependencyErrors = PluginDependencyValidator.Validate(registration.Manifest, availableManifests);
+            var dependencyErrors = PluginDependencyValidator.Validate(
+                registration.Manifest,
+                availableManifests
+            );
             if (dependencyErrors.Count > 0)
             {
-                UpdateStatus(pluginId, ExternalPluginRegistrationStatus.DependencyUnsatisfied, string.Join("; ", dependencyErrors));
+                UpdateStatus(
+                    pluginId,
+                    ExternalPluginRegistrationStatus.DependencyUnsatisfied,
+                    string.Join("; ", dependencyErrors)
+                );
                 continue;
             }
 
@@ -102,7 +129,8 @@ public sealed class ExternalGatewayPluginHost : IDisposable
     public bool TryActivate(
         string pluginId,
         IReadOnlyDictionary<string, PluginManifest> availableManifests,
-        out string? error)
+        out string? error
+    )
     {
         error = null;
         if (!_registrations.TryGetValue(pluginId, out var registration))
@@ -114,7 +142,10 @@ public sealed class ExternalGatewayPluginHost : IDisposable
         if (_loaded.ContainsKey(pluginId))
             return true;
 
-        var dependencyErrors = PluginDependencyValidator.Validate(registration.Manifest, availableManifests);
+        var dependencyErrors = PluginDependencyValidator.Validate(
+            registration.Manifest,
+            availableManifests
+        );
         if (dependencyErrors.Count > 0)
         {
             error = string.Join("; ", dependencyErrors);
@@ -133,7 +164,12 @@ public sealed class ExternalGatewayPluginHost : IDisposable
             _unloadingContexts[pluginId] = contextReference;
             loaded.Context.Unload();
             loaded = null;
-            UpdateStatus(pluginId, ExternalPluginRegistrationStatus.UnloadPending, isCollectible: true, isLoadContextAlive: contextReference.IsAlive);
+            UpdateStatus(
+                pluginId,
+                ExternalPluginRegistrationStatus.UnloadPending,
+                isCollectible: true,
+                isLoadContextAlive: contextReference.IsAlive
+            );
             return;
         }
 
@@ -146,7 +182,13 @@ public sealed class ExternalGatewayPluginHost : IDisposable
         if (!Directory.Exists(_pluginRoot))
             return;
 
-        foreach (var manifestPath in Directory.EnumerateFiles(_pluginRoot, "plugin.json", SearchOption.AllDirectories))
+        foreach (
+            var manifestPath in Directory.EnumerateFiles(
+                _pluginRoot,
+                "plugin.json",
+                SearchOption.AllDirectories
+            )
+        )
         {
             try
             {
@@ -158,7 +200,10 @@ public sealed class ExternalGatewayPluginHost : IDisposable
                     throw new InvalidDataException($"Duplicate plugin id '{manifest.Id}'.");
 
                 _registrations[manifest.Id] = new ExternalPluginRegistration(
-                    manifest, manifestPath, ExternalPluginRegistrationStatus.Discovered);
+                    manifest,
+                    manifestPath,
+                    ExternalPluginRegistrationStatus.Discovered
+                );
             }
             catch (Exception ex)
             {
@@ -172,21 +217,31 @@ public sealed class ExternalGatewayPluginHost : IDisposable
                     0,
                     new PluginResourceRequirements(),
                     [],
-                    "Invalid external plugin manifest.");
+                    "Invalid external plugin manifest."
+                );
                 _registrations[fallbackId] = new ExternalPluginRegistration(
-                    invalid, manifestPath, ExternalPluginRegistrationStatus.InvalidManifest, ex.Message);
-                _logger.LogWarning(ex, "External plugin manifest {ManifestPath} is invalid", manifestPath);
+                    invalid,
+                    manifestPath,
+                    ExternalPluginRegistrationStatus.InvalidManifest,
+                    ex.Message
+                );
+                _logger.LogWarning(
+                    ex,
+                    "External plugin manifest {ManifestPath} is invalid",
+                    manifestPath
+                );
             }
         }
     }
 
-    public bool HasManifest(string pluginId) =>
-        _registrations.ContainsKey(pluginId);
+    public bool HasManifest(string pluginId) => _registrations.ContainsKey(pluginId);
 
     public ExternalPluginRuntimeLoad LoadRuntime(string pluginId)
     {
         if (!_registrations.TryGetValue(pluginId, out var registration))
-            throw new KeyNotFoundException($"External plugin manifest '{pluginId}' was not discovered.");
+            throw new KeyNotFoundException(
+                $"External plugin manifest '{pluginId}' was not discovered."
+            );
         CollectiblePluginLoadContext? context = null;
         try
         {
@@ -194,28 +249,63 @@ public sealed class ExternalGatewayPluginHost : IDisposable
             var pluginDirectory = Path.GetDirectoryName(registration.ManifestPath)!;
             var assemblyPath = EnsureWithin(pluginDirectory, manifest.EntryAssembly!);
             if (!File.Exists(assemblyPath))
-                throw new FileNotFoundException("Plugin entry assembly was not found.", assemblyPath);
+                throw new FileNotFoundException(
+                    "Plugin entry assembly was not found.",
+                    assemblyPath
+                );
 
             context = new CollectiblePluginLoadContext(assemblyPath);
             var assembly = context.LoadFromAssemblyPath(assemblyPath);
-            var entryType = assembly.GetType(manifest.EntryType!, throwOnError: true, ignoreCase: false)!;
+            var entryType = assembly.GetType(
+                manifest.EntryType!,
+                throwOnError: true,
+                ignoreCase: false
+            )!;
             if (!typeof(IGatewayPlugin).IsAssignableFrom(entryType))
-                throw new InvalidCastException($"Entry type '{manifest.EntryType}' does not implement {nameof(IGatewayPlugin)}.");
+                throw new InvalidCastException(
+                    $"Entry type '{manifest.EntryType}' does not implement {nameof(IGatewayPlugin)}."
+                );
 
-            var plugin = (IGatewayPlugin)(Activator.CreateInstance(entryType)
-                ?? throw new InvalidOperationException($"Could not create plugin entry type '{manifest.EntryType}'."));
+            var plugin = (IGatewayPlugin)(
+                Activator.CreateInstance(entryType)
+                ?? throw new InvalidOperationException(
+                    $"Could not create plugin entry type '{manifest.EntryType}'."
+                )
+            );
             if (!string.Equals(plugin.PluginId, manifest.Id, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException($"Entry plugin id '{plugin.PluginId}' does not match manifest id '{manifest.Id}'.");
+                throw new InvalidDataException(
+                    $"Entry plugin id '{plugin.PluginId}' does not match manifest id '{manifest.Id}'."
+                );
 
-            UpdateStatus(manifest.Id, ExternalPluginRegistrationStatus.Loaded, isCollectible: true, isLoadContextAlive: true);
-            _logger.LogInformation("External plugin {PluginId} v{Version} loaded into a candidate runtime domain from {AssemblyPath}", manifest.Id, manifest.Version, assemblyPath);
-            return new ExternalPluginRuntimeLoad(plugin, context, reference => TrackRuntimeUnload(manifest.Id, reference));
+            UpdateStatus(
+                manifest.Id,
+                ExternalPluginRegistrationStatus.Loaded,
+                isCollectible: true,
+                isLoadContextAlive: true
+            );
+            _logger.LogInformation(
+                "External plugin {PluginId} v{Version} loaded into a candidate runtime domain from {AssemblyPath}",
+                manifest.Id,
+                manifest.Version,
+                assemblyPath
+            );
+            return new ExternalPluginRuntimeLoad(plugin, context, reference =>
+                TrackRuntimeUnload(manifest.Id, reference)
+            );
         }
         catch (Exception ex)
         {
             context?.Unload();
-            UpdateStatus(registration.Manifest.Id, ExternalPluginRegistrationStatus.LoadFailed, ex.Message);
-            _logger.LogError(ex, "External plugin {PluginId} failed to load", registration.Manifest.Id);
+            UpdateStatus(
+                registration.Manifest.Id,
+                ExternalPluginRegistrationStatus.LoadFailed,
+                ex.Message
+            );
+            _logger.LogError(
+                ex,
+                "External plugin {PluginId} failed to load",
+                registration.Manifest.Id
+            );
             throw;
         }
     }
@@ -223,7 +313,12 @@ public sealed class ExternalGatewayPluginHost : IDisposable
     private void TrackRuntimeUnload(string pluginId, WeakReference contextReference)
     {
         _unloadingContexts[pluginId] = contextReference;
-        UpdateStatus(pluginId, ExternalPluginRegistrationStatus.UnloadPending, isCollectible: true, isLoadContextAlive: true);
+        UpdateStatus(
+            pluginId,
+            ExternalPluginRegistrationStatus.UnloadPending,
+            isCollectible: true,
+            isLoadContextAlive: true
+        );
     }
 
     private bool Load(ExternalPluginRegistration registration) => Load(registration, out _);
@@ -234,7 +329,10 @@ public sealed class ExternalGatewayPluginHost : IDisposable
         {
             var runtime = LoadRuntime(registration.Manifest.Id);
             _unloadingContexts.Remove(registration.Manifest.Id);
-            _loaded[registration.Manifest.Id] = new LoadedExternalPlugin(runtime.Plugin, runtime.DetachContext());
+            _loaded[registration.Manifest.Id] = new LoadedExternalPlugin(
+                runtime.Plugin,
+                runtime.DetachContext()
+            );
             error = null;
             return true;
         }
@@ -257,18 +355,29 @@ public sealed class ExternalGatewayPluginHost : IDisposable
     /// </remarks>
     private void ValidateManifest(PluginManifest manifest, string manifestPath)
     {
-        if (string.IsNullOrWhiteSpace(manifest.Id)) throw new InvalidDataException("id is required.");
+        if (string.IsNullOrWhiteSpace(manifest.Id))
+            throw new InvalidDataException("id is required.");
         if (!PluginIdPattern.IsMatch(manifest.Id))
             throw new InvalidDataException(
-                $"id '{manifest.Id}' is not a valid plugin id: it must start with a lowercase letter or digit and contain only [a-z0-9._-], up to 64 characters.");
-        if (string.IsNullOrWhiteSpace(manifest.Name)) throw new InvalidDataException("name is required.");
-        if (!SemanticVersion.TryParse(manifest.Version, out _)) throw new InvalidDataException($"version '{manifest.Version}' is not semantic versioning compatible.");
-        if (string.IsNullOrWhiteSpace(manifest.EntryAssembly)) throw new InvalidDataException("entryAssembly is required for external plugins.");
-        if (string.IsNullOrWhiteSpace(manifest.EntryType)) throw new InvalidDataException("entryType is required for external plugins.");
-        if (Path.IsPathRooted(manifest.EntryAssembly)) throw new InvalidDataException("entryAssembly must be relative to plugin.json.");
+                $"id '{manifest.Id}' is not a valid plugin id: it must start with a lowercase letter or digit and contain only [a-z0-9._-], up to 64 characters."
+            );
+        if (string.IsNullOrWhiteSpace(manifest.Name))
+            throw new InvalidDataException("name is required.");
+        if (!SemanticVersion.TryParse(manifest.Version, out _))
+            throw new InvalidDataException(
+                $"version '{manifest.Version}' is not semantic versioning compatible."
+            );
+        if (string.IsNullOrWhiteSpace(manifest.EntryAssembly))
+            throw new InvalidDataException("entryAssembly is required for external plugins.");
+        if (string.IsNullOrWhiteSpace(manifest.EntryType))
+            throw new InvalidDataException("entryType is required for external plugins.");
+        if (Path.IsPathRooted(manifest.EntryAssembly))
+            throw new InvalidDataException("entryAssembly must be relative to plugin.json.");
 
         if (manifest.Scopes is null || manifest.Scopes.Count == 0)
-            throw new InvalidDataException("scopes is required: declare at least one of \"Route\" or \"Cluster\", otherwise there is nothing this plugin can be bound to.");
+            throw new InvalidDataException(
+                "scopes is required: declare at least one of \"Route\" or \"Cluster\", otherwise there is nothing this plugin can be bound to."
+            );
 
         /* The assembly has to sit next to plugin.json in the source directory being installed from,
            so this check covers install and upgrade as well as discovery. */
@@ -278,7 +387,8 @@ public sealed class ExternalGatewayPluginHost : IDisposable
             var assemblyPath = Path.Combine(pluginDirectory, manifest.EntryAssembly);
             if (!File.Exists(assemblyPath))
                 throw new InvalidDataException(
-                    $"entryAssembly '{manifest.EntryAssembly}' was not found next to plugin.json in '{pluginDirectory}'. Publish the plugin (dotnet publish) and install the publish output, not the project directory.");
+                    $"entryAssembly '{manifest.EntryAssembly}' was not found next to plugin.json in '{pluginDirectory}'. Publish the plugin (dotnet publish) and install the publish output, not the project directory."
+                );
 
             /* Reading the metadata name costs a file open and catches the most common packaging
                mistake - a .dll that is actually a text file, a zip, or a 0-byte leftover from a
@@ -288,10 +398,12 @@ public sealed class ExternalGatewayPluginHost : IDisposable
             {
                 System.Reflection.AssemblyName.GetAssemblyName(assemblyPath);
             }
-            catch (Exception exception) when (exception is BadImageFormatException or FileLoadException)
+            catch (Exception exception)
+                when (exception is BadImageFormatException or FileLoadException)
             {
                 throw new InvalidDataException(
-                    $"entryAssembly '{manifest.EntryAssembly}' is not a loadable .NET assembly ({exception.GetType().Name}). Build it for the host's target framework and reinstall.");
+                    $"entryAssembly '{manifest.EntryAssembly}' is not a loadable .NET assembly ({exception.GetType().Name}). Build it for the host's target framework and reinstall."
+                );
             }
         }
 
@@ -310,24 +422,31 @@ public sealed class ExternalGatewayPluginHost : IDisposable
     {
         if (manifest.Schemas is null)
             throw new InvalidDataException(
-                "schemas is required. Declare one entry per configuration version, or use an empty array (\"schemas\": []) for a plugin that takes no configuration.");
+                "schemas is required. Declare one entry per configuration version, or use an empty array (\"schemas\": []) for a plugin that takes no configuration."
+            );
 
         var seenVersions = new HashSet<int>();
         for (var index = 0; index < manifest.Schemas.Count; index++)
         {
             var schema = manifest.Schemas[index];
             var label = $"schemas[{index}]";
-            if (schema is null) throw new InvalidDataException($"{label} is null.");
+            if (schema is null)
+                throw new InvalidDataException($"{label} is null.");
 
             if (schema.Version < 1)
-                throw new InvalidDataException($"{label}.version must be 1 or greater (got {schema.Version}); versions are integers and the binding stores the one it was saved with.");
+                throw new InvalidDataException(
+                    $"{label}.version must be 1 or greater (got {schema.Version}); versions are integers and the binding stores the one it was saved with."
+                );
             if (!seenVersions.Add(schema.Version))
-                throw new InvalidDataException($"{label}.version {schema.Version} is declared more than once; every schema version must appear exactly once.");
+                throw new InvalidDataException(
+                    $"{label}.version {schema.Version} is declared more than once; every schema version must appear exactly once."
+                );
 
             var raw = schema.ConfigJsonSchema;
             if (string.IsNullOrWhiteSpace(raw))
                 throw new InvalidDataException(
-                    $"{label}.configJsonSchema is empty. It must be a JSON string containing the schema, e.g. \"configJsonSchema\": \"{{\\\"type\\\":\\\"object\\\",\\\"properties\\\":{{}}}}\".");
+                    $"{label}.configJsonSchema is empty. It must be a JSON string containing the schema, e.g. \"configJsonSchema\": \"{{\\\"type\\\":\\\"object\\\",\\\"properties\\\":{{}}}}\"."
+                );
 
             JsonDocument document;
             try
@@ -337,19 +456,26 @@ public sealed class ExternalGatewayPluginHost : IDisposable
             catch (JsonException exception)
             {
                 throw new InvalidDataException(
-                    $"{label}.configJsonSchema is not valid JSON: {exception.Message} Remember that the schema is a JSON *string* inside plugin.json, so its own double quotes must be escaped.");
+                    $"{label}.configJsonSchema is not valid JSON: {exception.Message} Remember that the schema is a JSON *string* inside plugin.json, so its own double quotes must be escaped."
+                );
             }
 
             using (document)
             {
                 var root = document.RootElement;
                 if (root.ValueKind != JsonValueKind.Object)
-                    throw new InvalidDataException($"{label}.configJsonSchema must be a JSON object; got {root.ValueKind}.");
-
-                if (!root.TryGetProperty("type", out var type) || type.ValueKind != JsonValueKind.String ||
-                    !string.Equals(type.GetString(), "object", StringComparison.Ordinal))
                     throw new InvalidDataException(
-                        $"{label}.configJsonSchema must declare \"type\": \"object\" at the root. Without it the console renders no binding form at all, while the server still validates the saved JSON.");
+                        $"{label}.configJsonSchema must be a JSON object; got {root.ValueKind}."
+                    );
+
+                if (
+                    !root.TryGetProperty("type", out var type)
+                    || type.ValueKind != JsonValueKind.String
+                    || !string.Equals(type.GetString(), "object", StringComparison.Ordinal)
+                )
+                    throw new InvalidDataException(
+                        $"{label}.configJsonSchema must declare \"type\": \"object\" at the root. Without it the console renders no binding form at all, while the server still validates the saved JSON."
+                    );
 
                 WarnOnUnsupportedKeywords(root, label);
             }
@@ -377,13 +503,21 @@ public sealed class ExternalGatewayPluginHost : IDisposable
             {
                 foreach (var property in element.EnumerateObject())
                 {
-                    if ((property.NameEquals("$ref") || property.NameEquals("$defs") || property.NameEquals("if") ||
-                         property.NameEquals("not") || property.NameEquals("patternProperties")) &&
-                        reported.Add(property.Name))
+                    if (
+                        (
+                            property.NameEquals("$ref")
+                            || property.NameEquals("$defs")
+                            || property.NameEquals("if")
+                            || property.NameEquals("not")
+                            || property.NameEquals("patternProperties")
+                        ) && reported.Add(property.Name)
+                    )
                     {
                         _logger.LogWarning(
                             "Plugin manifest schema {Schema}: '{Keyword}' is not supported by this host and will be ignored when validating and rendering configuration",
-                            label, property.Name);
+                            label,
+                            property.Name
+                        );
                     }
 
                     pending.Enqueue(property.Value);
@@ -391,11 +525,11 @@ public sealed class ExternalGatewayPluginHost : IDisposable
             }
             else if (element.ValueKind == JsonValueKind.Array)
             {
-                foreach (var item in element.EnumerateArray()) pending.Enqueue(item);
+                foreach (var item in element.EnumerateArray())
+                    pending.Enqueue(item);
             }
         }
     }
-
 
     /// <summary>
     /// Resolves a path inside <paramref name="root"/> and refuses anything that would land outside it.
@@ -424,7 +558,8 @@ public sealed class ExternalGatewayPluginHost : IDisposable
         ExternalPluginRegistrationStatus status,
         string? error = null,
         bool isCollectible = false,
-        bool? isLoadContextAlive = null)
+        bool? isLoadContextAlive = null
+    )
     {
         var current = _registrations[pluginId];
         _registrations[pluginId] = current with
@@ -432,7 +567,7 @@ public sealed class ExternalGatewayPluginHost : IDisposable
             Status = status,
             Error = error,
             IsCollectible = isCollectible,
-            IsLoadContextAlive = isLoadContextAlive
+            IsLoadContextAlive = isLoadContextAlive,
         };
     }
 
@@ -451,11 +586,21 @@ public sealed class ExternalGatewayPluginHost : IDisposable
 
             if (contextReference.IsAlive)
             {
-                UpdateStatus(pluginId, ExternalPluginRegistrationStatus.UnloadPending, isCollectible: true, isLoadContextAlive: true);
+                UpdateStatus(
+                    pluginId,
+                    ExternalPluginRegistrationStatus.UnloadPending,
+                    isCollectible: true,
+                    isLoadContextAlive: true
+                );
                 continue;
             }
 
-            UpdateStatus(pluginId, ExternalPluginRegistrationStatus.Unloaded, isCollectible: true, isLoadContextAlive: false);
+            UpdateStatus(
+                pluginId,
+                ExternalPluginRegistrationStatus.Unloaded,
+                isCollectible: true,
+                isLoadContextAlive: false
+            );
             _unloadingContexts.Remove(pluginId);
         }
     }
@@ -468,7 +613,11 @@ public sealed class ExternalGatewayPluginHost : IDisposable
     /// dropped when the manifests are merged - the worst possible outcome to debug.
     /// </param>
     /// <param name="error">Human-readable reason when the install is refused.</param>
-    public bool TryInstall(string sourceDirectory, Func<string, bool>? isIdReserved, out string? error)
+    public bool TryInstall(
+        string sourceDirectory,
+        Func<string, bool>? isIdReserved,
+        out string? error
+    )
     {
         error = null;
         try
@@ -502,7 +651,8 @@ public sealed class ExternalGatewayPluginHost : IDisposable
 
             if (isIdReserved != null && isIdReserved(manifest.Id))
             {
-                error = $"Plugin id '{manifest.Id}' is already used by a built-in plugin. Rename the plugin before installing.";
+                error =
+                    $"Plugin id '{manifest.Id}' is already used by a built-in plugin. Rename the plugin before installing.";
                 return false;
             }
 
@@ -513,9 +663,17 @@ public sealed class ExternalGatewayPluginHost : IDisposable
 
             var newManifestPath = Path.Combine(targetDir, "plugin.json");
             _registrations[manifest.Id] = new ExternalPluginRegistration(
-                manifest, newManifestPath, ExternalPluginRegistrationStatus.Discovered);
+                manifest,
+                newManifestPath,
+                ExternalPluginRegistrationStatus.Discovered
+            );
 
-            _logger.LogInformation("External plugin {PluginId} v{Version} installed from {Source}", manifest.Id, manifest.Version, sourceDirectory);
+            _logger.LogInformation(
+                "External plugin {PluginId} v{Version} installed from {Source}",
+                manifest.Id,
+                manifest.Version,
+                sourceDirectory
+            );
             return true;
         }
         catch (Exception ex)
@@ -622,9 +780,16 @@ public sealed class ExternalGatewayPluginHost : IDisposable
 
             var upgradedManifestPath = Path.Combine(pluginDir, "plugin.json");
             _registrations[pluginId] = new ExternalPluginRegistration(
-                newManifest, upgradedManifestPath, ExternalPluginRegistrationStatus.Discovered);
+                newManifest,
+                upgradedManifestPath,
+                ExternalPluginRegistrationStatus.Discovered
+            );
 
-            _logger.LogInformation("External plugin {PluginId} upgraded to v{Version}", pluginId, newManifest.Version);
+            _logger.LogInformation(
+                "External plugin {PluginId} upgraded to v{Version}",
+                pluginId,
+                newManifest.Version
+            );
             return true;
         }
         catch (Exception ex)
@@ -659,17 +824,28 @@ public sealed class ExternalGatewayPluginHost : IDisposable
     private sealed class CollectiblePluginLoadContext : AssemblyLoadContext
     {
         private readonly AssemblyDependencyResolver _resolver;
-        private readonly string _contractAssemblyName = typeof(IGatewayPlugin).Assembly.GetName().Name!;
+        private readonly string _contractAssemblyName = typeof(IGatewayPlugin)
+            .Assembly.GetName()
+            .Name!;
 
         public CollectiblePluginLoadContext(string entryAssemblyPath)
-            : base($"GatewayPlugin:{Path.GetFileNameWithoutExtension(entryAssemblyPath)}", isCollectible: true)
+            : base(
+                $"GatewayPlugin:{Path.GetFileNameWithoutExtension(entryAssemblyPath)}",
+                isCollectible: true
+            )
         {
             _resolver = new AssemblyDependencyResolver(entryAssemblyPath);
         }
 
         protected override Assembly? Load(AssemblyName assemblyName)
         {
-            if (string.Equals(assemblyName.Name, _contractAssemblyName, StringComparison.OrdinalIgnoreCase))
+            if (
+                string.Equals(
+                    assemblyName.Name,
+                    _contractAssemblyName,
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
                 return null;
 
             var path = _resolver.ResolveAssemblyToPath(assemblyName);
@@ -689,7 +865,11 @@ public sealed class ExternalPluginRuntimeLoad : IAsyncDisposable
     private AssemblyLoadContext? _context;
     private readonly Action<WeakReference> _onUnload;
 
-    internal ExternalPluginRuntimeLoad(IGatewayPlugin plugin, AssemblyLoadContext context, Action<WeakReference> onUnload)
+    internal ExternalPluginRuntimeLoad(
+        IGatewayPlugin plugin,
+        AssemblyLoadContext context,
+        Action<WeakReference> onUnload
+    )
     {
         Plugin = plugin;
         _context = context;
@@ -706,7 +886,14 @@ public sealed class ExternalPluginRuntimeLoad : IAsyncDisposable
     {
         if (Plugin is IPluginRuntimeResource runtimeResource)
         {
-            try { runtimeResource.StopResourceAsync(CancellationToken.None).AsTask().GetAwaiter().GetResult(); }
+            try
+            {
+                runtimeResource
+                    .StopResourceAsync(CancellationToken.None)
+                    .AsTask()
+                    .GetAwaiter()
+                    .GetResult();
+            }
             catch { }
         }
         if (Plugin is IDisposable disposable)
@@ -725,7 +912,10 @@ public sealed class ExternalPluginRuntimeLoad : IAsyncDisposable
 /// <summary>Semantic-version dependency validation used before an external assembly is loaded.</summary>
 public static class PluginDependencyValidator
 {
-    public static IReadOnlyList<string> Validate(PluginManifest manifest, IReadOnlyDictionary<string, PluginManifest> available)
+    public static IReadOnlyList<string> Validate(
+        PluginManifest manifest,
+        IReadOnlyDictionary<string, PluginManifest> available
+    )
     {
         var errors = new List<string>();
         foreach (var dependency in manifest.Dependencies ?? [])
@@ -738,33 +928,49 @@ public static class PluginDependencyValidator
 
             if (!SemanticVersion.TryParse(dependencyManifest.Version, out var actual))
             {
-                errors.Add($"Dependency '{dependency.PluginId}' has invalid version '{dependencyManifest.Version}'.");
+                errors.Add(
+                    $"Dependency '{dependency.PluginId}' has invalid version '{dependencyManifest.Version}'."
+                );
                 continue;
             }
 
-            if (!SemanticVersionConstraint.IsSatisfied(actual, dependency.MinimumVersion, out var constraintError))
-                errors.Add($"Dependency '{dependency.PluginId}' version {dependencyManifest.Version} does not satisfy '{dependency.MinimumVersion}': {constraintError}");
+            if (
+                !SemanticVersionConstraint.IsSatisfied(
+                    actual,
+                    dependency.MinimumVersion,
+                    out var constraintError
+                )
+            )
+                errors.Add(
+                    $"Dependency '{dependency.PluginId}' version {dependencyManifest.Version} does not satisfy '{dependency.MinimumVersion}': {constraintError}"
+                );
         }
         return errors;
     }
 }
 
-internal readonly record struct SemanticVersion(int Major, int Minor, int Patch, string? PreRelease) : IComparable<SemanticVersion>
+internal readonly record struct SemanticVersion(int Major, int Minor, int Patch, string? PreRelease)
+    : IComparable<SemanticVersion>
 {
     public static bool TryParse(string? value, out SemanticVersion version)
     {
         version = default;
-        if (string.IsNullOrWhiteSpace(value)) return false;
+        if (string.IsNullOrWhiteSpace(value))
+            return false;
         var coreAndMetadata = value.Trim().TrimStart('v', 'V').Split('+', 2)[0];
         var parts = coreAndMetadata.Split('-', 2);
         var numbers = parts[0].Split('.');
-        if (numbers.Length is < 1 or > 3 || !TryParseCoreNumber(numbers[0], out var major)) return false;
+        if (numbers.Length is < 1 or > 3 || !TryParseCoreNumber(numbers[0], out var major))
+            return false;
         var minor = 0;
         var patch = 0;
-        if (numbers.Length > 1 && !TryParseCoreNumber(numbers[1], out minor)) return false;
-        if (numbers.Length > 2 && !TryParseCoreNumber(numbers[2], out patch)) return false;
+        if (numbers.Length > 1 && !TryParseCoreNumber(numbers[1], out minor))
+            return false;
+        if (numbers.Length > 2 && !TryParseCoreNumber(numbers[2], out patch))
+            return false;
         var preRelease = parts.Length == 2 ? parts[1] : null;
-        if (preRelease != null && !IsValidPreRelease(preRelease)) return false;
+        if (preRelease != null && !IsValidPreRelease(preRelease))
+            return false;
         version = new SemanticVersion(major, minor, patch, preRelease);
         return true;
     }
@@ -773,22 +979,34 @@ internal readonly record struct SemanticVersion(int Major, int Minor, int Patch,
         int.TryParse(value, out number) && number >= 0 && (value.Length == 1 || value[0] != '0');
 
     private static bool IsValidPreRelease(string value) =>
-        value.Length > 0 && value.Split('.').All(identifier =>
-            identifier.Length > 0
-            && identifier.All(character => char.IsAsciiLetterOrDigit(character) || character == '-')
-            && (!identifier.All(char.IsDigit) || identifier.Length == 1 || identifier[0] != '0'));
+        value.Length > 0
+        && value
+            .Split('.')
+            .All(identifier =>
+                identifier.Length > 0
+                && identifier.All(character =>
+                    char.IsAsciiLetterOrDigit(character) || character == '-'
+                )
+                && (!identifier.All(char.IsDigit) || identifier.Length == 1 || identifier[0] != '0')
+            );
 
     public int CompareTo(SemanticVersion other)
     {
         var result = Major.CompareTo(other.Major);
-        if (result != 0) return result;
+        if (result != 0)
+            return result;
         result = Minor.CompareTo(other.Minor);
-        if (result != 0) return result;
+        if (result != 0)
+            return result;
         result = Patch.CompareTo(other.Patch);
-        if (result != 0) return result;
-        if (PreRelease == null && other.PreRelease != null) return 1;
-        if (PreRelease != null && other.PreRelease == null) return -1;
-        if (PreRelease == null) return 0;
+        if (result != 0)
+            return result;
+        if (PreRelease == null && other.PreRelease != null)
+            return 1;
+        if (PreRelease != null && other.PreRelease == null)
+            return -1;
+        if (PreRelease == null)
+            return 0;
 
         var identifiers = PreRelease.Split('.');
         var otherIdentifiers = other.PreRelease!.Split('.');
@@ -811,7 +1029,8 @@ internal readonly record struct SemanticVersion(int Major, int Minor, int Patch,
                 result = string.Compare(identifier, otherIdentifier, StringComparison.Ordinal);
             }
 
-            if (result != 0) return result;
+            if (result != 0)
+                return result;
         }
 
         return identifiers.Length.CompareTo(otherIdentifiers.Length);
@@ -823,19 +1042,26 @@ internal static class SemanticVersionConstraint
     public static bool IsSatisfied(SemanticVersion actual, string? constraint, out string? error)
     {
         error = null;
-        if (string.IsNullOrWhiteSpace(constraint)) return true;
+        if (string.IsNullOrWhiteSpace(constraint))
+            return true;
 
-        var comparators = constraint.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var comparators = constraint.Split(
+            (char[]?)null,
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+        );
         foreach (var comparator in comparators)
         {
-            var op = comparator.StartsWith(">=", StringComparison.Ordinal) ? ">="
+            var op =
+                comparator.StartsWith(">=", StringComparison.Ordinal) ? ">="
                 : comparator.StartsWith("<=", StringComparison.Ordinal) ? "<="
                 : comparator.StartsWith(">", StringComparison.Ordinal) ? ">"
                 : comparator.StartsWith("<", StringComparison.Ordinal) ? "<"
-                : comparator.StartsWith("=", StringComparison.Ordinal) ? "=" : ">=";
-            var versionText = op == ">=" && !comparator.StartsWith(">=", StringComparison.Ordinal)
-                ? comparator
-                : comparator[op.Length..];
+                : comparator.StartsWith("=", StringComparison.Ordinal) ? "="
+                : ">=";
+            var versionText =
+                op == ">=" && !comparator.StartsWith(">=", StringComparison.Ordinal)
+                    ? comparator
+                    : comparator[op.Length..];
             if (!SemanticVersion.TryParse(versionText, out var required))
             {
                 error = $"invalid semantic version comparator '{comparator}'";
@@ -850,9 +1076,10 @@ internal static class SemanticVersionConstraint
                 ">" => comparison > 0,
                 "<" => comparison < 0,
                 "=" => comparison == 0,
-                _ => false
+                _ => false,
             };
-            if (!satisfied) return false;
+            if (!satisfied)
+                return false;
         }
 
         return true;

@@ -16,27 +16,27 @@ public readonly record struct LogEntryStruct
 {
     // 8 bytes: Timestamp as Unix milliseconds
     public readonly long TimestampUnixMs;
-    
+
     // 4 bytes: Event type encoded as byte
     public readonly byte EventTypeCode;
-    
+
     // 4 bytes: Status code (for responses)
     public readonly int StatusCode;
-    
+
     // 8 bytes: Elapsed time in microseconds (more precision, less memory than double)
     public readonly long ElapsedMicros;
-    
+
     // 8 bytes: Pre-computed hash of RouteId for fast lookup
     public readonly int RouteIdHash;
     public readonly int ClusterIdHash;
-    
+
     // 8 bytes: Offsets into shared memory buffer
     public readonly int MetadataOffset;
     public readonly short MetadataLength;
-    
+
     // 2 bytes: Reserved for alignment
     public readonly short Reserved;
-    
+
     // 80 bytes: Inline storage for short strings (up to 40 UTF-16 chars or 80 UTF-8 bytes)
     // Uses fixed-size buffer to avoid heap allocation for common cases
     public readonly InlineStringBuffer RouteId;
@@ -52,22 +52,23 @@ public readonly record struct LogEntryStruct
         ReadOnlySpan<char> routeId,
         ReadOnlySpan<char> clusterId,
         ReadOnlySpan<char> method,
-        ReadOnlySpan<char> traceId)
+        ReadOnlySpan<char> traceId
+    )
     {
         TimestampUnixMs = timestampUnixMs;
         EventTypeCode = eventTypeCode;
         StatusCode = statusCode;
         ElapsedMicros = elapsedMicros;
-        
+
         RouteId = new InlineStringBuffer(routeId);
         ClusterId = new InlineStringBuffer(clusterId);
         Method = new InlineStringBuffer(method);
         TraceId = new InlineStringBuffer(traceId);
-        
+
         // Pre-compute hashes for O(1) lookup
         RouteIdHash = ComputeHash(routeId);
         ClusterIdHash = ComputeHash(clusterId);
-        
+
         MetadataOffset = 0;
         MetadataLength = 0;
         Reserved = 0;
@@ -86,11 +87,15 @@ public readonly record struct LogEntryStruct
         return (int)hash;
     }
 
-    public DateTime GetTimestamp() => DateTimeOffset.FromUnixTimeMilliseconds(TimestampUnixMs).UtcDateTime;
-    
+    public DateTime GetTimestamp() =>
+        DateTimeOffset.FromUnixTimeMilliseconds(TimestampUnixMs).UtcDateTime;
+
     public string GetRouteId() => RouteId.ToString();
+
     public string GetClusterId() => ClusterId.ToString();
+
     public string GetMethod() => Method.ToString();
+
     public string GetTraceId() => TraceId.ToString();
 }
 
@@ -101,13 +106,14 @@ public readonly record struct LogEntryStruct
 [StructLayout(LayoutKind.Sequential, Size = 40)]
 public readonly struct InlineStringBuffer
 {
-    private readonly ulong _data0;  // 8 bytes
-    private readonly ulong _data1;  // 8 bytes
-    private readonly ulong _data2;  // 8 bytes
-    private readonly ulong _data3;  // 8 bytes
-    private readonly uint _data4;   // 4 bytes
-    private readonly byte _length;  // 1 byte
+    private readonly ulong _data0; // 8 bytes
+    private readonly ulong _data1; // 8 bytes
+    private readonly ulong _data2; // 8 bytes
+    private readonly ulong _data3; // 8 bytes
+    private readonly uint _data4; // 4 bytes
+    private readonly byte _length; // 1 byte
     private readonly byte _hasExternal; // 1 byte
+
     // 2 bytes padding
 
     public int Length => _length;
@@ -116,14 +122,14 @@ public readonly struct InlineStringBuffer
     public InlineStringBuffer(ReadOnlySpan<char> text)
     {
         _length = (byte)Math.Min(text.Length, 20);
-        
+
         if (text.Length <= 20)
         {
             _hasExternal = 0;
             // Pack characters into ulong fields
             Span<byte> bytes = stackalloc byte[40];
             var byteCount = Encoding.UTF8.GetBytes(text, bytes);
-            
+
             _data0 = byteCount > 0 ? BinaryPrimitives.ReadUInt64LittleEndian(bytes) : 0;
             _data1 = byteCount > 8 ? BinaryPrimitives.ReadUInt64LittleEndian(bytes.Slice(8)) : 0;
             _data2 = byteCount > 16 ? BinaryPrimitives.ReadUInt64LittleEndian(bytes.Slice(16)) : 0;
@@ -144,14 +150,18 @@ public readonly struct InlineStringBuffer
     {
         if (_hasExternal != 0)
             return $"[External:{_data0}]";
-            
+
         Span<byte> bytes = stackalloc byte[36];
         BinaryPrimitives.WriteUInt64LittleEndian(bytes, _data0);
-        if (_length > 8) BinaryPrimitives.WriteUInt64LittleEndian(bytes.Slice(8), _data1);
-        if (_length > 16) BinaryPrimitives.WriteUInt64LittleEndian(bytes.Slice(16), _data2);
-        if (_length > 24) BinaryPrimitives.WriteUInt64LittleEndian(bytes.Slice(24), _data3);
-        if (_length > 32) BinaryPrimitives.WriteUInt32LittleEndian(bytes.Slice(32), _data4);
-        
+        if (_length > 8)
+            BinaryPrimitives.WriteUInt64LittleEndian(bytes.Slice(8), _data1);
+        if (_length > 16)
+            BinaryPrimitives.WriteUInt64LittleEndian(bytes.Slice(16), _data2);
+        if (_length > 24)
+            BinaryPrimitives.WriteUInt64LittleEndian(bytes.Slice(24), _data3);
+        if (_length > 32)
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.Slice(32), _data4);
+
         return Encoding.UTF8.GetString(bytes.Slice(0, _length));
     }
 }
@@ -165,16 +175,16 @@ internal sealed class LogEntryPool : IDisposable
     private readonly ArrayPool<LogEntryStruct> _structPool;
     private readonly ArrayPool<byte> _bytePool;
     private readonly DefaultObjectProvider<LogBatch> _batchPool;
-    
+
     // Pre-allocated sizes for common scenarios
     private const int SmallBatchSize = 64;
     private const int MediumBatchSize = 256;
     private const int LargeBatchSize = 1024;
-    
+
     // Singleton instance
     private static LogEntryPool? _instance;
     private static readonly object _instanceLock = new();
-    
+
     public static LogEntryPool Shared
     {
         get
@@ -262,7 +272,7 @@ internal sealed class LogBatch
     {
         if (Count >= Entries.Length)
             return false;
-            
+
         Entries[Count++] = entry;
         return true;
     }
@@ -286,7 +296,8 @@ internal sealed class LogBatch
 /// <summary>
 /// Lightweight object pool implementation.
 /// </summary>
-internal sealed class DefaultObjectProvider<T> where T : class
+internal sealed class DefaultObjectProvider<T>
+    where T : class
 {
     private readonly Func<T> _factory;
     private readonly T?[] _pool;
@@ -321,5 +332,3 @@ internal sealed class DefaultObjectProvider<T> where T : class
         }
     }
 }
-
-

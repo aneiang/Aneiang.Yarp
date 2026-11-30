@@ -1,11 +1,11 @@
-using Aneiang.Yarp.Dashboard.Infrastructure.Performance;
+using System.Text.Json;
+using System.Text.Unicode;
 using Aneiang.Yarp.Dashboard.Infrastructure;
+using Aneiang.Yarp.Dashboard.Infrastructure.Performance;
 using Aneiang.Yarp.Plugin.ProxyLog;
 using Aneiang.Yarp.Plugin.ProxyLog.Models;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Options;
-using System.Text.Json;
-using System.Text.Unicode;
 
 namespace Aneiang.Yarp.Dashboard.Modules.Dashboard.Services;
 
@@ -16,14 +16,28 @@ namespace Aneiang.Yarp.Dashboard.Modules.Dashboard.Services;
 /// </summary>
 public sealed class LogSanitizer : ILogSanitizer
 {
-    private static readonly HashSet<string> _defaultHeaderBlacklist = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly HashSet<string> _defaultHeaderBlacklist = new(
+        StringComparer.OrdinalIgnoreCase
+    )
     {
-        "Authorization", "Cookie", "Set-Cookie", "X-Api-Key", "X-Auth-Token"
+        "Authorization",
+        "Cookie",
+        "Set-Cookie",
+        "X-Api-Key",
+        "X-Auth-Token",
     };
 
-    private static readonly HashSet<string> _defaultJsonFieldSanitizeList = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly HashSet<string> _defaultJsonFieldSanitizeList = new(
+        StringComparer.OrdinalIgnoreCase
+    )
     {
-        "password", "token", "secret", "apikey", "api-key", "access_token", "refresh_token"
+        "password",
+        "token",
+        "secret",
+        "apikey",
+        "api-key",
+        "access_token",
+        "refresh_token",
     };
 
     // Reuse JsonSerializerOptions instance to avoid allocations
@@ -32,7 +46,7 @@ public sealed class LogSanitizer : ILogSanitizer
     private static readonly JsonSerializerOptions _jsonOptions = new()
     {
         WriteIndented = false,
-        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.Create(UnicodeRanges.All)
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.Create(UnicodeRanges.All),
     };
 
     // Cached options values to avoid repeated property access
@@ -55,17 +69,23 @@ public sealed class LogSanitizer : ILogSanitizer
         // Build header blacklist - merged default + custom
         _headerBlacklist = new HashSet<string>(
             opt.ProxyLog.LogHeaderBlacklist ?? (IEnumerable<string>)_defaultHeaderBlacklist,
-            StringComparer.OrdinalIgnoreCase);
+            StringComparer.OrdinalIgnoreCase
+        );
 
         // Build JSON field sanitize list - merged default + custom
         _jsonFieldSanitizeList = new HashSet<string>(
-            opt.ProxyLog.LogJsonFieldSanitizeList ?? (IEnumerable<string>)_defaultJsonFieldSanitizeList,
-            StringComparer.OrdinalIgnoreCase);
+            opt.ProxyLog.LogJsonFieldSanitizeList
+                ?? (IEnumerable<string>)_defaultJsonFieldSanitizeList,
+            StringComparer.OrdinalIgnoreCase
+        );
 
         // Cache query blacklist to avoid rebuilding on every SanitizeQueryString call
         if (opt.ProxyLog.LogQueryBlacklist != null && opt.ProxyLog.LogQueryBlacklist.Count > 0)
         {
-            _queryBlacklist = new HashSet<string>(opt.ProxyLog.LogQueryBlacklist, StringComparer.OrdinalIgnoreCase);
+            _queryBlacklist = new HashSet<string>(
+                opt.ProxyLog.LogQueryBlacklist,
+                StringComparer.OrdinalIgnoreCase
+            );
             _hasQueryBlacklist = true;
         }
     }
@@ -87,9 +107,10 @@ public sealed class LogSanitizer : ILogSanitizer
 
         foreach (var header in headers)
         {
-            sanitized.Add(header.Key, _headerBlacklist.Contains(header.Key)
-                ? "***REDACTED***"
-                : header.Value.ToString());
+            sanitized.Add(
+                header.Key,
+                _headerBlacklist.Contains(header.Key) ? "***REDACTED***" : header.Value.ToString()
+            );
         }
 
         return sanitized;
@@ -130,7 +151,8 @@ public sealed class LogSanitizer : ILogSanitizer
             var first = true;
             foreach (var kvp in sanitized)
             {
-                if (!first) sb.Append('&');
+                if (!first)
+                    sb.Append('&');
                 sb.Append(kvp.Key).Append('=').Append(kvp.Value);
                 first = false;
             }
@@ -184,8 +206,8 @@ public sealed class LogSanitizer : ILogSanitizer
         var separator = contentType.IndexOf(';');
         var mediaType = separator >= 0 ? contentType.AsSpan(0, separator) : contentType.AsSpan();
         mediaType = mediaType.Trim();
-        return mediaType.Equals("application/json", StringComparison.OrdinalIgnoreCase) ||
-               mediaType.EndsWith("+json", StringComparison.OrdinalIgnoreCase);
+        return mediaType.Equals("application/json", StringComparison.OrdinalIgnoreCase)
+            || mediaType.EndsWith("+json", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
@@ -224,7 +246,7 @@ public sealed class LogSanitizer : ILogSanitizer
             JsonValueKind.Number => element.Clone(),
             JsonValueKind.True => true,
             JsonValueKind.False => false,
-            _ => element.GetRawText()
+            _ => element.GetRawText(),
         };
     }
 

@@ -7,7 +7,7 @@ public enum PluginResourceHealthStatus
     Healthy,
     Degraded,
     Faulted,
-    Stopping
+    Stopping,
 }
 
 public sealed record PluginRuntimeResourceSnapshot(
@@ -18,7 +18,8 @@ public sealed record PluginRuntimeResourceSnapshot(
     DateTimeOffset? StartedAt,
     DateTimeOffset? StoppedAt,
     string? Message,
-    IReadOnlyDictionary<string, long> Statistics);
+    IReadOnlyDictionary<string, long> Statistics
+);
 
 /// <summary>Controllable runtime resource owned by one plugin. Registration in DI does not start the resource.</summary>
 public interface IPluginRuntimeResource
@@ -28,7 +29,9 @@ public interface IPluginRuntimeResource
     string ResourceType { get; }
     ValueTask StartResourceAsync(CancellationToken cancellationToken);
     ValueTask StopResourceAsync(CancellationToken cancellationToken);
-    ValueTask<PluginRuntimeResourceSnapshot> CheckHealthAsync(CancellationToken cancellationToken = default);
+    ValueTask<PluginRuntimeResourceSnapshot> CheckHealthAsync(
+        CancellationToken cancellationToken = default
+    );
 }
 
 /// <summary>Aggregated resource usage for a single plugin.</summary>
@@ -46,7 +49,8 @@ public sealed record PluginResourceUsage(
     PluginResourceHealthStatus OverallHealth,
     TimeSpan Uptime,
     DateTimeOffset LastUpdated,
-    IReadOnlyDictionary<string, long> CustomStatistics);
+    IReadOnlyDictionary<string, long> CustomStatistics
+);
 
 /// <summary>Monitors and aggregates per-plugin resource usage statistics.</summary>
 public interface IPluginResourceMonitor
@@ -72,8 +76,8 @@ public sealed record PluginResourceUsageTotals(
     long TotalRequestCount,
     long TotalErrorCount,
     double OverallAverageLatencyMs,
-    int TotalActiveResources);
-
+    int TotalActiveResources
+);
 
 public interface IPluginResourceLifecycleCoordinator
 {

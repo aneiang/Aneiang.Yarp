@@ -31,7 +31,7 @@ public class AIService
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         PropertyNameCaseInsensitive = true,
-        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
+        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
     };
 
     private readonly HttpClient _http;
@@ -39,7 +39,11 @@ public class AIService
     private readonly AIFunctionService _functionService;
     private readonly IAIConversationRepository _conversationRepo;
 
-    public AIService(AIConfigStore config, AIFunctionService functionService, IAIConversationRepository conversationRepo)
+    public AIService(
+        AIConfigStore config,
+        AIFunctionService functionService,
+        IAIConversationRepository conversationRepo
+    )
     {
         _http = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
         _config = config;
@@ -57,17 +61,23 @@ public class AIService
             return (false, "API Key is not configured");
 
         var baseUrl = opts.BaseUrl.TrimEnd('/');
-        var body = JsonSerializer.Serialize(new
-        {
-            model = opts.ChatModel,
-            messages = new[] { new { role = "user", content = "Hi" } },
-            max_tokens = 5
-        }, JsonOpts);
+        var body = JsonSerializer.Serialize(
+            new
+            {
+                model = opts.ChatModel,
+                messages = new[] { new { role = "user", content = "Hi" } },
+                max_tokens = 5,
+            },
+            JsonOpts
+        );
 
         try
         {
             using var req = new HttpRequestMessage(HttpMethod.Post, $"{baseUrl}/chat/completions");
-            req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", opts.ApiKey);
+            req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue(
+                "Bearer",
+                opts.ApiKey
+            );
             req.Content = new StringContent(body, Encoding.UTF8, "application/json");
             using var resp = await _http.SendAsync(req);
             if (resp.IsSuccessStatusCode)
@@ -86,7 +96,11 @@ public class AIService
     /// chat model by default; callers can override <paramref name="model"/>.
     /// </summary>
     public async Task<(bool ok, string content)> CompleteAsync(
-        string systemPrompt, string userMessage, string? model = null, CancellationToken ct = default)
+        string systemPrompt,
+        string userMessage,
+        string? model = null,
+        CancellationToken ct = default
+    )
     {
         var opts = _config.Current;
         if (!opts.IsConfigured)
@@ -99,17 +113,20 @@ public class AIService
             ["messages"] = new object[]
             {
                 new { role = "system", content = systemPrompt },
-                new { role = "user", content = userMessage }
+                new { role = "user", content = userMessage },
             },
             ["max_tokens"] = opts.MaxTokens,
-            ["temperature"] = opts.Temperature
+            ["temperature"] = opts.Temperature,
         };
         var body = JsonSerializer.Serialize(payload, JsonOpts);
 
         try
         {
             using var req = new HttpRequestMessage(HttpMethod.Post, $"{baseUrl}/chat/completions");
-            req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", opts.ApiKey);
+            req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue(
+                "Bearer",
+                opts.ApiKey
+            );
             req.Content = new StringContent(body, Encoding.UTF8, "application/json");
             using var resp = await _http.SendAsync(req, ct);
             if (!resp.IsSuccessStatusCode)
@@ -119,13 +136,24 @@ public class AIService
             }
             var json = await resp.Content.ReadAsStringAsync(ct);
             using var doc = JsonDocument.Parse(json);
-            if (doc.RootElement.TryGetProperty("choices", out var choices) && choices.GetArrayLength() > 0)
+            if (
+                doc.RootElement.TryGetProperty("choices", out var choices)
+                && choices.GetArrayLength() > 0
+            )
             {
                 var message = choices[0].GetProperty("message");
-                if (message.TryGetProperty("content", out var c) && c.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(c.GetString()))
+                if (
+                    message.TryGetProperty("content", out var c)
+                    && c.ValueKind == JsonValueKind.String
+                    && !string.IsNullOrWhiteSpace(c.GetString())
+                )
                     return (true, c.GetString()!.Trim());
                 // Some reasoning models put the answer in reasoning_content instead.
-                if (message.TryGetProperty("reasoning_content", out var r) && r.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(r.GetString()))
+                if (
+                    message.TryGetProperty("reasoning_content", out var r)
+                    && r.ValueKind == JsonValueKind.String
+                    && !string.IsNullOrWhiteSpace(r.GetString())
+                )
                     return (true, r.GetString()!.Trim());
             }
             return (true, "");
@@ -147,17 +175,26 @@ public class AIService
     public async IAsyncEnumerable<AIStreamEvent> StreamChatAsync(
         string sessionId,
         string userMessage,
-        [EnumeratorCancellation] CancellationToken ct = default)
+        [EnumeratorCancellation] CancellationToken ct = default
+    )
     {
         var opts = _config.Current;
         if (!opts.IsConfigured)
         {
-            yield return new AIStreamEvent { Type = "error", Error = "AI is not configured. Please set up API Key in Settings." };
+            yield return new AIStreamEvent
+            {
+                Type = "error",
+                Error = "AI is not configured. Please set up API Key in Settings.",
+            };
             yield break;
         }
 
         // Load conversation history
-        var history = await _conversationRepo.GetSessionMessagesAsync(sessionId, opts.MaxHistory, ct);
+        var history = await _conversationRepo.GetSessionMessagesAsync(
+            sessionId,
+            opts.MaxHistory,
+            ct
+        );
 
         // Build messages
         var messages = new List<Dictionary<string, object?>>();
@@ -173,13 +210,16 @@ public class AIService
         messages.Add(new() { ["role"] = "user", ["content"] = userMessage });
 
         // Save user message
-        await _conversationRepo.SaveMessageAsync(new AIConversationEntry
-        {
-            SessionId = sessionId,
-            Role = "user",
-            Content = userMessage,
-            CreatedAt = DateTime.Now
-        }, ct);
+        await _conversationRepo.SaveMessageAsync(
+            new AIConversationEntry
+            {
+                SessionId = sessionId,
+                Role = "user",
+                Content = userMessage,
+                CreatedAt = DateTime.Now,
+            },
+            ct
+        );
 
         // Stream the chat with tools
         var fullResponse = new StringBuilder();
@@ -188,7 +228,9 @@ public class AIService
         var toolCallArgs = new List<string>();
         var eventCount = 0;
 
-        await foreach (var evt in StreamLLMCallAsync(messages, AIFunctionService.GetToolDefinitions(), ct))
+        await foreach (
+            var evt in StreamLLMCallAsync(messages, AIFunctionService.GetToolDefinitions(), ct)
+        )
         {
             eventCount++;
             if (evt.Type == "chunk" && evt.Content != null)
@@ -204,35 +246,53 @@ public class AIService
 
         if (eventCount == 0)
         {
-            yield return new AIStreamEvent { Type = "error", Error = "LLM API returned no streaming data. Check server logs for details (model name, base URL, API key validity)." };
+            yield return new AIStreamEvent
+            {
+                Type = "error",
+                Error =
+                    "LLM API returned no streaming data. Check server logs for details (model name, base URL, API key validity).",
+            };
         }
 
         // Build assistant message for history
         var assistantContent = fullResponse.ToString();
-        var assistantMsg = new Dictionary<string, object?> { ["role"] = "assistant", ["content"] = assistantContent };
+        var assistantMsg = new Dictionary<string, object?>
+        {
+            ["role"] = "assistant",
+            ["content"] = assistantContent,
+        };
 
         if (toolCallNames.Count > 0)
         {
-            var toolCallsArray = toolCallNames.Select((name, i) => new Dictionary<string, object?>
-            {
-                ["id"] = toolCallIds[i],
-                ["type"] = "function",
-                ["function"] = new { name, arguments = toolCallArgs[i] }
-            }).ToArray();
+            var toolCallsArray = toolCallNames
+                .Select(
+                    (name, i) =>
+                        new Dictionary<string, object?>
+                        {
+                            ["id"] = toolCallIds[i],
+                            ["type"] = "function",
+                            ["function"] = new { name, arguments = toolCallArgs[i] },
+                        }
+                )
+                .ToArray();
             assistantMsg["tool_calls"] = toolCallsArray;
         }
 
         messages.Add(assistantMsg);
 
         // Save assistant response
-        await _conversationRepo.SaveMessageAsync(new AIConversationEntry
-        {
-            SessionId = sessionId,
-            Role = "assistant",
-            Content = assistantContent,
-            FunctionCalls = toolCallNames.Count > 0 ? JsonSerializer.Serialize(toolCallNames) : null,
-            CreatedAt = DateTime.Now
-        }, ct);
+        await _conversationRepo.SaveMessageAsync(
+            new AIConversationEntry
+            {
+                SessionId = sessionId,
+                Role = "assistant",
+                Content = assistantContent,
+                FunctionCalls =
+                    toolCallNames.Count > 0 ? JsonSerializer.Serialize(toolCallNames) : null,
+                CreatedAt = DateTime.Now,
+            },
+            ct
+        );
 
         yield return new AIStreamEvent { Type = "done" };
     }
@@ -241,7 +301,8 @@ public class AIService
     private async IAsyncEnumerable<AIStreamEvent> StreamLLMCallAsync(
         List<Dictionary<string, object?>> messages,
         List<object>? tools,
-        [EnumeratorCancellation] CancellationToken ct)
+        [EnumeratorCancellation] CancellationToken ct
+    )
     {
         var opts = _config.Current;
         var baseUrl = opts.BaseUrl.TrimEnd('/');
@@ -252,7 +313,7 @@ public class AIService
             ["messages"] = messages,
             ["stream"] = true,
             ["max_tokens"] = opts.MaxTokens,
-            ["temperature"] = opts.Temperature
+            ["temperature"] = opts.Temperature,
         };
         if (!string.IsNullOrEmpty(opts.ReasoningEffort) && opts.ReasoningEffort != "auto")
             requestPayload["reasoning_effort"] = opts.ReasoningEffort;
@@ -268,7 +329,10 @@ public class AIService
         try
         {
             using var req = new HttpRequestMessage(HttpMethod.Post, $"{baseUrl}/chat/completions");
-            req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", opts.ApiKey);
+            req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue(
+                "Bearer",
+                opts.ApiKey
+            );
             req.Content = new StringContent(body, Encoding.UTF8, "application/json");
             var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
             statusCode = (int)resp.StatusCode;
@@ -276,7 +340,8 @@ public class AIService
             if (!resp.IsSuccessStatusCode)
             {
                 var errBody = await resp.Content.ReadAsStringAsync(ct);
-                errorMsg = $"LLM API error {statusCode} ({respContentType}): {Truncate(errBody, 300)}";
+                errorMsg =
+                    $"LLM API error {statusCode} ({respContentType}): {Truncate(errBody, 300)}";
             }
             else
             {
@@ -285,7 +350,8 @@ public class AIService
         }
         catch (OperationCanceledException)
         {
-            errorMsg = "Request was cancelled. This may be due to client disconnect, HttpClient timeout, or HttpContext.RequestAborted.";
+            errorMsg =
+                "Request was cancelled. This may be due to client disconnect, HttpClient timeout, or HttpContext.RequestAborted.";
         }
         catch (Exception ex)
         {
@@ -300,7 +366,8 @@ public class AIService
 
         // Parse SSE stream
         using var reader = new StreamReader(responseStream!);
-        var toolCallAccumulator = new Dictionary<int, (string id, string name, StringBuilder args)>();
+        var toolCallAccumulator =
+            new Dictionary<int, (string id, string name, StringBuilder args)>();
         var hasToolCalls = false;
         var dataLineCount = 0;
 
@@ -311,22 +378,34 @@ public class AIService
         while (true)
         {
             var line = await reader.ReadLineAsync(ct);
-            if (line == null) break;
-            if (!line.StartsWith("data: ") && !line.StartsWith("data:")) continue;
+            if (line == null)
+                break;
+            if (!line.StartsWith("data: ") && !line.StartsWith("data:"))
+                continue;
             dataLineCount++;
 
             // Extract data after "data: " or "data:"
             var data = line.StartsWith("data: ") ? line[6..] : line[5..];
-            if (data.StartsWith(" ")) data = data[1..];
-            if (data == "[DONE]") break;
+            if (data.StartsWith(" "))
+                data = data[1..];
+            if (data == "[DONE]")
+                break;
 
             ChatChunk? chunk;
-            try { chunk = JsonSerializer.Deserialize<ChatChunk>(data, JsonOpts); }
-            catch { continue; }
-            if (chunk?.Choices == null || chunk.Choices.Count == 0) continue;
+            try
+            {
+                chunk = JsonSerializer.Deserialize<ChatChunk>(data, JsonOpts);
+            }
+            catch
+            {
+                continue;
+            }
+            if (chunk?.Choices == null || chunk.Choices.Count == 0)
+                continue;
 
             var delta = chunk.Choices[0].Delta;
-            if (delta == null) continue;
+            if (delta == null)
+                continue;
 
             // Stream content (some reasoning models put text in reasoning_content instead of content)
             if (!string.IsNullOrEmpty(delta.Content))
@@ -336,7 +415,11 @@ public class AIService
             else if (!string.IsNullOrEmpty(delta.ReasoningContent))
             {
                 // Reasoning models stream their thinking in reasoning_content; show separately
-                yield return new AIStreamEvent { Type = "reasoning", Content = delta.ReasoningContent };
+                yield return new AIStreamEvent
+                {
+                    Type = "reasoning",
+                    Content = delta.ReasoningContent,
+                };
             }
 
             // Accumulate tool calls
@@ -347,12 +430,19 @@ public class AIService
                 {
                     var idx = tc.Index ?? 0;
                     if (!toolCallAccumulator.ContainsKey(idx))
-                        toolCallAccumulator[idx] = (tc.Id ?? "", tc.Function?.Name ?? "", new StringBuilder());
+                        toolCallAccumulator[idx] = (
+                            tc.Id ?? "",
+                            tc.Function?.Name ?? "",
+                            new StringBuilder()
+                        );
 
                     var entry = toolCallAccumulator[idx];
-                    if (!string.IsNullOrEmpty(tc.Id)) entry.id = tc.Id;
-                    if (!string.IsNullOrEmpty(tc.Function?.Name)) entry.name = tc.Function.Name;
-                    if (tc.Function?.Arguments != null) entry.args.Append(tc.Function.Arguments);
+                    if (!string.IsNullOrEmpty(tc.Id))
+                        entry.id = tc.Id;
+                    if (!string.IsNullOrEmpty(tc.Function?.Name))
+                        entry.name = tc.Function.Name;
+                    if (tc.Function?.Arguments != null)
+                        entry.args.Append(tc.Function.Arguments);
                     toolCallAccumulator[idx] = entry;
                 }
             }
@@ -360,7 +450,11 @@ public class AIService
 
         if (dataLineCount == 0)
         {
-            yield return new AIStreamEvent { Type = "error", Error = $"LLM API returned no SSE data lines. HTTP {statusCode} {respContentType}." };
+            yield return new AIStreamEvent
+            {
+                Type = "error",
+                Error = $"LLM API returned no SSE data lines. HTTP {statusCode} {respContentType}.",
+            };
             yield break;
         }
 
@@ -379,13 +473,17 @@ public class AIService
                     ToolName = name,
                     ToolArgs = args,
                     ToolCallId = id,
-                    IsWriteTool = isWrite
+                    IsWriteTool = isWrite,
                 };
 
                 if (!isWrite)
                 {
                     JsonElement? parsedArgs = null;
-                    try { parsedArgs = JsonDocument.Parse(args).RootElement.Clone(); } catch { }
+                    try
+                    {
+                        parsedArgs = JsonDocument.Parse(args).RootElement.Clone();
+                    }
+                    catch { }
                     var sw = System.Diagnostics.Stopwatch.StartNew();
                     var result = await _functionService.ExecuteReadToolAsync(name, parsedArgs);
                     sw.Stop();
@@ -395,15 +493,17 @@ public class AIService
                         Type = "tool_result",
                         ToolName = name,
                         ToolResult = result,
-                        ElapsedMs = Math.Round(sw.Elapsed.TotalMilliseconds, 1)
+                        ElapsedMs = Math.Round(sw.Elapsed.TotalMilliseconds, 1),
                     };
                     // Add tool result to messages for the next LLM call
-                    messages.Add(new Dictionary<string, object?>
-                    {
-                        ["role"] = "tool",
-                        ["tool_call_id"] = id,
-                        ["content"] = result
-                    });
+                    messages.Add(
+                        new Dictionary<string, object?>
+                        {
+                            ["role"] = "tool",
+                            ["tool_call_id"] = id,
+                            ["content"] = result,
+                        }
+                    );
                 }
             }
 
@@ -425,27 +525,34 @@ public class AIService
         public string? Id { get; set; }
         public List<ChatChoice>? Choices { get; set; }
     }
+
     private class ChatChoice
     {
         public ChatDelta? Delta { get; set; }
+
         [System.Text.Json.Serialization.JsonPropertyName("finish_reason")]
         public string? FinishReason { get; set; }
     }
+
     private class ChatDelta
     {
         public string? Role { get; set; }
         public string? Content { get; set; }
+
         [System.Text.Json.Serialization.JsonPropertyName("reasoning_content")]
         public string? ReasoningContent { get; set; }
+
         [System.Text.Json.Serialization.JsonPropertyName("tool_calls")]
         public List<ToolCallDelta>? ToolCalls { get; set; }
     }
+
     private class ToolCallDelta
     {
         public int? Index { get; set; }
         public string? Id { get; set; }
         public ToolCallFunction? Function { get; set; }
     }
+
     private class ToolCallFunction
     {
         public string? Name { get; set; }

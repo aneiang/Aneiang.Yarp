@@ -34,7 +34,8 @@ public sealed class OverviewSnapshotProvider : IOverviewSnapshotProvider
         IDashboardInfoQueryService infoQuery,
         IProxyLogStore logStore,
         IProxyConfigErrorStore errorStore,
-        ILogger<OverviewSnapshotProvider> logger)
+        ILogger<OverviewSnapshotProvider> logger
+    )
     {
         _clusterQuery = clusterQuery;
         _routeQuery = routeQuery;
@@ -50,7 +51,10 @@ public sealed class OverviewSnapshotProvider : IOverviewSnapshotProvider
         await Task.Yield();
 
         // --- Cluster + health distribution (cluster-level, not destination-level) ---
-        int clusterCount = 0, healthyCount = 0, unknownCount = 0, unhealthyCount = 0;
+        int clusterCount = 0,
+            healthyCount = 0,
+            unknownCount = 0,
+            unhealthyCount = 0;
         try
         {
             var clusters = _clusterQuery.GetClusters();
@@ -84,7 +88,8 @@ public sealed class OverviewSnapshotProvider : IOverviewSnapshotProvider
         // --- System metrics ---
         double cpuUsage = 0;
         long memoryMb = 0;
-        int gcCount = 0, threadCount = 0;
+        int gcCount = 0,
+            threadCount = 0;
         try
         {
             var info = _infoQuery.GetInfo();
@@ -126,7 +131,7 @@ public sealed class OverviewSnapshotProvider : IOverviewSnapshotProvider
                     {
                         RouteId = g.Key,
                         ErrorCount = g.Count(),
-                        TotalCount = relevantEntries.Count(e => (e.RouteId ?? "unknown") == g.Key)
+                        TotalCount = relevantEntries.Count(e => (e.RouteId ?? "unknown") == g.Key),
                     })
                     .Where(r => r.ErrorCount > 0)
                     .OrderByDescending(r => r.ErrorCount)
@@ -135,9 +140,10 @@ public sealed class OverviewSnapshotProvider : IOverviewSnapshotProvider
                     {
                         RouteId = r.RouteId,
                         ErrorCount = r.ErrorCount,
-                        ErrorRate = r.TotalCount > 0
-                            ? Math.Round((double)r.ErrorCount / r.TotalCount * 100, 1)
-                            : 0
+                        ErrorRate =
+                            r.TotalCount > 0
+                                ? Math.Round((double)r.ErrorCount / r.TotalCount * 100, 1)
+                                : 0,
                     })
                     .ToList();
 
@@ -152,7 +158,7 @@ public sealed class OverviewSnapshotProvider : IOverviewSnapshotProvider
                         {
                             ClusterId = g.Key,
                             AvgLatency = Math.Round(latencies.Average(), 1),
-                            P99Latency = CalculateP99(latencies)
+                            P99Latency = CalculateP99(latencies),
                         };
                     })
                     .OrderByDescending(c => c.P99Latency)
@@ -191,18 +197,21 @@ public sealed class OverviewSnapshotProvider : IOverviewSnapshotProvider
             TopErrorRoutes = topErrorRoutes,
             TopSlowClusters = topSlowClusters,
             ProxyConfigHealth = proxyConfigHealth,
-            Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+            Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
         };
     }
 
     private static double CalculateP99(List<double> sorted)
     {
-        if (sorted.Count == 0) return 0;
-        if (sorted.Count == 1) return sorted[0];
+        if (sorted.Count == 0)
+            return 0;
+        if (sorted.Count == 1)
+            return sorted[0];
         var idx = 0.99 * (sorted.Count - 1);
         var lower = (int)Math.Floor(idx);
         var upper = (int)Math.Ceiling(idx);
-        if (lower == upper) return sorted[lower];
+        if (lower == upper)
+            return sorted[lower];
         return sorted[lower] + (sorted[upper] - sorted[lower]) * (idx - lower);
     }
 }

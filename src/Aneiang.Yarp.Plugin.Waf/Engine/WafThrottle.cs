@@ -87,7 +87,8 @@ public sealed class WafThrottle
             // Rejected requests deliberately do not extend the window — otherwise a client that
             // keeps hammering would never be let back in, which turns a throttle into a ban.
             retryAfter = TimeSpan.FromTicks(Math.Max(0, quota.Window.Ticks - elapsed));
-            if (retryAfter <= TimeSpan.Zero) retryAfter = quota.Window;
+            if (retryAfter <= TimeSpan.Zero)
+                retryAfter = quota.Window;
             return false;
         }
     }
@@ -98,13 +99,16 @@ public sealed class WafThrottle
     private void SweepIfDue(DateTime now)
     {
         var last = Interlocked.Read(ref _lastSweepTicks);
-        if (now.Ticks - last < SweepInterval.Ticks) return;
-        if (Interlocked.CompareExchange(ref _lastSweepTicks, now.Ticks, last) != last) return;
+        if (now.Ticks - last < SweepInterval.Ticks)
+            return;
+        if (Interlocked.CompareExchange(ref _lastSweepTicks, now.Ticks, last) != last)
+            return;
 
         foreach (var pair in _buckets)
         {
             var idle = now.Ticks - Interlocked.Read(ref pair.Value.LastSeenTicks);
-            if (idle <= BucketLifetime.Ticks) continue;
+            if (idle <= BucketLifetime.Ticks)
+                continue;
 
             // The lock makes "still idle?" and "remove" atomic with respect to TryAcquire, so a
             // bucket that just became active cannot be dropped between the two steps.
@@ -115,7 +119,8 @@ public sealed class WafThrottle
             }
         }
 
-        if (_buckets.Count <= MaxBuckets) return;
+        if (_buckets.Count <= MaxBuckets)
+            return;
 
         // Still oversized: drop the least recently seen half. Losing a counter here is far less
         // bad than letting an unbounded dictionary become the outage.

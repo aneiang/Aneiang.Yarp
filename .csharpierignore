@@ -1,0 +1,14 @@
+# Third-party vendored assets (Monaco editor etc.) — never reformat vendor code
+**/wwwroot/**
+
+# Razor views: CSharpier's Razor support is incomplete and these contain large inline CSS/JS
+**/*.cshtml
+
+# Build output
+**/bin/
+**/obj/
+**/artifacts/
+
+# Generated / restored content
+**/.git/
+**/.vs/

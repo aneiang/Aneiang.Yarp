@@ -31,7 +31,11 @@ public sealed class WebhookUrlMaskerTests
     [InlineData("https://x.example/hook?TOKEN=abc")]
     public void Display_masking_covers_every_token_style_parameter(string url)
     {
-        Assert.DoesNotContain("=abc", WebhookUrlMasker.MaskForDisplay(url), StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "=abc",
+            WebhookUrlMasker.MaskForDisplay(url),
+            StringComparison.Ordinal
+        );
     }
 
     [Fact]
@@ -48,14 +52,21 @@ public sealed class WebhookUrlMaskerTests
     public void Log_masking_is_stable_for_the_same_target()
     {
         // Two log lines about the same endpoint have to be matchable, or the digest is useless.
-        Assert.Equal(WebhookUrlMasker.MaskForLog(DingTalkUrl), WebhookUrlMasker.MaskForLog(DingTalkUrl));
+        Assert.Equal(
+            WebhookUrlMasker.MaskForLog(DingTalkUrl),
+            WebhookUrlMasker.MaskForLog(DingTalkUrl)
+        );
     }
 
     [Fact]
     public void Log_masking_differs_for_different_targets()
     {
-        var a = WebhookUrlMasker.MaskForLog("https://oapi.dingtalk.com/robot/send?access_token=aaa");
-        var b = WebhookUrlMasker.MaskForLog("https://oapi.dingtalk.com/robot/send?access_token=bbb");
+        var a = WebhookUrlMasker.MaskForLog(
+            "https://oapi.dingtalk.com/robot/send?access_token=aaa"
+        );
+        var b = WebhookUrlMasker.MaskForLog(
+            "https://oapi.dingtalk.com/robot/send?access_token=bbb"
+        );
 
         Assert.NotEqual(a, b);
     }
@@ -64,7 +75,9 @@ public sealed class WebhookUrlMaskerTests
     public void A_secret_in_the_path_does_not_survive_log_masking()
     {
         // Slack puts the credential in the path, not the query.
-        var masked = WebhookUrlMasker.MaskForLog("https://hooks.slack.com/services/T000/B000/verysecret");
+        var masked = WebhookUrlMasker.MaskForLog(
+            "https://hooks.slack.com/services/T000/B000/verysecret"
+        );
 
         Assert.DoesNotContain("verysecret", masked, StringComparison.Ordinal);
         Assert.DoesNotContain("services", masked, StringComparison.Ordinal);

@@ -1,5 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -28,7 +27,11 @@
       in a way nobody can read. It also keeps the plugin folder to your assembly plus your own
       dependencies, which is the only thing worth upgrading later.
     -->
-    <PackageReference Include="Aneiang.Yarp.Plugin.Abstractions" Version="2.3.0.41" ExcludeAssets="runtime" />
+    <PackageReference
+      Include="Aneiang.Yarp.Plugin.Abstractions"
+      Version="2.3.0.41"
+      ExcludeAssets="runtime"
+    />
 
     <!--
       Needed for one type: IGatewaySnapshotPublisher (namespace Aneiang.Yarp.Services), the per-request
@@ -65,13 +68,29 @@
     </PropertyGroup>
   </Target>
 
-  <Target Name="GeneratePluginManifest" AfterTargets="Build" DependsOnTargets="RenderPluginManifest">
-    <WriteLinesToFile File="$(TargetDir)plugin.json" Lines="$(_PluginManifestText)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+  <Target
+    Name="GeneratePluginManifest"
+    AfterTargets="Build"
+    DependsOnTargets="RenderPluginManifest"
+  >
+    <WriteLinesToFile
+      File="$(TargetDir)plugin.json"
+      Lines="$(_PluginManifestText)"
+      Overwrite="true"
+      WriteOnlyWhenDifferent="true"
+    />
   </Target>
 
   <!-- After publish the folder is what gets copied into the host's plugins directory. -->
-  <Target Name="GeneratePluginManifestOnPublish" AfterTargets="Publish" DependsOnTargets="RenderPluginManifest">
-    <WriteLinesToFile File="$(PublishDir)plugin.json" Lines="$(_PluginManifestText)" Overwrite="true" />
+  <Target
+    Name="GeneratePluginManifestOnPublish"
+    AfterTargets="Publish"
+    DependsOnTargets="RenderPluginManifest"
+  >
+    <WriteLinesToFile
+      File="$(PublishDir)plugin.json"
+      Lines="$(_PluginManifestText)"
+      Overwrite="true"
+    />
   </Target>
-
 </Project>

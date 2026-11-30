@@ -24,7 +24,9 @@ public sealed class TrustedProxyConfiguratorTests
     public void A_blank_entry_does_not_count_as_configuration()
     {
         var result = TrustedProxyConfigurator.Build(
-            new TrustedProxyOptions { TrustedProxies = ["", "   "] }, out _);
+            new TrustedProxyOptions { TrustedProxies = ["", "   "] },
+            out _
+        );
 
         Assert.Null(result);
     }
@@ -33,11 +35,16 @@ public sealed class TrustedProxyConfiguratorTests
     public void A_trusted_proxy_is_listed_and_the_hop_limit_is_one()
     {
         var result = TrustedProxyConfigurator.Build(
-            new TrustedProxyOptions { TrustedProxies = ["10.0.0.5"] }, out var warning);
+            new TrustedProxyOptions { TrustedProxies = ["10.0.0.5"] },
+            out var warning
+        );
 
         Assert.NotNull(result);
         Assert.Null(warning);
-        Assert.Equal(ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto, result!.ForwardedHeaders);
+        Assert.Equal(
+            ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
+            result!.ForwardedHeaders
+        );
 
         // Two hops would mean walking past the trusted proxy into client-supplied text.
         Assert.Equal(1, result.ForwardLimit);
@@ -52,7 +59,9 @@ public sealed class TrustedProxyConfiguratorTests
         // The framework trusts ::1 and 127.0.0.1 by default. Inheriting that here would make the
         // trust list depend on a framework default rather than on configuration.
         var result = TrustedProxyConfigurator.Build(
-            new TrustedProxyOptions { TrustedProxies = ["10.0.0.5"] }, out _);
+            new TrustedProxyOptions { TrustedProxies = ["10.0.0.5"] },
+            out _
+        );
 
         Assert.DoesNotContain(IPAddress.Loopback, result!.KnownProxies);
         Assert.DoesNotContain(IPAddress.IPv6Loopback, result.KnownProxies);
@@ -62,7 +71,9 @@ public sealed class TrustedProxyConfiguratorTests
     public void A_cidr_network_becomes_a_trusted_network()
     {
         var result = TrustedProxyConfigurator.Build(
-            new TrustedProxyOptions { TrustedNetworks = ["10.0.0.0/8"] }, out var warning);
+            new TrustedProxyOptions { TrustedNetworks = ["10.0.0.0/8"] },
+            out var warning
+        );
 
         Assert.NotNull(result);
         Assert.Null(warning);
@@ -79,7 +90,9 @@ public sealed class TrustedProxyConfiguratorTests
     public void A_malformed_network_entry_is_skipped_with_a_warning(string entry)
     {
         var result = TrustedProxyConfigurator.Build(
-            new TrustedProxyOptions { TrustedNetworks = [entry] }, out var warning);
+            new TrustedProxyOptions { TrustedNetworks = [entry] },
+            out var warning
+        );
 
         Assert.Null(result);
         Assert.NotNull(warning);
@@ -92,7 +105,9 @@ public sealed class TrustedProxyConfiguratorTests
         // Partial configuration is the common case (one line edited by hand). Silently dropping the
         // typo and keeping the rest beats either ignoring everything or starting up trustingly.
         var result = TrustedProxyConfigurator.Build(
-            new TrustedProxyOptions { TrustedProxies = ["10.0.0.5", "10.0.0.O"] }, out var warning);
+            new TrustedProxyOptions { TrustedProxies = ["10.0.0.5", "10.0.0.O"] },
+            out var warning
+        );
 
         Assert.NotNull(result);
         Assert.Single(result!.KnownProxies);
@@ -106,7 +121,9 @@ public sealed class TrustedProxyConfiguratorTests
         // IPAddress.TryParse("10.0.0.0/8") is false, so this would already fail; the point is that
         // it is reported rather than treated as "no proxies configured".
         var result = TrustedProxyConfigurator.Build(
-            new TrustedProxyOptions { TrustedProxies = ["10.0.0.0/8"] }, out var warning);
+            new TrustedProxyOptions { TrustedProxies = ["10.0.0.0/8"] },
+            out var warning
+        );
 
         Assert.Null(result);
         Assert.NotNull(warning);

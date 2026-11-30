@@ -40,7 +40,8 @@ public class DashboardPagesController : Controller
         IDashboardLogQueryService logQuery,
         IOptions<DashboardOptions> dashboardOptions,
         IOptions<StorageOptions> storageOptions,
-        IOptions<DeploymentOptions> deploymentOptions)
+        IOptions<DeploymentOptions> deploymentOptions
+    )
     {
         _infoQuery = infoQuery;
         _clusterQuery = clusterQuery;
@@ -84,52 +85,116 @@ public class DashboardPagesController : Controller
 
     /// <summary>Overview page.</summary>
     [HttpGet("")]
-    public IActionResult Overview() { SetCommonViewBag("overview"); return View(); }
+    public IActionResult Overview()
+    {
+        SetCommonViewBag("overview");
+        return View();
+    }
 
     [HttpGet("clusters")]
-    public IActionResult Clusters() { SetCommonViewBag("clusters"); return View(); }
+    public IActionResult Clusters()
+    {
+        SetCommonViewBag("clusters");
+        return View();
+    }
 
     [HttpGet("routes")]
-    public IActionResult Routes() { SetCommonViewBag("routes"); return View(); }
+    public IActionResult Routes()
+    {
+        SetCommonViewBag("routes");
+        return View();
+    }
 
     [HttpGet("history")]
-    public IActionResult History() { SetCommonViewBag("history"); return View(); }
+    public IActionResult History()
+    {
+        SetCommonViewBag("history");
+        return View();
+    }
 
     [HttpGet("plugins")]
-    public IActionResult Plugins() { SetCommonViewBag("plugins"); return View(); }
+    public IActionResult Plugins()
+    {
+        SetCommonViewBag("plugins");
+        return View();
+    }
 
     [HttpGet("plugin-market")]
-    public IActionResult PluginMarket() { SetCommonViewBag("plugin-market"); return View(); }
+    public IActionResult PluginMarket()
+    {
+        SetCommonViewBag("plugin-market");
+        return View();
+    }
 
     [HttpGet("audit")]
-    public IActionResult Audit() { SetCommonViewBag("audit"); return View(); }
+    public IActionResult Audit()
+    {
+        SetCommonViewBag("audit");
+        return View();
+    }
 
     [HttpGet("settings")]
-    public IActionResult Settings() { SetCommonViewBag("settings"); return View(); }
+    public IActionResult Settings()
+    {
+        SetCommonViewBag("settings");
+        return View();
+    }
 
     [HttpGet("notifications")]
-    public IActionResult Notifications() { SetCommonViewBag("notifications"); return View(); }
+    public IActionResult Notifications()
+    {
+        SetCommonViewBag("notifications");
+        return View();
+    }
 
     [HttpGet("plugin-resources")]
-    public IActionResult PluginResources() { SetCommonViewBag("plugin-resources"); return View(); }
+    public IActionResult PluginResources()
+    {
+        SetCommonViewBag("plugin-resources");
+        return View();
+    }
 
     [HttpGet("plugin-center")]
-    public IActionResult PluginCenter() { SetCommonViewBag("plugin-center"); return View(); }
+    public IActionResult PluginCenter()
+    {
+        SetCommonViewBag("plugin-center");
+        return View();
+    }
 
     [HttpGet("logs")]
-    public IActionResult Logs() { SetCommonViewBag("logs"); return View(); }
+    public IActionResult Logs()
+    {
+        SetCommonViewBag("logs");
+        return View();
+    }
 
     [HttpGet("traffic")]
-    public IActionResult Traffic() { SetCommonViewBag("traffic"); return View(); }
+    public IActionResult Traffic()
+    {
+        SetCommonViewBag("traffic");
+        return View();
+    }
 
     [HttpGet("cluster-metrics")]
-    public IActionResult ClusterMetrics() { SetCommonViewBag("cluster-metrics"); return View(); }
+    public IActionResult ClusterMetrics()
+    {
+        SetCommonViewBag("cluster-metrics");
+        return View();
+    }
 
     [HttpGet("circuits")]
-    public IActionResult Circuits() { SetCommonViewBag("circuits"); return View(); }
+    public IActionResult Circuits()
+    {
+        SetCommonViewBag("circuits");
+        return View();
+    }
 
     [HttpGet("tracing")]
-    public IActionResult Tracing() { SetCommonViewBag("tracing"); return View(); }
+    public IActionResult Tracing()
+    {
+        SetCommonViewBag("tracing");
+        return View();
+    }
 
     #endregion
 
@@ -143,47 +208,56 @@ public class DashboardPagesController : Controller
         long dbSize = 0;
         if (!string.IsNullOrEmpty(dbPath) && System.IO.File.Exists(dbPath))
         {
-            try { dbSize = new FileInfo(dbPath).Length; }
-            catch { /* ignore */ }
+            try
+            {
+                dbSize = new FileInfo(dbPath).Length;
+            }
+            catch
+            { /* ignore */
+            }
         }
 
-        return Json(new
-        {
-            code = 200,
-            data = new
+        return Json(
+            new
             {
-                version = _infoQuery.GetInfo().Version,
-                routePrefix = RoutePrefix,
-                authMode = _authMode,
-                locale = _defaultLocale,
-                databaseFile = dbPath,
-                databaseSizeBytes = dbSize,
-                deployment = new
+                code = 200,
+                data = new
                 {
-                    mode = _deploymentOptions.Mode.ToString(),
-                    autoMiddleware = _deploymentOptions.AutoUseMiddleware,
-                    requireLoopbackAdmin = _deploymentOptions.RequireLoopbackForAdmin,
-                    requireLoopbackDashboard = _deploymentOptions.RequireLoopbackForDashboard,
-                    endpoints = _deploymentOptions.ResolvedEndpoints.Select(e => new
+                    version = _infoQuery.GetInfo().Version,
+                    routePrefix = RoutePrefix,
+                    authMode = _authMode,
+                    locale = _defaultLocale,
+                    databaseFile = dbPath,
+                    databaseSizeBytes = dbSize,
+                    deployment = new
                     {
-                        name = e.EndpointName,
-                        port = e.Port,
-                        address = e.IpAddress,
-                        role = e.Role,
-                        isPublic = e.IsPubliclyBound
-                    }).ToList(),
-                    healthCheck = new
-                    {
-                        enabled = _deploymentOptions.HealthCheck.Enabled,
-                        path = _deploymentOptions.HealthCheck.Path,
-                        readyPath = _deploymentOptions.HealthCheck.ReadyPath,
-                        livePath = _deploymentOptions.HealthCheck.LivePath,
-                        checkDatabase = _deploymentOptions.HealthCheck.CheckDatabase,
-                        checkConfigLoaded = _deploymentOptions.HealthCheck.CheckConfigLoaded
-                    }
-                }
+                        mode = _deploymentOptions.Mode.ToString(),
+                        autoMiddleware = _deploymentOptions.AutoUseMiddleware,
+                        requireLoopbackAdmin = _deploymentOptions.RequireLoopbackForAdmin,
+                        requireLoopbackDashboard = _deploymentOptions.RequireLoopbackForDashboard,
+                        endpoints = _deploymentOptions
+                            .ResolvedEndpoints.Select(e => new
+                            {
+                                name = e.EndpointName,
+                                port = e.Port,
+                                address = e.IpAddress,
+                                role = e.Role,
+                                isPublic = e.IsPubliclyBound,
+                            })
+                            .ToList(),
+                        healthCheck = new
+                        {
+                            enabled = _deploymentOptions.HealthCheck.Enabled,
+                            path = _deploymentOptions.HealthCheck.Path,
+                            readyPath = _deploymentOptions.HealthCheck.ReadyPath,
+                            livePath = _deploymentOptions.HealthCheck.LivePath,
+                            checkDatabase = _deploymentOptions.HealthCheck.CheckDatabase,
+                            checkConfigLoaded = _deploymentOptions.HealthCheck.CheckConfigLoaded,
+                        },
+                    },
+                },
             }
-        });
+        );
     }
 
     /// <summary>Download the SQLite database file for local inspection.</summary>
@@ -207,7 +281,10 @@ public class DashboardPagesController : Controller
             return Json(new { code = 404, message = "Database file not found" });
 
         var timestamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
-        var tempPath = Path.Combine(Path.GetTempPath(), $"gw-backup-{timestamp}-{Guid.NewGuid():N}.db");
+        var tempPath = Path.Combine(
+            Path.GetTempPath(),
+            $"gw-backup-{timestamp}-{Guid.NewGuid():N}.db"
+        );
 
         try
         {
@@ -224,7 +301,14 @@ public class DashboardPagesController : Controller
             System.IO.File.Copy(dbPath, tempPath, true);
         }
 
-        var stream = new FileStream(tempPath, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, FileOptions.DeleteOnClose);
+        var stream = new FileStream(
+            tempPath,
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.Read,
+            4096,
+            FileOptions.DeleteOnClose
+        );
         var fileName = $"gateway-store-backup-{timestamp}.db";
         return File(stream, "application/octet-stream", fileName);
     }
@@ -236,7 +320,8 @@ public class DashboardPagesController : Controller
         const string prefix = "Data Source=";
 
         int idx = cs.IndexOf(prefix, StringComparison.OrdinalIgnoreCase);
-        if (idx < 0) return string.Empty;
+        if (idx < 0)
+            return string.Empty;
 
         var value = cs[(idx + prefix.Length)..].Trim();
 

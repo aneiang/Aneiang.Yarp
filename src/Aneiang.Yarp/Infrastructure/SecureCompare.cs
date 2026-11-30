@@ -16,10 +16,14 @@ public static class SecureCompare
     /// <summary>Compares two strings without leaking where they diverge.</summary>
     public static bool Equals(string? left, string? right)
     {
-        if (left is null || right is null) return left is null && right is null;
-        if (left.Length != right.Length) return false;
+        if (left is null || right is null)
+            return left is null && right is null;
+        if (left.Length != right.Length)
+            return false;
 
         return CryptographicOperations.FixedTimeEquals(
-            Encoding.UTF8.GetBytes(left), Encoding.UTF8.GetBytes(right));
+            Encoding.UTF8.GetBytes(left),
+            Encoding.UTF8.GetBytes(right)
+        );
     }
 }

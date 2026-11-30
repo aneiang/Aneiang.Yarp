@@ -21,7 +21,8 @@ internal abstract class ConfigManagerBase
         SemaphoreSlim semaphore,
         IDynamicConfigPersister persister,
         IDynamicConfigPublisher publisher,
-        IConfigChangeAuditLog auditLog)
+        IConfigChangeAuditLog auditLog
+    )
     {
         State = state;
         Semaphore = semaphore;
@@ -38,7 +39,8 @@ internal abstract class ConfigManagerBase
     protected async Task<RouteOperationResult> ExecuteWithLockAsync(
         string operationName,
         string? targetName,
-        Func<GatewayDynamicConfig, Task<RouteOperationResult>> action)
+        Func<GatewayDynamicConfig, Task<RouteOperationResult>> action
+    )
     {
         await Semaphore.WaitAsync();
         try
@@ -49,7 +51,10 @@ internal abstract class ConfigManagerBase
                 await SaveAndPublishAsync(operationName, targetName);
             return result;
         }
-        finally { Semaphore.Release(); }
+        finally
+        {
+            Semaphore.Release();
+        }
     }
 
     /// <summary>
@@ -63,7 +68,10 @@ internal abstract class ConfigManagerBase
             State.EnsureInitialized();
             return action(State.Config);
         }
-        finally { Semaphore.Release(); }
+        finally
+        {
+            Semaphore.Release();
+        }
     }
 
     /// <summary>

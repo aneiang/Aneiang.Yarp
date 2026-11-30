@@ -12,7 +12,11 @@ namespace Aneiang.Yarp.UnitTests;
 public sealed class SecurityHeadersTests
 {
     private static (SecurityHeadersMiddleware Middleware, DefaultHttpContext Context) Build(
-        string path, Action<DashboardOptions>? configure = null, bool https = false, int statusCode = 200)
+        string path,
+        Action<DashboardOptions>? configure = null,
+        bool https = false,
+        int statusCode = 200
+    )
     {
         var options = new DashboardOptions();
         configure?.Invoke(options);
@@ -28,7 +32,8 @@ public sealed class SecurityHeadersTests
                 ctx.Response.StatusCode = statusCode;
                 await ctx.Response.WriteAsync("ok");
             },
-            Options.Create(options));
+            Options.Create(options)
+        );
 
         return (middleware, context);
     }
@@ -66,17 +71,35 @@ public sealed class SecurityHeadersTests
         await middleware.InvokeAsync(context);
 
         Assert.True(string.IsNullOrEmpty(context.Response.Headers["X-Frame-Options"].ToString()));
-        Assert.True(string.IsNullOrEmpty(context.Response.Headers["Content-Security-Policy"].ToString()));
+        Assert.True(
+            string.IsNullOrEmpty(context.Response.Headers["Content-Security-Policy"].ToString())
+        );
     }
 
     [Fact]
     public void The_policy_frames_nothing_and_pins_the_origin()
     {
         // The parts that matter for a panel with destructive buttons.
-        Assert.Contains("frame-ancestors 'none'", SecurityHeadersMiddleware.ContentSecurityPolicy, StringComparison.Ordinal);
-        Assert.Contains("object-src 'none'", SecurityHeadersMiddleware.ContentSecurityPolicy, StringComparison.Ordinal);
-        Assert.Contains("base-uri 'self'", SecurityHeadersMiddleware.ContentSecurityPolicy, StringComparison.Ordinal);
-        Assert.Contains("form-action 'self'", SecurityHeadersMiddleware.ContentSecurityPolicy, StringComparison.Ordinal);
+        Assert.Contains(
+            "frame-ancestors 'none'",
+            SecurityHeadersMiddleware.ContentSecurityPolicy,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "object-src 'none'",
+            SecurityHeadersMiddleware.ContentSecurityPolicy,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "base-uri 'self'",
+            SecurityHeadersMiddleware.ContentSecurityPolicy,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "form-action 'self'",
+            SecurityHeadersMiddleware.ContentSecurityPolicy,
+            StringComparison.Ordinal
+        );
     }
 
     [Fact]
@@ -86,20 +109,33 @@ public sealed class SecurityHeadersTests
 
         await middleware.InvokeAsync(context);
 
-        Assert.True(string.IsNullOrEmpty(context.Response.Headers["Content-Security-Policy"].ToString()));
-        Assert.Equal(SecurityHeadersMiddleware.ContentSecurityPolicy, context.Response.Headers["Content-Security-Policy-Report-Only"].ToString());
+        Assert.True(
+            string.IsNullOrEmpty(context.Response.Headers["Content-Security-Policy"].ToString())
+        );
+        Assert.Equal(
+            SecurityHeadersMiddleware.ContentSecurityPolicy,
+            context.Response.Headers["Content-Security-Policy-Report-Only"].ToString()
+        );
     }
 
     [Fact]
     public async Task Enforcing_swaps_the_header_name()
     {
-        var (middleware, context) = Build("/apigateway/",
-            options => options.Security.EnforceContentSecurityPolicy = true);
+        var (middleware, context) = Build("/apigateway/", options =>
+            options.Security.EnforceContentSecurityPolicy = true
+        );
 
         await middleware.InvokeAsync(context);
 
-        Assert.Equal(SecurityHeadersMiddleware.ContentSecurityPolicy, context.Response.Headers["Content-Security-Policy"].ToString());
-        Assert.True(string.IsNullOrEmpty(context.Response.Headers["Content-Security-Policy-Report-Only"].ToString()));
+        Assert.Equal(
+            SecurityHeadersMiddleware.ContentSecurityPolicy,
+            context.Response.Headers["Content-Security-Policy"].ToString()
+        );
+        Assert.True(
+            string.IsNullOrEmpty(
+                context.Response.Headers["Content-Security-Policy-Report-Only"].ToString()
+            )
+        );
     }
 
     [Fact]
@@ -107,22 +143,35 @@ public sealed class SecurityHeadersTests
     {
         var (httpMiddleware, httpContext) = Build("/apigateway/");
         await httpMiddleware.InvokeAsync(httpContext);
-        Assert.True(string.IsNullOrEmpty(httpContext.Response.Headers["Strict-Transport-Security"].ToString()));
+        Assert.True(
+            string.IsNullOrEmpty(
+                httpContext.Response.Headers["Strict-Transport-Security"].ToString()
+            )
+        );
 
         var (httpsMiddleware, httpsContext) = Build("/apigateway/", https: true);
         await httpsMiddleware.InvokeAsync(httpsContext);
-        Assert.Contains("max-age=31536000", httpsContext.Response.Headers["Strict-Transport-Security"].ToString(), StringComparison.Ordinal);
+        Assert.Contains(
+            "max-age=31536000",
+            httpsContext.Response.Headers["Strict-Transport-Security"].ToString(),
+            StringComparison.Ordinal
+        );
     }
 
     [Fact]
     public async Task Hsts_can_be_switched_off_for_an_internal_http_deployment()
     {
-        var (middleware, context) = Build("/apigateway/",
-            options => options.Security.EnableHsts = false, https: true);
+        var (middleware, context) = Build(
+            "/apigateway/",
+            options => options.Security.EnableHsts = false,
+            https: true
+        );
 
         await middleware.InvokeAsync(context);
 
-        Assert.True(string.IsNullOrEmpty(context.Response.Headers["Strict-Transport-Security"].ToString()));
+        Assert.True(
+            string.IsNullOrEmpty(context.Response.Headers["Strict-Transport-Security"].ToString())
+        );
     }
 
     [Fact]

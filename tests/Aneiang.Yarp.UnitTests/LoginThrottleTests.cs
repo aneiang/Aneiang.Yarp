@@ -16,7 +16,8 @@ public sealed class LoginThrottleTests
     {
         var throttle = Throttle();
 
-        for (var i = 0; i < 4; i++) throttle.RegisterFailure("10.0.0.1", "admin");
+        for (var i = 0; i < 4; i++)
+            throttle.RegisterFailure("10.0.0.1", "admin");
 
         Assert.Null(throttle.RetryAfter("10.0.0.1", "admin"));
     }
@@ -26,7 +27,8 @@ public sealed class LoginThrottleTests
     {
         var throttle = Throttle();
 
-        for (var i = 0; i < 5; i++) throttle.RegisterFailure("10.0.0.1", "admin");
+        for (var i = 0; i < 5; i++)
+            throttle.RegisterFailure("10.0.0.1", "admin");
 
         var retryAfter = throttle.RetryAfter("10.0.0.1", "admin");
 
@@ -41,7 +43,8 @@ public sealed class LoginThrottleTests
         // Per-account counting alone would let this through, one guess per account.
         var throttle = Throttle();
 
-        for (var i = 0; i < 5; i++) throttle.RegisterFailure("10.0.0.1", "user" + i);
+        for (var i = 0; i < 5; i++)
+            throttle.RegisterFailure("10.0.0.1", "user" + i);
 
         Assert.NotNull(throttle.RetryAfter("10.0.0.1", "user99"));
     }
@@ -52,7 +55,8 @@ public sealed class LoginThrottleTests
         // The mirror case: counting only addresses lets a botnet take 5 guesses per host, forever.
         var throttle = Throttle();
 
-        for (var i = 0; i < 5; i++) throttle.RegisterFailure("10.0.0." + i, "admin");
+        for (var i = 0; i < 5; i++)
+            throttle.RegisterFailure("10.0.0." + i, "admin");
 
         Assert.NotNull(throttle.RetryAfter("10.0.0.99", "admin"));
     }
@@ -62,7 +66,8 @@ public sealed class LoginThrottleTests
     {
         var throttle = Throttle();
 
-        for (var i = 0; i < 5; i++) throttle.RegisterFailure("10.0.0.1", "admin");
+        for (var i = 0; i < 5; i++)
+            throttle.RegisterFailure("10.0.0.1", "admin");
         Assert.NotNull(throttle.RetryAfter("10.0.0.1", "admin"));
 
         throttle.RegisterSuccess("10.0.0.1", "admin");
@@ -74,7 +79,11 @@ public sealed class LoginThrottleTests
     [Fact]
     public async Task The_budget_resets_after_the_window()
     {
-        var throttle = new LoginThrottle { MaxFailures = 2, Window = TimeSpan.FromMilliseconds(120) };
+        var throttle = new LoginThrottle
+        {
+            MaxFailures = 2,
+            Window = TimeSpan.FromMilliseconds(120),
+        };
 
         throttle.RegisterFailure("10.0.0.1", "admin");
         throttle.RegisterFailure("10.0.0.1", "admin");

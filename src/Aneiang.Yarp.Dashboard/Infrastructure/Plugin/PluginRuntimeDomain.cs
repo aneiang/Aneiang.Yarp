@@ -1,4 +1,8 @@
 using System.Diagnostics;
+using Aneiang.Yarp.Infrastructure.Observability;
+using Aneiang.Yarp.Plugins;
+using Aneiang.Yarp.Services;
+using Aneiang.Yarp.Storage;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
@@ -6,11 +10,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Aneiang.Yarp.Infrastructure.Observability;
-using Aneiang.Yarp.Services;
-using Aneiang.Yarp.Storage;
 using Yarp.ReverseProxy.Model;
-using Aneiang.Yarp.Plugins;
 
 namespace Aneiang.Yarp.Dashboard.Infrastructure.Plugin;
 
@@ -19,10 +19,12 @@ public interface IPluginRuntimeDomainManager
     PluginRuntimeDomain Current { get; }
     Task<PluginRuntimeDomainPreparation> PrepareAsync(
         IReadOnlyCollection<string> enabledPluginIds,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
     Task<PluginRuntimeTransitionResult> TransitionAsync(
         IReadOnlyCollection<string> enabledPluginIds,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 }
 
 public sealed record PluginRuntimeTransitionResult(bool Succeeded, string? Error = null);
@@ -30,7 +32,9 @@ public sealed record PluginRuntimeTransitionResult(bool Succeeded, string? Error
 public sealed class PluginRuntimeDomain : IAsyncDisposable
 {
     private readonly IReadOnlyList<IAsyncDisposable> _externalLoads;
-    private readonly TaskCompletionSource _drained = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource _drained = new(
+        TaskCreationOptions.RunContinuationsAsynchronously
+    );
     private int _activeRequests;
     private int _retired;
     private int _disposed;
@@ -41,7 +45,8 @@ public sealed class PluginRuntimeDomain : IAsyncDisposable
         RequestDelegate middleware,
         RequestDelegate proxyPipeline,
         IReadOnlyList<IAsyncDisposable> externalLoads,
-        PluginDashboardBuilder? dashboardBuilder = null)
+        PluginDashboardBuilder? dashboardBuilder = null
+    )
     {
         Services = services;
         Plugins = plugins;
@@ -103,12 +108,14 @@ public sealed class PluginRuntimeDomain : IAsyncDisposable
             await load.DisposeAsync();
     }
 
-    internal static PluginRuntimeDomain Empty => new(
-        new ServiceCollection().BuildServiceProvider(),
-        new Dictionary<string, IGatewayPlugin>(StringComparer.OrdinalIgnoreCase),
-        _ => Task.CompletedTask,
-        _ => Task.CompletedTask,
-        []);
+    internal static PluginRuntimeDomain Empty =>
+        new(
+            new ServiceCollection().BuildServiceProvider(),
+            new Dictionary<string, IGatewayPlugin>(StringComparer.OrdinalIgnoreCase),
+            _ => Task.CompletedTask,
+            _ => Task.CompletedTask,
+            []
+        );
 }
 
 public readonly struct PluginRuntimeDomainLease : IDisposable
@@ -126,15 +133,21 @@ public sealed class PluginRuntimeDomainPreparation : IAsyncDisposable
     private PluginRuntimeDomain? _candidate;
     private int _committed;
 
-    internal PluginRuntimeDomainPreparation(PluginRuntimeDomainManager owner, PluginRuntimeDomain candidate)
+    internal PluginRuntimeDomainPreparation(
+        PluginRuntimeDomainManager owner,
+        PluginRuntimeDomain candidate
+    )
     {
         _owner = owner;
         _candidate = candidate;
     }
 
-    public PluginRuntimeDomain Candidate => _candidate ?? throw new ObjectDisposedException(nameof(PluginRuntimeDomainPreparation));
+    public PluginRuntimeDomain Candidate =>
+        _candidate ?? throw new ObjectDisposedException(nameof(PluginRuntimeDomainPreparation));
 
-    public async Task<PluginHealthProbeResult> CheckHealthAsync(CancellationToken cancellationToken = default)
+    public async Task<PluginHealthProbeResult> CheckHealthAsync(
+        CancellationToken cancellationToken = default
+    )
     {
         foreach (var plugin in Candidate.Plugins.Values)
         {
@@ -146,15 +159,22 @@ public sealed class PluginRuntimeDomainPreparation : IAsyncDisposable
                 return result;
         }
 
-        return new PluginHealthProbeResult(PluginHealthStatus.Healthy, "Plugin runtime domain is ready.", DateTimeOffset.UtcNow);
+        return new PluginHealthProbeResult(
+            PluginHealthStatus.Healthy,
+            "Plugin runtime domain is ready.",
+            DateTimeOffset.UtcNow
+        );
     }
 
     public async Task CommitAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var candidate = _candidate ?? throw new ObjectDisposedException(nameof(PluginRuntimeDomainPreparation));
+        var candidate = _candidate
+            ?? throw new ObjectDisposedException(nameof(PluginRuntimeDomainPreparation));
         if (Interlocked.Exchange(ref _committed, 1) != 0)
-            throw new InvalidOperationException("The plugin runtime domain preparation was already committed.");
+            throw new InvalidOperationException(
+                "The plugin runtime domain preparation was already committed."
+            );
 
         _candidate = null;
         await _owner.CommitAsync(candidate);
@@ -172,21 +192,29 @@ public sealed class PluginRuntimeDomainInitializer(
     IGatewayPluginManager plugins,
     IPluginRuntimeDomainManager runtimeDomains,
     IPluginConfigurationRepository pluginConfigRepository,
-    ILogger<PluginRuntimeDomainInitializer> logger) : IHostedService
+    ILogger<PluginRuntimeDomainInitializer> logger
+) : IHostedService
 {
     public async Task StartAsync(CancellationToken cancellationToken)
     {
         // Clean up stale plugin bindings for plugins that no longer exist
         try
         {
-            var knownIds = plugins.GetAllManifests().Select(m => m.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var knownIds = plugins
+                .GetAllManifests()
+                .Select(m => m.Id)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
             var bindings = await pluginConfigRepository.GetBindingsAsync(cancellationToken);
             var stale = bindings.Where(b => !knownIds.Contains(b.PluginId)).ToArray();
             if (stale.Length > 0)
             {
                 foreach (var s in stale)
                 {
-                    logger.LogWarning("Removing stale binding '{BindingId}' for removed plugin '{PluginId}'.", s.Id, s.PluginId);
+                    logger.LogWarning(
+                        "Removing stale binding '{BindingId}' for removed plugin '{PluginId}'.",
+                        s.Id,
+                        s.PluginId
+                    );
                     await pluginConfigRepository.DeleteBindingAsync(s.Id, cancellationToken);
                 }
             }
@@ -196,13 +224,17 @@ public sealed class PluginRuntimeDomainInitializer(
             logger.LogWarning(ex, "Failed to clean up stale plugin bindings during startup.");
         }
 
-        var enabled = plugins.GetAllManifests()
+        var enabled = plugins
+            .GetAllManifests()
             .Where(manifest => plugins.IsPluginEnabled(manifest.Id))
             .Select(manifest => manifest.Id)
             .ToArray();
         var result = await runtimeDomains.TransitionAsync(enabled, cancellationToken);
         if (!result.Succeeded)
-            logger.LogError("Initial plugin runtime domain could not be activated: {Error}", result.Error);
+            logger.LogError(
+                "Initial plugin runtime domain could not be activated: {Error}",
+                result.Error
+            );
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
@@ -231,10 +263,12 @@ public sealed class PluginRuntimeDomainManager : IPluginRuntimeDomainManager, IA
     public PluginRuntimeDomainManager(
         IServiceProvider rootServices,
         ExternalGatewayPluginHost externalHost,
-        ILogger<PluginRuntimeDomainManager> logger)
+        ILogger<PluginRuntimeDomainManager> logger
+    )
     {
         _rootServices = rootServices;
-        _firstPartyPlugins = rootServices.GetServices<IGatewayPlugin>()
+        _firstPartyPlugins = rootServices
+            .GetServices<IGatewayPlugin>()
             .ToDictionary(x => x.PluginId, StringComparer.OrdinalIgnoreCase);
         _externalHost = externalHost;
         _logger = logger;
@@ -250,10 +284,10 @@ public sealed class PluginRuntimeDomainManager : IPluginRuntimeDomainManager, IA
 
     public async Task<PluginRuntimeDomainPreparation> PrepareAsync(
         IReadOnlyCollection<string> enabledPluginIds,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
-        var enabled = enabledPluginIds
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var enabled = enabledPluginIds.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var plugins = new Dictionary<string, IGatewayPlugin>(StringComparer.OrdinalIgnoreCase);
         var externalLoads = new List<IAsyncDisposable>();
 
@@ -272,7 +306,10 @@ public sealed class PluginRuntimeDomainManager : IPluginRuntimeDomainManager, IA
                 {
                     if (!_externalHost.HasManifest(pluginId))
                     {
-                        _logger.LogWarning("Plugin '{PluginId}' is enabled but its manifest was not found (may have been removed). Skipping.", pluginId);
+                        _logger.LogWarning(
+                            "Plugin '{PluginId}' is enabled but its manifest was not found (may have been removed). Skipping.",
+                            pluginId
+                        );
                         continue;
                     }
 
@@ -282,7 +319,11 @@ public sealed class PluginRuntimeDomainManager : IPluginRuntimeDomainManager, IA
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
-                    _logger.LogWarning(ex, "Failed to load plugin '{PluginId}'. Skipping.", pluginId);
+                    _logger.LogWarning(
+                        ex,
+                        "Failed to load plugin '{PluginId}'. Skipping.",
+                        pluginId
+                    );
                 }
             }
 
@@ -307,12 +348,13 @@ public sealed class PluginRuntimeDomainManager : IPluginRuntimeDomainManager, IA
                 plugin.ConfigureServices(services);
             }
 
-            var pluginServices = services.BuildServiceProvider(new ServiceProviderOptions
-            {
-                ValidateOnBuild = true,
-                ValidateScopes = true
-            });
-            var servicesWithFallback = new PluginRuntimeServiceProvider(pluginServices, _rootServices);
+            var pluginServices = services.BuildServiceProvider(
+                new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true }
+            );
+            var servicesWithFallback = new PluginRuntimeServiceProvider(
+                pluginServices,
+                _rootServices
+            );
             var middleware = BuildMiddlewarePipeline(servicesWithFallback, plugins);
             var proxyPipeline = BuildProxyPipeline(servicesWithFallback, plugins);
 
@@ -320,7 +362,14 @@ public sealed class PluginRuntimeDomainManager : IPluginRuntimeDomainManager, IA
             foreach (var plugin in plugins.Values)
                 plugin.ConfigureDashboard(dashboardBuilder);
 
-            var candidate = new PluginRuntimeDomain(servicesWithFallback, plugins, middleware, proxyPipeline, externalLoads, dashboardBuilder);
+            var candidate = new PluginRuntimeDomain(
+                servicesWithFallback,
+                plugins,
+                middleware,
+                proxyPipeline,
+                externalLoads,
+                dashboardBuilder
+            );
             return new PluginRuntimeDomainPreparation(this, candidate);
         }
         catch
@@ -333,21 +382,30 @@ public sealed class PluginRuntimeDomainManager : IPluginRuntimeDomainManager, IA
 
     public async Task<PluginRuntimeTransitionResult> TransitionAsync(
         IReadOnlyCollection<string> enabledPluginIds,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         try
         {
             await using var preparation = await PrepareAsync(enabledPluginIds, cancellationToken);
             var health = await preparation.CheckHealthAsync(cancellationToken);
             if (health.Status == PluginHealthStatus.Unhealthy)
-                return new PluginRuntimeTransitionResult(false, health.Message ?? "Plugin runtime health check failed.");
+                return new PluginRuntimeTransitionResult(
+                    false,
+                    health.Message ?? "Plugin runtime health check failed."
+                );
 
             await preparation.CommitAsync(cancellationToken);
             return new PluginRuntimeTransitionResult(true);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        catch (Exception ex)
+            when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested
+            )
         {
-            _logger.LogError(ex, "Failed to transition the plugin runtime domain. The previous domain remains active.");
+            _logger.LogError(
+                ex,
+                "Failed to transition the plugin runtime domain. The previous domain remains active."
+            );
             return new PluginRuntimeTransitionResult(false, ex.Message);
         }
     }
@@ -412,11 +470,17 @@ public sealed class PluginRuntimeDomainManager : IPluginRuntimeDomainManager, IA
                 if (errorRate < PostTransitionWatchErrorRateThreshold)
                     return;
 
-                var offenders = after.PerPlugin
-                    .Select(current =>
+                var offenders = after
+                    .PerPlugin.Select(current =>
                     {
-                        var priorErrors = before.PerPlugin
-                            .Where(p => string.Equals(p.PluginId, current.PluginId, StringComparison.OrdinalIgnoreCase))
+                        var priorErrors = before
+                            .PerPlugin.Where(p =>
+                                string.Equals(
+                                    p.PluginId,
+                                    current.PluginId,
+                                    StringComparison.OrdinalIgnoreCase
+                                )
+                            )
                             .Select(p => (long?)p.Errors)
                             .FirstOrDefault();
                         return (current.PluginId, ErrorDelta: current.Errors - (priorErrors ?? 0));
@@ -429,8 +493,12 @@ public sealed class PluginRuntimeDomainManager : IPluginRuntimeDomainManager, IA
 
                 _logger.LogWarning(
                     "Plugin runtime domain transitioned {WindowSeconds}s ago and the proxy pipeline error rate spiked to {ErrorRate:P1} ({ErrorCount} of {RequestCount} requests). Top error sources: {Offenders}. No automatic rollback is performed; verify the recently toggled plugins.",
-                    PostTransitionWatchWindow.TotalSeconds, errorRate, errorDelta, requestDelta,
-                    offenders.Length > 0 ? string.Join(", ", offenders) : "unknown");
+                    PostTransitionWatchWindow.TotalSeconds,
+                    errorRate,
+                    errorDelta,
+                    requestDelta,
+                    offenders.Length > 0 ? string.Join(", ", offenders) : "unknown"
+                );
             }
             catch (Exception ex)
             {
@@ -461,7 +529,10 @@ public sealed class PluginRuntimeDomainManager : IPluginRuntimeDomainManager, IA
         }
         catch (Exception ex)
         {
-            _logger.LogDebug(ex, "Failed to snapshot plugin request statistics for the post-transition watch.");
+            _logger.LogDebug(
+                ex,
+                "Failed to snapshot plugin request statistics for the post-transition watch."
+            );
             return null;
         }
     }
@@ -471,20 +542,21 @@ public sealed class PluginRuntimeDomainManager : IPluginRuntimeDomainManager, IA
     private sealed record PluginPipelineSnapshot(
         long TotalRequests,
         long TotalErrors,
-        IReadOnlyList<PluginPipelinePluginStats> PerPlugin);
+        IReadOnlyList<PluginPipelinePluginStats> PerPlugin
+    );
 
     private async Task InvokeCurrentPipelineAsync(
         HttpContext context,
         Func<PluginRuntimeDomain, RequestDelegate> pipelineSelector,
-        RequestDelegate next)
+        RequestDelegate next
+    )
     {
         PluginRuntimeDomain domain;
         PluginRuntimeDomainLease lease;
         do
         {
             domain = Current;
-        }
-        while (!domain.TryAcquire(out lease));
+        } while (!domain.TryAcquire(out lease));
 
         using (lease)
         {
@@ -492,7 +564,11 @@ public sealed class PluginRuntimeDomainManager : IPluginRuntimeDomainManager, IA
         }
     }
 
-    private static async Task InvokePipelineAsync(HttpContext context, RequestDelegate pipeline, RequestDelegate next)
+    private static async Task InvokePipelineAsync(
+        HttpContext context,
+        RequestDelegate pipeline,
+        RequestDelegate next
+    )
     {
         context.Items[PipelineContinuationKey] = next;
         try
@@ -507,47 +583,58 @@ public sealed class PluginRuntimeDomainManager : IPluginRuntimeDomainManager, IA
 
     private static RequestDelegate BuildProxyPipeline(
         IServiceProvider services,
-        IReadOnlyDictionary<string, IGatewayPlugin> plugins)
+        IReadOnlyDictionary<string, IGatewayPlugin> plugins
+    )
     {
         var builder = new ReverseProxyApplicationBuilderAdapter(new ApplicationBuilder(services));
 
         // Track per-plugin request metrics: latency, success/failure, uptime start
-        builder.Use(async (context, next) =>
-        {
-            var sw = Stopwatch.StartNew();
-            bool succeeded = true;
-            try
+        builder.Use(
+            async (context, next) =>
             {
-                await next(context);
-            }
-            catch
-            {
-                succeeded = false;
-                throw;
-            }
-            finally
-            {
-                sw.Stop();
+                var sw = Stopwatch.StartNew();
+                bool succeeded = true;
                 try
                 {
-                    var monitor = context.RequestServices.GetService<IPluginResourceMonitor>();
-                    var pluginManager = context.RequestServices.GetService<IGatewayPluginManager>();
-                    if (monitor != null)
+                    await next(context);
+                }
+                catch
+                {
+                    succeeded = false;
+                    throw;
+                }
+                finally
+                {
+                    sw.Stop();
+                    try
                     {
-                        var enabledIds = pluginManager?.GetPluginStates()
-                            .Where(s => s.Enabled)
-                            .Select(s => s.Manifest.Id)
-                            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-                        foreach (var plugin in plugins.Values)
+                        var monitor = context.RequestServices.GetService<IPluginResourceMonitor>();
+                        var pluginManager =
+                            context.RequestServices.GetService<IGatewayPluginManager>();
+                        if (monitor != null)
                         {
-                            if (enabledIds?.Contains(plugin.PluginId) == true)
-                                monitor.RecordRequest(plugin.PluginId, sw.ElapsedMilliseconds, succeeded);
+                            var enabledIds = pluginManager
+                                ?.GetPluginStates()
+                                .Where(s => s.Enabled)
+                                .Select(s => s.Manifest.Id)
+                                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                            foreach (var plugin in plugins.Values)
+                            {
+                                if (enabledIds?.Contains(plugin.PluginId) == true)
+                                    monitor.RecordRequest(
+                                        plugin.PluginId,
+                                        sw.ElapsedMilliseconds,
+                                        succeeded
+                                    );
+                            }
                         }
                     }
+                    catch
+                    { /* best-effort monitoring */
+                    }
                 }
-                catch { /* best-effort monitoring */ }
             }
-        });
+        );
 
         // Each plugin's middleware is wrapped so it gets a span named after the plugin. Doing it
         // here rather than inside the plugins means third-party plugins are traced for free.
@@ -558,7 +645,8 @@ public sealed class PluginRuntimeDomainManager : IPluginRuntimeDomainManager, IA
         // in exactly that hole, and every external plugin would have landed in it. Manifest "order"
         // is the documented contract; this is where it is honoured.
         foreach (var pluginId in OrderProxyPlugins(plugins))
-            plugins[pluginId].ConfigureProxyPipeline(new TracedProxyPipelineBuilder(builder, pluginId));
+            plugins[pluginId]
+                .ConfigureProxyPipeline(new TracedProxyPipelineBuilder(builder, pluginId));
 
         builder.Run(ContinueHostPipelineAsync);
         return builder.Build();
@@ -572,7 +660,9 @@ public sealed class PluginRuntimeDomainManager : IPluginRuntimeDomainManager, IA
     /// implementation costs nothing, while skipping a plugin that forgot to declare the capability
     /// would look exactly like a plugin that does not work.
     /// </remarks>
-    private static IEnumerable<string> OrderProxyPlugins(IReadOnlyDictionary<string, IGatewayPlugin> plugins) =>
+    private static IEnumerable<string> OrderProxyPlugins(
+        IReadOnlyDictionary<string, IGatewayPlugin> plugins
+    ) =>
         plugins
             .OrderBy(plugin => plugin.Value.Manifest.Order)
             .ThenBy(plugin => plugin.Key, StringComparer.OrdinalIgnoreCase)
@@ -580,7 +670,8 @@ public sealed class PluginRuntimeDomainManager : IPluginRuntimeDomainManager, IA
 
     private static RequestDelegate BuildMiddlewarePipeline(
         IServiceProvider services,
-        IReadOnlyDictionary<string, IGatewayPlugin> plugins)
+        IReadOnlyDictionary<string, IGatewayPlugin> plugins
+    )
     {
         var builder = new ApplicationBuilder(services);
         if (plugins.TryGetValue("waf", out var waf))
@@ -589,32 +680,56 @@ public sealed class PluginRuntimeDomainManager : IPluginRuntimeDomainManager, IA
         return builder.Build();
     }
 
-
-
     private static Task ContinueHostPipelineAsync(HttpContext context) =>
-        context.Items.TryGetValue(PipelineContinuationKey, out var continuation) && continuation is RequestDelegate next
+        context.Items.TryGetValue(PipelineContinuationKey, out var continuation)
+        && continuation is RequestDelegate next
             ? next(context)
             : Task.CompletedTask;
 
-    private sealed class ReverseProxyApplicationBuilderAdapter(IApplicationBuilder inner) : IReverseProxyApplicationBuilder
+    private sealed class ReverseProxyApplicationBuilderAdapter(IApplicationBuilder inner)
+        : IReverseProxyApplicationBuilder
     {
-        public IServiceProvider ApplicationServices { get => inner.ApplicationServices; set => inner.ApplicationServices = value; }
+        public IServiceProvider ApplicationServices
+        {
+            get => inner.ApplicationServices;
+            set => inner.ApplicationServices = value;
+        }
         public IFeatureCollection ServerFeatures => inner.ServerFeatures;
         public IDictionary<string, object?> Properties => inner.Properties;
-        public IApplicationBuilder Use(Func<RequestDelegate, RequestDelegate> middleware) { inner.Use(middleware); return this; }
+
+        public IApplicationBuilder Use(Func<RequestDelegate, RequestDelegate> middleware)
+        {
+            inner.Use(middleware);
+            return this;
+        }
+
         public IApplicationBuilder New() => new ReverseProxyApplicationBuilderAdapter(inner.New());
+
         public RequestDelegate Build() => inner.Build();
     }
 
-    private sealed class PluginRuntimeServiceProvider(IServiceProvider plugin, IServiceProvider root) :
-        IServiceProvider, IServiceScopeFactory, IDisposable, IAsyncDisposable
+    private sealed class PluginRuntimeServiceProvider(
+        IServiceProvider plugin,
+        IServiceProvider root
+    ) : IServiceProvider, IServiceScopeFactory, IDisposable, IAsyncDisposable
     {
-        public object? GetService(Type serviceType) => plugin.GetService(serviceType) ?? root.GetService(serviceType);
-        public IServiceScope CreateScope() => plugin.GetRequiredService<IServiceScopeFactory>().CreateScope();
+        public object? GetService(Type serviceType) =>
+            plugin.GetService(serviceType) ?? root.GetService(serviceType);
+
+        public IServiceScope CreateScope() =>
+            plugin.GetRequiredService<IServiceScopeFactory>().CreateScope();
+
         public void Dispose() => (plugin as IDisposable)?.Dispose();
-        public ValueTask DisposeAsync() => plugin is IAsyncDisposable asyncDisposable
-            ? asyncDisposable.DisposeAsync()
-            : DisposeSynchronously();
-        private ValueTask DisposeSynchronously() { Dispose(); return ValueTask.CompletedTask; }
+
+        public ValueTask DisposeAsync() =>
+            plugin is IAsyncDisposable asyncDisposable
+                ? asyncDisposable.DisposeAsync()
+                : DisposeSynchronously();
+
+        private ValueTask DisposeSynchronously()
+        {
+            Dispose();
+            return ValueTask.CompletedTask;
+        }
     }
 }

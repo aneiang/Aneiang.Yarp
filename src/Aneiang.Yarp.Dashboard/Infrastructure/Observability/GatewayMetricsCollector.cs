@@ -13,7 +13,8 @@ public readonly record struct DestinationCounterSnapshot(
     string Cluster,
     string Destination,
     long Requests,
-    long Failures);
+    long Failures
+);
 
 /// <summary>Immutable copy of one (route, cluster) series at a point in time.</summary>
 /// <param name="Route">Route identifier as configured.</param>
@@ -32,7 +33,8 @@ public readonly record struct RouteCounterSnapshot(
     long Requests,
     long Failures,
     long[] BucketsCumulative,
-    long Count);
+    long Count
+);
 
 /// <summary>
 /// Single source of truth for the Prometheus <c>/metrics</c> endpoint.
@@ -68,12 +70,28 @@ public sealed class GatewayMetricsCollector
     /// </remarks>
     public static readonly double[] BucketBounds =
     {
-        0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10
+        0.001,
+        0.0025,
+        0.005,
+        0.01,
+        0.025,
+        0.05,
+        0.1,
+        0.25,
+        0.5,
+        1,
+        2.5,
+        5,
+        10,
     };
 
     private readonly DateTimeOffset _startedAt = DateTimeOffset.UtcNow;
-    private readonly ConcurrentDictionary<string, RouteSeries> _series = new(StringComparer.Ordinal);
-    private readonly ConcurrentDictionary<string, DestinationSeries> _destinationSeries = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, RouteSeries> _series = new(
+        StringComparer.Ordinal
+    );
+    private readonly ConcurrentDictionary<string, DestinationSeries> _destinationSeries = new(
+        StringComparer.Ordinal
+    );
     private long _destinationOverflow;
 
     private long _requests;
@@ -86,7 +104,12 @@ public sealed class GatewayMetricsCollector
     public void OnRequestStart() => Interlocked.Increment(ref _inFlight);
 
     /// <summary>Called when a proxied request finishes, whatever the outcome.</summary>
-    public void OnRequestEnd(string? routeId, string? clusterId, int statusCode, double elapsedSeconds)
+    public void OnRequestEnd(
+        string? routeId,
+        string? clusterId,
+        int statusCode,
+        double elapsedSeconds
+    )
     {
         Interlocked.Decrement(ref _inFlight);
         Interlocked.Increment(ref _requests);
@@ -98,7 +121,7 @@ public sealed class GatewayMetricsCollector
             >= 300 and < 400 => 2,
             >= 400 and < 500 => 3,
             >= 500 and < 600 => 4,
-            _ => 5
+            _ => 5,
         };
         Interlocked.Increment(ref _statusClasses[classIndex]);
 
@@ -110,11 +133,17 @@ public sealed class GatewayMetricsCollector
             {
                 Interlocked.Increment(ref _overflowSeriesCreated);
                 key = OverflowKey;
-                series = _series.GetOrAdd(key, _ => new RouteSeries(OverflowRoute, OverflowCluster));
+                series = _series.GetOrAdd(key, _ => new RouteSeries(
+                    OverflowRoute,
+                    OverflowCluster
+                ));
             }
             else
             {
-                series = _series.GetOrAdd(key, _ => new RouteSeries(Normalize(routeId), Normalize(clusterId)));
+                series = _series.GetOrAdd(key, _ => new RouteSeries(
+                    Normalize(routeId),
+                    Normalize(clusterId)
+                ));
             }
         }
 
@@ -123,9 +152,15 @@ public sealed class GatewayMetricsCollector
         // TTFR — time from start to the first request this instance actually served. The
         // product's north-star metric is "install → first proxied request", and it was
         // immeasurable before this: the console said "started" while nothing was routed.
-        if (statusCode is >= 200 and < 400 && Interlocked.CompareExchange(ref _firstSuccessSeconds, -2, -1) == -1)
+        if (
+            statusCode is >= 200 and < 400
+            && Interlocked.CompareExchange(ref _firstSuccessSeconds, -2, -1) == -1
+        )
         {
-            Interlocked.Exchange(ref _firstSuccessSeconds, (DateTimeOffset.UtcNow - _startedAt).TotalSeconds);
+            Interlocked.Exchange(
+                ref _firstSuccessSeconds,
+                (DateTimeOffset.UtcNow - _startedAt).TotalSeconds
+            );
         }
     }
 
@@ -152,9 +187,10 @@ public sealed class GatewayMetricsCollector
                 return;
             }
 
-            series = _destinationSeries.GetOrAdd(
-                key,
-                _ => new DestinationSeries(Normalize(clusterId), destinationId!));
+            series = _destinationSeries.GetOrAdd(key, _ => new DestinationSeries(
+                Normalize(clusterId),
+                destinationId!
+            ));
         }
 
         series.Record(failed: statusCode >= 500);
@@ -179,11 +215,14 @@ public sealed class GatewayMetricsCollector
         var result = new List<DestinationCounterSnapshot>(_destinationSeries.Count);
         foreach (var pair in _destinationSeries)
         {
-            result.Add(new DestinationCounterSnapshot(
-                pair.Value.Cluster,
-                pair.Value.Destination,
-                Interlocked.Read(ref pair.Value.Requests),
-                Interlocked.Read(ref pair.Value.Failures)));
+            result.Add(
+                new DestinationCounterSnapshot(
+                    pair.Value.Cluster,
+                    pair.Value.Destination,
+                    Interlocked.Read(ref pair.Value.Requests),
+                    Interlocked.Read(ref pair.Value.Failures)
+                )
+            );
         }
 
         return result;
@@ -207,13 +246,16 @@ public sealed class GatewayMetricsCollector
         foreach (var pair in _series)
         {
             var series = pair.Value;
-            result.Add(new RouteCounterSnapshot(
-                series.Route,
-                series.Cluster,
-                Interlocked.Read(ref series.Count),
-                Interlocked.Read(ref series.Failures),
-                series.SnapshotCumulativeBuckets(),
-                Interlocked.Read(ref series.Count)));
+            result.Add(
+                new RouteCounterSnapshot(
+                    series.Route,
+                    series.Cluster,
+                    Interlocked.Read(ref series.Count),
+                    Interlocked.Read(ref series.Failures),
+                    series.SnapshotCumulativeBuckets(),
+                    Interlocked.Read(ref series.Count)
+                )
+            );
         }
 
         return result;
@@ -227,7 +269,11 @@ public sealed class GatewayMetricsCollector
     /// <param name="total">Observations across all buckets.</param>
     /// <param name="quantile">0..1, e.g. 0.99 for p99.</param>
     /// <returns>The estimate in seconds; the last finite bound when the tail is open-ended.</returns>
-    public static double PercentileFromBuckets(IReadOnlyList<long> cumulative, long total, double quantile)
+    public static double PercentileFromBuckets(
+        IReadOnlyList<long> cumulative,
+        long total,
+        double quantile
+    )
     {
         if (total <= 0 || cumulative.Count == 0)
             return 0;
@@ -283,12 +329,12 @@ public sealed class GatewayMetricsCollector
         foreach (var pair in _series)
         {
             sb.Append("gateway_requests_total{route=\"")
-              .Append(Escape(pair.Value.Route))
-              .Append("\",cluster=\"")
-              .Append(Escape(pair.Value.Cluster))
-              .Append("\"} ")
-              .Append(pair.Value.Count.ToString(CultureInfo.InvariantCulture))
-              .AppendLine();
+                .Append(Escape(pair.Value.Route))
+                .Append("\",cluster=\"")
+                .Append(Escape(pair.Value.Cluster))
+                .Append("\"} ")
+                .Append(pair.Value.Count.ToString(CultureInfo.InvariantCulture))
+                .AppendLine();
         }
         if (_series.IsEmpty)
         {
@@ -303,12 +349,14 @@ public sealed class GatewayMetricsCollector
         foreach (var pair in _series)
         {
             sb.Append("gateway_route_failures_total{route=\"")
-              .Append(Escape(pair.Value.Route))
-              .Append("\",cluster=\"")
-              .Append(Escape(pair.Value.Cluster))
-              .Append("\"} ")
-              .Append(Interlocked.Read(ref pair.Value.Failures).ToString(CultureInfo.InvariantCulture))
-              .AppendLine();
+                .Append(Escape(pair.Value.Route))
+                .Append("\",cluster=\"")
+                .Append(Escape(pair.Value.Cluster))
+                .Append("\"} ")
+                .Append(
+                    Interlocked.Read(ref pair.Value.Failures).ToString(CultureInfo.InvariantCulture)
+                )
+                .AppendLine();
         }
         if (_series.IsEmpty)
         {
@@ -337,37 +385,37 @@ public sealed class GatewayMetricsCollector
             {
                 cumulative += snapshot[i];
                 sb.Append("gateway_request_duration_seconds_bucket{route=\"")
-                  .Append(route)
-                  .Append("\",cluster=\"")
-                  .Append(cluster)
-                  .Append("\",le=\"")
-                  .Append(BucketBounds[i].ToString("0.####", CultureInfo.InvariantCulture))
-                  .Append("\"} ")
-                  .Append(cumulative.ToString(CultureInfo.InvariantCulture))
-                  .AppendLine();
+                    .Append(route)
+                    .Append("\",cluster=\"")
+                    .Append(cluster)
+                    .Append("\",le=\"")
+                    .Append(BucketBounds[i].ToString("0.####", CultureInfo.InvariantCulture))
+                    .Append("\"} ")
+                    .Append(cumulative.ToString(CultureInfo.InvariantCulture))
+                    .AppendLine();
             }
 
             sb.Append("gateway_request_duration_seconds_bucket{route=\"")
-              .Append(route)
-              .Append("\",cluster=\"")
-              .Append(cluster)
-              .Append("\",le=\"+Inf\"} ")
-              .Append(count.ToString(CultureInfo.InvariantCulture))
-              .AppendLine();
+                .Append(route)
+                .Append("\",cluster=\"")
+                .Append(cluster)
+                .Append("\",le=\"+Inf\"} ")
+                .Append(count.ToString(CultureInfo.InvariantCulture))
+                .AppendLine();
             sb.Append("gateway_request_duration_seconds_sum{route=\"")
-              .Append(route)
-              .Append("\",cluster=\"")
-              .Append(cluster)
-              .Append("\"} ")
-              .Append((sumMicros / 1_000_000d).ToString("0.######", CultureInfo.InvariantCulture))
-              .AppendLine();
+                .Append(route)
+                .Append("\",cluster=\"")
+                .Append(cluster)
+                .Append("\"} ")
+                .Append((sumMicros / 1_000_000d).ToString("0.######", CultureInfo.InvariantCulture))
+                .AppendLine();
             sb.Append("gateway_request_duration_seconds_count{route=\"")
-              .Append(route)
-              .Append("\",cluster=\"")
-              .Append(cluster)
-              .Append("\"} ")
-              .Append(count.ToString(CultureInfo.InvariantCulture))
-              .AppendLine();
+                .Append(route)
+                .Append("\",cluster=\"")
+                .Append(cluster)
+                .Append("\"} ")
+                .Append(count.ToString(CultureInfo.InvariantCulture))
+                .AppendLine();
         }
 
         sb.AppendLine("# HELP gateway_responses_total Responses grouped by status class.");
@@ -376,47 +424,63 @@ public sealed class GatewayMetricsCollector
         for (var i = 0; i < names.Length; i++)
         {
             sb.Append("gateway_responses_total{class=\"")
-              .Append(names[i])
-              .Append("\"} ")
-              .Append(Interlocked.Read(ref _statusClasses[i]).ToString(CultureInfo.InvariantCulture))
-              .AppendLine();
+                .Append(names[i])
+                .Append("\"} ")
+                .Append(
+                    Interlocked.Read(ref _statusClasses[i]).ToString(CultureInfo.InvariantCulture)
+                )
+                .AppendLine();
         }
 
         sb.AppendLine("# HELP gateway_inflight_requests Requests currently being proxied.");
         sb.AppendLine("# TYPE gateway_inflight_requests gauge");
         sb.Append("gateway_inflight_requests ")
-          .Append(Interlocked.Read(ref _inFlight).ToString(CultureInfo.InvariantCulture))
-          .AppendLine();
+            .Append(Interlocked.Read(ref _inFlight).ToString(CultureInfo.InvariantCulture))
+            .AppendLine();
 
         sb.AppendLine("# HELP gateway_uptime_seconds Seconds since this instance started.");
         sb.AppendLine("# TYPE gateway_uptime_seconds gauge");
         sb.Append("gateway_uptime_seconds ")
-          .Append(((long)(DateTimeOffset.UtcNow - _startedAt).TotalSeconds).ToString(CultureInfo.InvariantCulture))
-          .AppendLine();
+            .Append(
+                ((long)(DateTimeOffset.UtcNow - _startedAt).TotalSeconds).ToString(
+                    CultureInfo.InvariantCulture
+                )
+            )
+            .AppendLine();
 
         // TTFR: the gap between "the process is up" and "it actually routes something".
         // Every other metric here can look healthy while this one is still unsatisfied.
         var firstSuccess = FirstSuccessSeconds;
-        sb.AppendLine("# HELP gateway_serving 1 once this instance has served at least one successful proxied request.");
+        sb.AppendLine(
+            "# HELP gateway_serving 1 once this instance has served at least one successful proxied request."
+        );
         sb.AppendLine("# TYPE gateway_serving gauge");
         sb.Append("gateway_serving ").Append(firstSuccess.HasValue ? "1" : "0").AppendLine();
 
         if (firstSuccess.HasValue)
         {
-            sb.AppendLine("# HELP gateway_first_success_seconds Seconds from start to the first successful proxied request (TTFR).");
+            sb.AppendLine(
+                "# HELP gateway_first_success_seconds Seconds from start to the first successful proxied request (TTFR)."
+            );
             sb.AppendLine("# TYPE gateway_first_success_seconds gauge");
             sb.Append("gateway_first_success_seconds ")
-              .Append(firstSuccess.Value.ToString("0.###", CultureInfo.InvariantCulture))
-              .AppendLine();
+                .Append(firstSuccess.Value.ToString("0.###", CultureInfo.InvariantCulture))
+                .AppendLine();
         }
 
         if (Interlocked.Read(ref _overflowSeriesCreated) > 0)
         {
-            sb.AppendLine("# HELP gateway_metrics_dropped_series Route/cluster pairs collapsed into \"other\" due to the cardinality cap.");
+            sb.AppendLine(
+                "# HELP gateway_metrics_dropped_series Route/cluster pairs collapsed into \"other\" due to the cardinality cap."
+            );
             sb.AppendLine("# TYPE gateway_metrics_dropped_series gauge");
             sb.Append("gateway_metrics_dropped_series ")
-              .Append(Interlocked.Read(ref _overflowSeriesCreated).ToString(CultureInfo.InvariantCulture))
-              .AppendLine();
+                .Append(
+                    Interlocked
+                        .Read(ref _overflowSeriesCreated)
+                        .ToString(CultureInfo.InvariantCulture)
+                )
+                .AppendLine();
         }
     }
 
@@ -429,39 +493,53 @@ public sealed class GatewayMetricsCollector
         if (_destinationSeries.IsEmpty)
             return;
 
-        sb.AppendLine("# HELP gateway_destination_requests_total Requests served by each destination.");
+        sb.AppendLine(
+            "# HELP gateway_destination_requests_total Requests served by each destination."
+        );
         sb.AppendLine("# TYPE gateway_destination_requests_total counter");
         foreach (var pair in _destinationSeries)
         {
             sb.Append("gateway_destination_requests_total{cluster=\"")
-              .Append(Escape(pair.Value.Cluster))
-              .Append("\",destination=\"")
-              .Append(Escape(pair.Value.Destination))
-              .Append("\"} ")
-              .Append(Interlocked.Read(ref pair.Value.Requests).ToString(CultureInfo.InvariantCulture))
-              .AppendLine();
+                .Append(Escape(pair.Value.Cluster))
+                .Append("\",destination=\"")
+                .Append(Escape(pair.Value.Destination))
+                .Append("\"} ")
+                .Append(
+                    Interlocked.Read(ref pair.Value.Requests).ToString(CultureInfo.InvariantCulture)
+                )
+                .AppendLine();
         }
 
-        sb.AppendLine("# HELP gateway_destination_failures_total 5xx responses served by each destination.");
+        sb.AppendLine(
+            "# HELP gateway_destination_failures_total 5xx responses served by each destination."
+        );
         sb.AppendLine("# TYPE gateway_destination_failures_total counter");
         foreach (var pair in _destinationSeries)
         {
             sb.Append("gateway_destination_failures_total{cluster=\"")
-              .Append(Escape(pair.Value.Cluster))
-              .Append("\",destination=\"")
-              .Append(Escape(pair.Value.Destination))
-              .Append("\"} ")
-              .Append(Interlocked.Read(ref pair.Value.Failures).ToString(CultureInfo.InvariantCulture))
-              .AppendLine();
+                .Append(Escape(pair.Value.Cluster))
+                .Append("\",destination=\"")
+                .Append(Escape(pair.Value.Destination))
+                .Append("\"} ")
+                .Append(
+                    Interlocked.Read(ref pair.Value.Failures).ToString(CultureInfo.InvariantCulture)
+                )
+                .AppendLine();
         }
 
         if (Interlocked.Read(ref _destinationOverflow) > 0)
         {
-            sb.AppendLine("# HELP gateway_metrics_dropped_destination_series Destinations dropped by the cardinality cap.");
+            sb.AppendLine(
+                "# HELP gateway_metrics_dropped_destination_series Destinations dropped by the cardinality cap."
+            );
             sb.AppendLine("# TYPE gateway_metrics_dropped_destination_series gauge");
             sb.Append("gateway_metrics_dropped_destination_series ")
-              .Append(Interlocked.Read(ref _destinationOverflow).ToString(CultureInfo.InvariantCulture))
-              .AppendLine();
+                .Append(
+                    Interlocked
+                        .Read(ref _destinationOverflow)
+                        .ToString(CultureInfo.InvariantCulture)
+                )
+                .AppendLine();
         }
     }
 
@@ -469,15 +547,15 @@ public sealed class GatewayMetricsCollector
     private const string OverflowRoute = "other";
     private const string OverflowCluster = "other";
 
-    private static string BuildKey(string? routeId, string? clusterId)
-        => Normalize(routeId) + "\u0001" + Normalize(clusterId);
+    private static string BuildKey(string? routeId, string? clusterId) =>
+        Normalize(routeId) + "\u0001" + Normalize(clusterId);
 
-    private static string Normalize(string? value)
-        => string.IsNullOrWhiteSpace(value) ? "unmatched" : value!;
+    private static string Normalize(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? "unmatched" : value!;
 
     /// <summary>Prometheus label values need backslash, quote and newline escaped.</summary>
-    public static string Escape(string value)
-        => value.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n");
+    public static string Escape(string value) =>
+        value.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n");
 
     private sealed class DestinationSeries
     {
@@ -519,7 +597,8 @@ public sealed class GatewayMetricsCollector
         public void Record(double elapsedSeconds, bool failed)
         {
             // Negative elapsed (clock skew) would break the histogram; clamp it.
-            if (elapsedSeconds < 0) elapsedSeconds = 0;
+            if (elapsedSeconds < 0)
+                elapsedSeconds = 0;
             var micros = (long)(elapsedSeconds * 1_000_000d);
 
             lock (Gate)

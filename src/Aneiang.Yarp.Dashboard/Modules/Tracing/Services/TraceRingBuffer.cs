@@ -52,7 +52,11 @@ public sealed class TraceRingBuffer
     /// <summary>Traces currently held.</summary>
     public int Count
     {
-        get { lock (_gate) return _traces.Count; }
+        get
+        {
+            lock (_gate)
+                return _traces.Count;
+        }
     }
 
     /// <summary>Spans stored since the process started, or since the last <see cref="Clear"/>.</summary>
@@ -76,10 +80,10 @@ public sealed class TraceRingBuffer
     /// changes between ASP.NET Core versions.</item>
     /// </list>
     /// </remarks>
-    public bool Accepts(string sourceName)
-        => sourceName.Length == 0
-           || _sources.Contains(sourceName)
-           || sourceName.StartsWith("Microsoft.AspNetCore", StringComparison.Ordinal);
+    public bool Accepts(string sourceName) =>
+        sourceName.Length == 0
+        || _sources.Contains(sourceName)
+        || sourceName.StartsWith("Microsoft.AspNetCore", StringComparison.Ordinal);
 
     /// <summary>Stores one finished span. Cheap and lock-bounded; safe to call from any thread.</summary>
     public void Add(Activity activity)
@@ -179,22 +183,24 @@ public sealed class TraceRingBuffer
             {
                 null => null,
                 string text => text,
-                _ => Convert.ToString(tag.Value, CultureInfo.InvariantCulture)
+                _ => Convert.ToString(tag.Value, CultureInfo.InvariantCulture),
             };
 
             if (string.IsNullOrEmpty(value))
                 continue;
 
-            tags[tag.Key] = value.Length > MaxTagValueLength ? value[..MaxTagValueLength] + "…" : value;
+            tags[tag.Key] =
+                value.Length > MaxTagValueLength ? value[..MaxTagValueLength] + "…" : value;
         }
 
         return new SpanSnapshot
         {
             SpanId = activity.SpanId.ToHexString(),
             // An unparented span reports an all-zero parent id rather than null.
-            ParentSpanId = activity.ParentSpanId.ToHexString() is var parent && parent == "0000000000000000"
-                ? null
-                : parent,
+            ParentSpanId =
+                activity.ParentSpanId.ToHexString() is var parent && parent == "0000000000000000"
+                    ? null
+                    : parent,
             Name = activity.DisplayName,
             Source = activity.Source.Name,
             Kind = activity.Kind.ToString(),
@@ -205,10 +211,10 @@ public sealed class TraceRingBuffer
             {
                 ActivityStatusCode.Ok => "ok",
                 ActivityStatusCode.Error => "error",
-                _ => "unset"
+                _ => "unset",
             },
             StatusMessage = activity.StatusDescription,
-            Tags = tags
+            Tags = tags,
         };
     }
 
@@ -246,10 +252,14 @@ public sealed class TraceRingBuffer
             var spans = Spans.ToList();
 
             var start = spans.Count == 0 ? DateTimeOffset.UtcNow : spans.Min(x => x.StartedAt);
-            var end = spans.Count == 0 ? start : spans.Max(x => x.StartedAt.AddMilliseconds(x.DurationMs));
+            var end =
+                spans.Count == 0
+                    ? start
+                    : spans.Max(x => x.StartedAt.AddMilliseconds(x.DurationMs));
 
             var gatewaySpan = spans.FirstOrDefault(x =>
-                string.Equals(x.Name, GatewayTracing.ForwardSpanName, StringComparison.Ordinal));
+                string.Equals(x.Name, GatewayTracing.ForwardSpanName, StringComparison.Ordinal)
+            );
 
             var depths = new Dictionary<string, int>(StringComparer.Ordinal);
             foreach (var span in spans)
@@ -260,15 +270,23 @@ public sealed class TraceRingBuffer
             // back to "the first span in an unordered list" produced a waterfall whose title was a
             // random child, so pick the shallowest span and prefer the gateway's own.
             var roots = spans.Where(x => depths[x.SpanId] == 0).ToList();
-            var root = roots.FirstOrDefault(x => string.Equals(x.Name, GatewayTracing.ForwardSpanName, StringComparison.Ordinal))
-                       ?? roots.OrderBy(x => x.StartedAt).FirstOrDefault()
-                       ?? spans.FirstOrDefault();
+            var root = roots.FirstOrDefault(x =>
+                string.Equals(x.Name, GatewayTracing.ForwardSpanName, StringComparison.Ordinal)
+            )
+                ?? roots.OrderBy(x => x.StartedAt).FirstOrDefault()
+                ?? spans.FirstOrDefault();
 
-            var statusCode = gatewaySpan is not null
-                             && gatewaySpan.Tags.TryGetValue(GatewayTracing.StatusCodeTag, out var codeText)
-                             && int.TryParse(codeText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
-                ? parsed
-                : (int?)null;
+            var statusCode =
+                gatewaySpan is not null
+                && gatewaySpan.Tags.TryGetValue(GatewayTracing.StatusCodeTag, out var codeText)
+                && int.TryParse(
+                    codeText,
+                    NumberStyles.Integer,
+                    CultureInfo.InvariantCulture,
+                    out var parsed
+                )
+                    ? parsed
+                    : (int?)null;
 
             var summary = new GatewayTraceSummary
             {
@@ -283,10 +301,13 @@ public sealed class TraceRingBuffer
                 DestinationId = TagOf(gatewaySpan, GatewayTracing.DestinationIdTag),
                 // Tag values are stringified with Convert.ToString, which renders a bool as "True";
                 // parse instead of comparing to a literal so the casing cannot silently mislead.
-                ShortCircuited = bool.TryParse(TagOf(gatewaySpan, GatewayTracing.ShortCircuitedTag), out var shortCircuited)
-                                 && shortCircuited,
+                ShortCircuited =
+                    bool.TryParse(
+                        TagOf(gatewaySpan, GatewayTracing.ShortCircuitedTag),
+                        out var shortCircuited
+                    ) && shortCircuited,
                 SpanCount = spans.Count,
-                Truncated = Truncated
+                Truncated = Truncated,
             };
 
             var ordered = spans
@@ -304,7 +325,7 @@ public sealed class TraceRingBuffer
                     Status = x.Status,
                     StatusMessage = x.StatusMessage,
                     Depth = depths[x.SpanId],
-                    Tags = x.Tags
+                    Tags = x.Tags,
                 })
                 .ToList();
 
@@ -315,7 +336,11 @@ public sealed class TraceRingBuffer
         /// A 5xx is a failed request regardless of which span noticed it: the gateway span can report
         /// 503 while the root span is still "unset", and the list would otherwise show a green row.
         /// </summary>
-        private static string ResolveStatus(SpanSnapshot? root, SpanSnapshot? gatewaySpan, int? statusCode)
+        private static string ResolveStatus(
+            SpanSnapshot? root,
+            SpanSnapshot? gatewaySpan,
+            int? statusCode
+        )
         {
             if (root?.Status == "error" || gatewaySpan?.Status == "error" || statusCode >= 500)
                 return "error";
@@ -323,8 +348,10 @@ public sealed class TraceRingBuffer
             return root?.Status ?? gatewaySpan?.Status ?? "unset";
         }
 
-        private static string? TagOf(SpanSnapshot? span, string key)
-            => span is not null && span.Tags.TryGetValue(key, out var value) && value.Length > 0 ? value : null;
+        private static string? TagOf(SpanSnapshot? span, string key) =>
+            span is not null && span.Tags.TryGetValue(key, out var value) && value.Length > 0
+                ? value
+                : null;
 
         /// <summary>Walks up the parent chain; bounded so a malformed graph cannot loop forever.</summary>
         private static int DepthOf(SpanSnapshot span, List<SpanSnapshot> all)

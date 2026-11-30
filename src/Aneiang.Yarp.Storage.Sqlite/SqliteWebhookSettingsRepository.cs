@@ -19,7 +19,7 @@ public sealed class SqliteWebhookSettingsRepository : IWebhookSettingsRepository
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-        WriteIndented = false
+        WriteIndented = false,
     };
 
     private readonly SqliteConnectionFactory _connections;
@@ -27,7 +27,10 @@ public sealed class SqliteWebhookSettingsRepository : IWebhookSettingsRepository
     private bool _initialized;
     private readonly SemaphoreSlim _initLock = new(1, 1);
 
-    public SqliteWebhookSettingsRepository(SqliteConnectionFactory connections, ILogger<SqliteWebhookSettingsRepository> logger)
+    public SqliteWebhookSettingsRepository(
+        SqliteConnectionFactory connections,
+        ILogger<SqliteWebhookSettingsRepository> logger
+    )
     {
         _connections = connections;
         _logger = logger;
@@ -35,15 +38,24 @@ public sealed class SqliteWebhookSettingsRepository : IWebhookSettingsRepository
 
     private async ValueTask EnsureInitializedAsync(CancellationToken ct)
     {
-        if (_initialized) return;
+        if (_initialized)
+            return;
         await _initLock.WaitAsync(ct);
         try
         {
-            if (_initialized) return;
-            await SqliteRepositoryInitializer.EnsureTableExistsAsync(_connections, "webhook_settings", ct);
+            if (_initialized)
+                return;
+            await SqliteRepositoryInitializer.EnsureTableExistsAsync(
+                _connections,
+                "webhook_settings",
+                ct
+            );
             _initialized = true;
         }
-        finally { _initLock.Release(); }
+        finally
+        {
+            _initLock.Release();
+        }
     }
 
     /// <inheritdoc />
@@ -64,7 +76,7 @@ public sealed class SqliteWebhookSettingsRepository : IWebhookSettingsRepository
         try
         {
             return JsonSerializer.Deserialize<WebhookSettingsData>(json, _jsonOptions)
-                   ?? new WebhookSettingsData();
+                ?? new WebhookSettingsData();
         }
         catch (JsonException ex)
         {

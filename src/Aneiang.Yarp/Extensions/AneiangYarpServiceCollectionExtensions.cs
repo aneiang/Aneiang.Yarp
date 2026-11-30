@@ -1,16 +1,16 @@
 using Aneiang.Yarp.Controllers;
 using Aneiang.Yarp.Infrastructure.Security;
 using Aneiang.Yarp.Models;
-using Microsoft.AspNetCore.Hosting;
 using Aneiang.Yarp.Services;
 using Aneiang.Yarp.Services.ProxyConfigHealth;
 using Aneiang.Yarp.Validation;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using Yarp.ReverseProxy.Configuration;
 using Yarp.ReverseProxy.LoadBalancing;
 
@@ -37,7 +37,8 @@ public static class AneiangYarpServiceCollectionExtensions
     public static IServiceCollection AddAneiangYarp(
         this IServiceCollection services,
         Action<IReverseProxyBuilder>? configureReverseProxy = null,
-        bool enableRegistration = true)
+        bool enableRegistration = true
+    )
     {
         // Guard: prevent double registration
         if (services.Any(sd => sd.ServiceType == typeof(AneiangProxyConfigProvider)))
@@ -46,16 +47,29 @@ public static class AneiangYarpServiceCollectionExtensions
         }
 
         services.AddGatewayApiAuth();
-        services.TryAddSingleton(new GatewayControlPlaneOptions { EnableRegistration = enableRegistration });
+        services.TryAddSingleton(
+            new GatewayControlPlaneOptions { EnableRegistration = enableRegistration }
+        );
         services.TryAddSingleton<GatewayApiAuthFilter>();
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<IConfigureOptions<MvcOptions>, GatewayApiAuthMvcOptionsSetup>());
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, GatewayControlPlaneSecurityValidator>());
+        services.TryAddEnumerable(
+            ServiceDescriptor.Singleton<
+                IConfigureOptions<MvcOptions>,
+                GatewayApiAuthMvcOptionsSetup
+            >()
+        );
+        services.TryAddEnumerable(
+            ServiceDescriptor.Singleton<IHostedService, GatewayControlPlaneSecurityValidator>()
+        );
 
         // Trusted-proxy support: installed as a startup filter so it always runs before WAF, rate
         // limiting and audit logging, and so it is opt-in through configuration rather than an
         // app.Use... call every host has to remember. Empty configuration installs nothing.
-        services.AddOptions<TrustedProxyOptions>().BindConfiguration(TrustedProxyOptions.SectionName);
-        services.TryAddEnumerable(ServiceDescriptor.Transient<IStartupFilter, ForwardedHeadersStartupFilter>());
+        services
+            .AddOptions<TrustedProxyOptions>()
+            .BindConfiguration(TrustedProxyOptions.SectionName);
+        services.TryAddEnumerable(
+            ServiceDescriptor.Transient<IStartupFilter, ForwardedHeadersStartupFilter>()
+        );
 
         var proxyBuilder = services.AddReverseProxy();
 
@@ -79,25 +93,32 @@ public static class AneiangYarpServiceCollectionExtensions
             var section = config.GetSection("ReverseProxy");
             return new AneiangProxyConfigProvider(
                 YarpConfigParser.ParseRoutes(section.GetSection("Routes")),
-                YarpConfigParser.ParseClusters(section.GetSection("Clusters")));
+                YarpConfigParser.ParseClusters(section.GetSection("Clusters"))
+            );
         });
 
         // Sole config provider - both static + dynamic
-        services.AddSingleton<IProxyConfigProvider>(sp => sp.GetRequiredService<AneiangProxyConfigProvider>());
+        services.AddSingleton<IProxyConfigProvider>(sp =>
+            sp.GetRequiredService<AneiangProxyConfigProvider>()
+        );
 
         // Environment registry: keeps "what we serve" apart from "what we edit". Registered as the
         // concrete type as well, because the control plane needs to expose the full list.
         // AddOptions is idempotent, so this is safe even when AddAneiangStorage already bound it.
-        services.AddOptions<Aneiang.Yarp.Storage.StorageOptions>()
+        services
+            .AddOptions<Aneiang.Yarp.Storage.StorageOptions>()
             .BindConfiguration(Aneiang.Yarp.Storage.StorageOptions.SectionName);
         services.AddSingleton<GatewayEnvironments.GatewayEnvironmentRegistry>();
-        services.AddSingleton<Aneiang.Yarp.Storage.IStorageEnvironmentResolver>(
-            sp => sp.GetRequiredService<GatewayEnvironments.GatewayEnvironmentRegistry>());
+        services.AddSingleton<Aneiang.Yarp.Storage.IStorageEnvironmentResolver>(sp =>
+            sp.GetRequiredService<GatewayEnvironments.GatewayEnvironmentRegistry>()
+        );
 
         // Dynamic config service (depends on IRouteRepository, IClusterRepository and IConfigChangeAuditLog
         // which are registered by Dashboard when AddAneiangYarpDashboard is called)
         services.AddSingleton<DynamicYarpConfigService>();
-        services.AddSingleton<IDynamicYarpConfigService>(sp => sp.GetRequiredService<DynamicYarpConfigService>());
+        services.AddSingleton<IDynamicYarpConfigService>(sp =>
+            sp.GetRequiredService<DynamicYarpConfigService>()
+        );
 
         // Cross-environment reads and replace-writes for diff and promotion. Kept off the dynamic
         // config service on purpose: it must not touch the in-memory working set, which belongs to
@@ -119,11 +140,13 @@ public static class AneiangYarpServiceCollectionExtensions
         services.AddSingleton<IConfigChangeListener, YarpConfigErrorListener>();
 
         // Built-in transform options
-        services.AddOptions<BuiltinTransformOptions>()
+        services
+            .AddOptions<BuiltinTransformOptions>()
             .BindConfiguration(BuiltinTransformOptions.SectionName);
 
         // Register controllers + views so this library's controllers/MVC are discoverable
-        services.AddControllersWithViews()
+        services
+            .AddControllersWithViews()
             .AddApplicationPart(typeof(GatewayConfigController).Assembly);
 
         services.AddGrpc(options =>
@@ -136,7 +159,10 @@ public static class AneiangYarpServiceCollectionExtensions
         // Remove registration API endpoints when disabled (security: no route = 404, not 401/403)
         if (!enableRegistration)
         {
-            services.AddSingleton<IConfigureOptions<MvcOptions>, DisableRegistrationApiMvcOptionsSetup>();
+            services.AddSingleton<
+                IConfigureOptions<MvcOptions>,
+                DisableRegistrationApiMvcOptionsSetup
+            >();
         }
 
         // Registration client (gateway can itself register with an upstream gateway)
@@ -153,50 +179,70 @@ public static class AneiangYarpServiceCollectionExtensions
     /// </summary>
     public static IServiceCollection AddGatewayApiAuth(
         this IServiceCollection services,
-        Action<GatewayApiAuthOptions>? configureOptions = null)
+        Action<GatewayApiAuthOptions>? configureOptions = null
+    )
     {
-        services.AddOptions<ControlPlaneSecurityOptions>()
+        services
+            .AddOptions<ControlPlaneSecurityOptions>()
             .BindConfiguration(ControlPlaneSecurityOptions.SectionName);
 
-        services.AddOptions<GatewayApiAuthOptions>()
-            .Configure<IConfiguration>((options, config) =>
-            {
-                // 1. Unified control-plane security config
-                var controlPlane = config.GetSection(ControlPlaneSecurityOptions.SectionName).Get<ControlPlaneSecurityOptions>();
-                if (controlPlane != null && !string.IsNullOrWhiteSpace(controlPlane.AuthMode))
+        services
+            .AddOptions<GatewayApiAuthOptions>()
+            .Configure<IConfiguration>(
+                (options, config) =>
                 {
-                    if (Enum.TryParse<GatewayApiAuthMode>(controlPlane.AuthMode, ignoreCase: true, out var mode))
+                    // 1. Unified control-plane security config
+                    var controlPlane = config
+                        .GetSection(ControlPlaneSecurityOptions.SectionName)
+                        .Get<ControlPlaneSecurityOptions>();
+                    if (controlPlane != null && !string.IsNullOrWhiteSpace(controlPlane.AuthMode))
                     {
-                        options.Mode = mode;
-                        options.Username = controlPlane.Username;
-                        options.Password = controlPlane.Password;
-                        options.ApiKey = controlPlane.ApiKey;
-                        options.ApiKeyHeaderName = string.IsNullOrWhiteSpace(controlPlane.ApiKeyHeaderName) ? "X-Api-Key" : controlPlane.ApiKeyHeaderName;
-                        options.AllowApiKeyInQuery = controlPlane.AllowApiKeyInQuery;
+                        if (
+                            Enum.TryParse<GatewayApiAuthMode>(
+                                controlPlane.AuthMode,
+                                ignoreCase: true,
+                                out var mode
+                            )
+                        )
+                        {
+                            options.Mode = mode;
+                            options.Username = controlPlane.Username;
+                            options.Password = controlPlane.Password;
+                            options.ApiKey = controlPlane.ApiKey;
+                            options.ApiKeyHeaderName = string.IsNullOrWhiteSpace(
+                                controlPlane.ApiKeyHeaderName
+                            )
+                                ? "X-Api-Key"
+                                : controlPlane.ApiKeyHeaderName;
+                            options.AllowApiKeyInQuery = controlPlane.AllowApiKeyInQuery;
+                        }
+                    }
+
+                    // 2. Try explicit Gateway:ApiAuth section (legacy override)
+                    config.GetSection(GatewayApiAuthOptions.SectionName).Bind(options);
+
+                    // 3. If still None, auto-detect from Gateway:Dashboard
+                    if (options.Mode == GatewayApiAuthMode.None)
+                    {
+                        var dash = config.GetSection("Gateway:Dashboard");
+                        var pwd = dash["JwtPassword"];
+                        if (!string.IsNullOrWhiteSpace(pwd))
+                        {
+                            options.Mode = GatewayApiAuthMode.BasicAuth;
+                            options.Password = pwd;
+                            options.Username = string.Equals(
+                                dash["AuthMode"],
+                                "CustomJwt",
+                                StringComparison.OrdinalIgnoreCase
+                            )
+                                ? dash["JwtUsername"] ?? "admin"
+                                : "admin";
+                        }
                     }
                 }
-
-                // 2. Try explicit Gateway:ApiAuth section (legacy override)
-                config.GetSection(GatewayApiAuthOptions.SectionName).Bind(options);
-
-                // 3. If still None, auto-detect from Gateway:Dashboard
-                if (options.Mode == GatewayApiAuthMode.None)
-                {
-                    var dash = config.GetSection("Gateway:Dashboard");
-                    var pwd = dash["JwtPassword"];
-                    if (!string.IsNullOrWhiteSpace(pwd))
-                    {
-                        options.Mode = GatewayApiAuthMode.BasicAuth;
-                        options.Password = pwd;
-                        options.Username = string.Equals(dash["AuthMode"], "CustomJwt", StringComparison.OrdinalIgnoreCase)
-                            ? dash["JwtUsername"] ?? "admin"
-                            : "admin";
-                    }
-                }
-            })
+            )
             .Configure(configureOptions ?? (_ => { }));
 
         return services;
     }
-
 }

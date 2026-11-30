@@ -1,10 +1,10 @@
 using System.Collections.Concurrent;
 using System.Data.Common;
+using Aneiang.Yarp.Storage;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Aneiang.Yarp.Storage;
 
 namespace Aneiang.Yarp.Storage.Sqlite;
 
@@ -43,17 +43,21 @@ public sealed class SqliteConnectionFactory : IDbConnectionFactory
     /// Per-environment slots. Keyed case-insensitively so that <c>Prod</c> in config and
     /// <c>prod</c> in a request do not open two files.
     /// </summary>
-    private readonly ConcurrentDictionary<string, Slot> _slots = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, Slot> _slots = new(
+        StringComparer.OrdinalIgnoreCase
+    );
 
-    public SqliteConnectionFactory(IOptions<StorageOptions> options, IServiceProvider serviceProvider)
-        : this(options, serviceProvider, null)
-    {
-    }
+    public SqliteConnectionFactory(
+        IOptions<StorageOptions> options,
+        IServiceProvider serviceProvider
+    )
+        : this(options, serviceProvider, null) { }
 
     public SqliteConnectionFactory(
         IOptions<StorageOptions> options,
         IServiceProvider serviceProvider,
-        IStorageEnvironmentResolver? resolver)
+        IStorageEnvironmentResolver? resolver
+    )
     {
         _options = options.Value;
         _serviceProvider = serviceProvider;
@@ -73,7 +77,9 @@ public sealed class SqliteConnectionFactory : IDbConnectionFactory
     /// operation that only meant to look at another store.
     /// </remarks>
     private string CurrentEnvironment =>
-        StorageEnvironmentScope.Ambient ?? _resolver?.CurrentEnvironment ?? _options.Environments.Runtime;
+        StorageEnvironmentScope.Ambient
+        ?? _resolver?.CurrentEnvironment
+        ?? _options.Environments.Runtime;
 
     /// <summary>
     /// Creates a new pooled SQLite connection against the current environment. The first call for
@@ -108,8 +114,9 @@ public sealed class SqliteConnectionFactory : IDbConnectionFactory
     // Explicit interface implementations — return DbConnection for storage-agnostic callers
     DbConnection IDbConnectionFactory.CreateConnection() => CreateConnection();
 
-    async ValueTask<DbConnection> IDbConnectionFactory.CreateConnectionAsync(CancellationToken ct)
-        => await CreateConnectionAsync(ct).ConfigureAwait(false);
+    async ValueTask<DbConnection> IDbConnectionFactory.CreateConnectionAsync(
+        CancellationToken ct
+    ) => await CreateConnectionAsync(ct).ConfigureAwait(false);
 
     private Slot GetSlot()
     {
@@ -120,7 +127,8 @@ public sealed class SqliteConnectionFactory : IDbConnectionFactory
     private Slot CreateSlot(string environment)
     {
         var connectionString = EnsurePoolingAndWalEnabled(
-            ResolveConnectionString(_options, environment));
+            ResolveConnectionString(_options, environment)
+        );
 
         return new Slot
         {
@@ -133,9 +141,11 @@ public sealed class SqliteConnectionFactory : IDbConnectionFactory
             Migration = new Lazy<Task>(() =>
             {
                 var migrator = ActivatorUtilities.CreateInstance<SqliteSchemaMigrator>(
-                    _serviceProvider, this);
+                    _serviceProvider,
+                    this
+                );
                 return migrator.RunMigrationAsync();
-            })
+            }),
         };
     }
 
@@ -161,8 +171,10 @@ public sealed class SqliteConnectionFactory : IDbConnectionFactory
             baseConnectionString = "Data Source=gateway-store.db";
         }
 
-        if (string.IsNullOrWhiteSpace(environment) ||
-            string.Equals(environment, runtime, StringComparison.OrdinalIgnoreCase))
+        if (
+            string.IsNullOrWhiteSpace(environment)
+            || string.Equals(environment, runtime, StringComparison.OrdinalIgnoreCase)
+        )
         {
             return baseConnectionString;
         }
@@ -180,8 +192,10 @@ public sealed class SqliteConnectionFactory : IDbConnectionFactory
         }
 
         var dataSource = builder.DataSource;
-        if (string.IsNullOrWhiteSpace(dataSource) ||
-            dataSource.Equals(":memory:", StringComparison.OrdinalIgnoreCase))
+        if (
+            string.IsNullOrWhiteSpace(dataSource)
+            || dataSource.Equals(":memory:", StringComparison.OrdinalIgnoreCase)
+        )
         {
             // In-memory databases cannot be isolated by file name. Callers asking for
             // environments on top of :memory: get a separate connection-local database either
@@ -217,26 +231,32 @@ public sealed class SqliteConnectionFactory : IDbConnectionFactory
     /// </remarks>
     private static void EnsureEncryptionIsHonoured(StorageOptions options)
     {
-        if (!RequestsPassword(options.Sqlite.ConnectionString)) return;
-        if (SqliteNativeProvider.SupportsEncryption) return;
+        if (!RequestsPassword(options.Sqlite.ConnectionString))
+            return;
+        if (SqliteNativeProvider.SupportsEncryption)
+            return;
 
         throw new InvalidOperationException(
-            "Gateway:Storage:Sqlite:ConnectionString sets Password=, but the installed SQLite " +
-            "provider cannot encrypt it (PRAGMA cipher_version returned no value). The database " +
-            "would be written in plaintext while the configuration claims otherwise. Either " +
-            "reference SQLitePCLRaw.bundle_e_sqlcipher and remove any " +
-            "SQLitePCLRaw.bundle_e_sqlite3 / Microsoft.Data.Sqlite reference, or drop Password= " +
-            "and protect the file with filesystem permissions.");
+            "Gateway:Storage:Sqlite:ConnectionString sets Password=, but the installed SQLite "
+                + "provider cannot encrypt it (PRAGMA cipher_version returned no value). The database "
+                + "would be written in plaintext while the configuration claims otherwise. Either "
+                + "reference SQLitePCLRaw.bundle_e_sqlcipher and remove any "
+                + "SQLitePCLRaw.bundle_e_sqlite3 / Microsoft.Data.Sqlite reference, or drop Password= "
+                + "and protect the file with filesystem permissions."
+        );
     }
 
     /// <summary>True when the connection string carries a non-empty <c>Password</c>.</summary>
     private static bool RequestsPassword(string? connectionString)
     {
-        if (string.IsNullOrWhiteSpace(connectionString)) return false;
+        if (string.IsNullOrWhiteSpace(connectionString))
+            return false;
 
         try
         {
-            return !string.IsNullOrEmpty(new SqliteConnectionStringBuilder(connectionString).Password);
+            return !string.IsNullOrEmpty(
+                new SqliteConnectionStringBuilder(connectionString).Password
+            );
         }
         catch (ArgumentException)
         {

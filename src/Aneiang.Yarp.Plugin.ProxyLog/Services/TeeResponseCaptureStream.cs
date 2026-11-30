@@ -12,7 +12,11 @@ public sealed class TeeResponseCaptureStream : Stream
     private readonly int _limitBytes;
     private int _capturedBytes;
 
-    public TeeResponseCaptureStream(Stream inner, int limitBytes, RecyclableMemoryStreamManager manager)
+    public TeeResponseCaptureStream(
+        Stream inner,
+        int limitBytes,
+        RecyclableMemoryStreamManager manager
+    )
     {
         _inner = inner;
         _limitBytes = Math.Max(0, limitBytes);
@@ -25,12 +29,22 @@ public sealed class TeeResponseCaptureStream : Stream
     public override bool CanSeek => false;
     public override bool CanWrite => _inner.CanWrite;
     public override long Length => _inner.Length;
-    public override long Position { get => _inner.Position; set => throw new NotSupportedException(); }
+    public override long Position
+    {
+        get => _inner.Position;
+        set => throw new NotSupportedException();
+    }
 
     public override void Flush() => _inner.Flush();
-    public override Task FlushAsync(CancellationToken cancellationToken) => _inner.FlushAsync(cancellationToken);
-    public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+    public override Task FlushAsync(CancellationToken cancellationToken) =>
+        _inner.FlushAsync(cancellationToken);
+
+    public override int Read(byte[] buffer, int offset, int count) =>
+        throw new NotSupportedException();
+
     public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
     public override void SetLength(long value) => _inner.SetLength(value);
 
     public override void Write(byte[] buffer, int offset, int count)
@@ -45,13 +59,21 @@ public sealed class TeeResponseCaptureStream : Stream
         _inner.Write(buffer);
     }
 
-    public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+    public override async ValueTask WriteAsync(
+        ReadOnlyMemory<byte> buffer,
+        CancellationToken cancellationToken = default
+    )
     {
         Capture(buffer.Span);
         await _inner.WriteAsync(buffer, cancellationToken);
     }
 
-    public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+    public override Task WriteAsync(
+        byte[] buffer,
+        int offset,
+        int count,
+        CancellationToken cancellationToken
+    )
     {
         Capture(buffer.AsSpan(offset, count));
         return _inner.WriteAsync(buffer, offset, count, cancellationToken);

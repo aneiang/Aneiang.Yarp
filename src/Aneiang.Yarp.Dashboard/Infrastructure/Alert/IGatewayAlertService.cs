@@ -18,7 +18,12 @@ public interface IGatewayAlertService
     void AlertWafBlock(string clientIp, string blockReason, string? uri = null);
 
     /// <summary>Send an alert when a proxy error occurs.</summary>
-    void AlertProxyError(string clusterId, string? destinationId, string errorMessage, string? stackTrace = null);
+    void AlertProxyError(
+        string clusterId,
+        string? destinationId,
+        string errorMessage,
+        string? stackTrace = null
+    );
 
     /// <summary>Send an alert when rate limit is exceeded.</summary>
     void AlertRateLimitExceeded(string clientIp, string? routeId = null);

@@ -10,8 +10,15 @@ internal sealed class Migration003_LogAndNotificationTables : ISchemaMigration
     public string Id => "003_log_notification_tables";
     public string Description => "Create proxy log, notification and WAF event tables";
 
-    public Task UpAsync(SqliteConnection conn, SqliteTransaction transaction, CancellationToken ct)
-        => ExecuteAsync(conn, transaction, """
+    public Task UpAsync(
+        SqliteConnection conn,
+        SqliteTransaction transaction,
+        CancellationToken ct
+    ) =>
+        ExecuteAsync(
+            conn,
+            transaction,
+            """
             CREATE TABLE IF NOT EXISTS proxy_logs (
                 id TEXT PRIMARY KEY,
                 method TEXT,
@@ -100,5 +107,7 @@ internal sealed class Migration003_LogAndNotificationTables : ISchemaMigration
                 Key             TEXT PRIMARY KEY,
                 Value           TEXT NOT NULL
             );
-            """, ct);
+            """,
+            ct
+        );
 }

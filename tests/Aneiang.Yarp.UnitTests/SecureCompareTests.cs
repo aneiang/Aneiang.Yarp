@@ -25,7 +25,9 @@ public class SecureCompareTests
     [Fact]
     public void Identical_secrets_are_equal()
     {
-        Assert.True(SecureCompare.Equals("correct-horse-battery-staple", "correct-horse-battery-staple"));
+        Assert.True(
+            SecureCompare.Equals("correct-horse-battery-staple", "correct-horse-battery-staple")
+        );
     }
 
     [Fact]

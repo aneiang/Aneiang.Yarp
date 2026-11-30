@@ -1,6 +1,6 @@
+using System.Globalization;
 using Aneiang.Yarp.Storage;
 using Microsoft.Data.Sqlite;
-using System.Globalization;
 
 namespace Aneiang.Yarp.Storage.Sqlite;
 
@@ -28,11 +28,18 @@ public class SqliteAIConversationRepository : IAIConversationRepository
         cmd.Parameters.AddWithValue("@content", entry.Content);
         cmd.Parameters.AddWithValue("@fc", (object?)entry.FunctionCalls ?? DBNull.Value);
         cmd.Parameters.AddWithValue("@tci", (object?)entry.ToolCallId ?? DBNull.Value);
-        cmd.Parameters.AddWithValue("@at", entry.CreatedAt.ToString("O", CultureInfo.InvariantCulture));
+        cmd.Parameters.AddWithValue(
+            "@at",
+            entry.CreatedAt.ToString("O", CultureInfo.InvariantCulture)
+        );
         await cmd.ExecuteNonQueryAsync(ct);
     }
 
-    public async Task<IReadOnlyList<AIConversationEntry>> GetSessionMessagesAsync(string sessionId, int maxCount = 20, CancellationToken ct = default)
+    public async Task<IReadOnlyList<AIConversationEntry>> GetSessionMessagesAsync(
+        string sessionId,
+        int maxCount = 20,
+        CancellationToken ct = default
+    )
     {
         await using var conn = _connections.CreateConnection();
         await conn.OpenAsync(ct);
@@ -51,22 +58,31 @@ public class SqliteAIConversationRepository : IAIConversationRepository
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
         {
-            results.Add(new AIConversationEntry
-            {
-                Id = reader.GetInt64(0),
-                SessionId = reader.GetString(1),
-                Role = reader.GetString(2),
-                Content = reader.GetString(3),
-                FunctionCalls = reader.IsDBNull(4) ? null : reader.GetString(4),
-                ToolCallId = reader.IsDBNull(5) ? null : reader.GetString(5),
-                CreatedAt = DateTime.Parse(reader.GetString(6), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind)
-            });
+            results.Add(
+                new AIConversationEntry
+                {
+                    Id = reader.GetInt64(0),
+                    SessionId = reader.GetString(1),
+                    Role = reader.GetString(2),
+                    Content = reader.GetString(3),
+                    FunctionCalls = reader.IsDBNull(4) ? null : reader.GetString(4),
+                    ToolCallId = reader.IsDBNull(5) ? null : reader.GetString(5),
+                    CreatedAt = DateTime.Parse(
+                        reader.GetString(6),
+                        CultureInfo.InvariantCulture,
+                        DateTimeStyles.RoundtripKind
+                    ),
+                }
+            );
         }
         results.Reverse(); // Return chronological order
         return results;
     }
 
-    public async Task<IReadOnlyList<AISessionSummary>> ListSessionsAsync(int maxCount = 50, CancellationToken ct = default)
+    public async Task<IReadOnlyList<AISessionSummary>> ListSessionsAsync(
+        int maxCount = 50,
+        CancellationToken ct = default
+    )
     {
         await using var conn = _connections.CreateConnection();
         await conn.OpenAsync(ct);
@@ -84,12 +100,18 @@ public class SqliteAIConversationRepository : IAIConversationRepository
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
         {
-            results.Add(new AISessionSummary
-            {
-                SessionId = reader.GetString(0),
-                MessageCount = reader.GetInt32(1),
-                LastActivity = DateTime.Parse(reader.GetString(2), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind)
-            });
+            results.Add(
+                new AISessionSummary
+                {
+                    SessionId = reader.GetString(0),
+                    MessageCount = reader.GetInt32(1),
+                    LastActivity = DateTime.Parse(
+                        reader.GetString(2),
+                        CultureInfo.InvariantCulture,
+                        DateTimeStyles.RoundtripKind
+                    ),
+                }
+            );
         }
         return results;
     }

@@ -35,16 +35,18 @@ public sealed class DemoPlaygroundPlugin : IGatewayPlugin
     public string Version => "1.0.0";
 
     /// <inheritdoc />
-    public PluginManifest Manifest => new(
-        PluginId,
-        DisplayName,
-        Version,
-        [PluginScope.Route],
-        [PluginCapability.ProxyPipeline],
-        700,
-        new PluginResourceRequirements(RequestMiddleware: true),
-        [],
-        "把绑定里保存的配置变成响应头和延时，用来验证插件市场安装、启用与配置编辑的完整链路。");
+    public PluginManifest Manifest =>
+        new(
+            PluginId,
+            DisplayName,
+            Version,
+            [PluginScope.Route],
+            [PluginCapability.ProxyPipeline],
+            700,
+            new PluginResourceRequirements(RequestMiddleware: true),
+            [],
+            "把绑定里保存的配置变成响应头和延时，用来验证插件市场安装、启用与配置编辑的完整链路。"
+        );
 
     /// <inheritdoc />
     public void ConfigureServices(IServiceCollection services, object? pluginOptions = null)

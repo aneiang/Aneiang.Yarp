@@ -33,7 +33,8 @@ internal sealed class DashboardClusterQueryService : IDashboardClusterQueryServi
         GatewayPluginExecutionPlanProvider executionPlans,
         IMemoryCache memoryCache,
         IProxyStateLookup proxyStateLookup,
-        IStorageEnvironmentResolver environments)
+        IStorageEnvironmentResolver environments
+    )
     {
         _dynamicConfig = dynamicConfig;
         _executionPlans = executionPlans;
@@ -53,21 +54,30 @@ internal sealed class DashboardClusterQueryService : IDashboardClusterQueryServi
     {
         var cacheKey = CacheKey;
 
-        if (_memoryCache.TryGetValue(cacheKey, out IReadOnlyList<DashboardClusterResponse>? cached) && cached is not null)
+        if (
+            _memoryCache.TryGetValue(cacheKey, out IReadOnlyList<DashboardClusterResponse>? cached)
+            && cached is not null
+        )
         {
             return cached;
         }
 
         var clusters = _dynamicConfig.GetClusters();
 
-        var responses = clusters?
-            .Select(cluster =>
+        var responses = clusters
+            ?.Select(cluster =>
             {
                 // Try to get runtime state for live health data
                 _proxyStateLookup.TryGetCluster(cluster.ClusterId, out var runtimeState);
-                return DashboardClusterMapper.MapToResponse(cluster, _dynamicConfig, _executionPlans.Current, runtimeState);
+                return DashboardClusterMapper.MapToResponse(
+                    cluster,
+                    _dynamicConfig,
+                    _executionPlans.Current,
+                    runtimeState
+                );
             })
-            .ToList() ?? new List<DashboardClusterResponse>();
+            .ToList()
+            ?? new List<DashboardClusterResponse>();
 
         _memoryCache.Set(cacheKey, responses, CacheDuration);
         return responses;

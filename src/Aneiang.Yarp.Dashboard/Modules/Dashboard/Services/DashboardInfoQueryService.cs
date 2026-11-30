@@ -19,7 +19,8 @@ internal sealed class DashboardInfoQueryService : IDashboardInfoQueryService
         var location = Assembly.GetExecutingAssembly().Location;
         _fileVersion = !string.IsNullOrEmpty(location)
             ? FileVersionInfo.GetVersionInfo(location).ProductVersion
-              ?? Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "Unknown"
+                ?? Assembly.GetExecutingAssembly().GetName().Version?.ToString()
+                ?? "Unknown"
             : Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "Unknown";
     }
 
@@ -42,9 +43,16 @@ internal sealed class DashboardInfoQueryService : IDashboardInfoQueryService
 
         // CPU usage: total processor time / uptime * 100, capped at 100
         var totalCpuMs = process.TotalProcessorTime.TotalMilliseconds;
-        var cpuPct = uptime.TotalMilliseconds > 0
-            ? Math.Round(Math.Min(100, (totalCpuMs / uptime.TotalMilliseconds) * 100 / Environment.ProcessorCount), 1)
-            : 0;
+        var cpuPct =
+            uptime.TotalMilliseconds > 0
+                ? Math.Round(
+                    Math.Min(
+                        100,
+                        (totalCpuMs / uptime.TotalMilliseconds) * 100 / Environment.ProcessorCount
+                    ),
+                    1
+                )
+                : 0;
 
         return new DashboardInfoResponse
         {
@@ -59,7 +67,7 @@ internal sealed class DashboardInfoQueryService : IDashboardInfoQueryService
             TotalMemory = process.WorkingSet64 + GC.GetTotalMemory(false),
             MemoryWorkingSet = process.WorkingSet64,
             GcCount = GC.CollectionCount(0) + GC.CollectionCount(1) + GC.CollectionCount(2),
-            ThreadCount = process.Threads.Count
+            ThreadCount = process.Threads.Count,
         };
     }
 }

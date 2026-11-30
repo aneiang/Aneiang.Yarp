@@ -65,7 +65,12 @@ internal static class StringBuilderExtensions
     /// <summary>
     /// Appends a key-value pair with separator efficiently.
     /// </summary>
-    public static StringBuilder AppendKeyValue(this StringBuilder sb, string key, string? value, string separator = ", ")
+    public static StringBuilder AppendKeyValue(
+        this StringBuilder sb,
+        string key,
+        string? value,
+        string separator = ", "
+    )
     {
         if (sb.Length > 0)
             sb.Append(separator);
@@ -76,7 +81,12 @@ internal static class StringBuilderExtensions
     /// <summary>
     /// Appends a query string parameter.
     /// </summary>
-    public static StringBuilder AppendQueryParam(this StringBuilder sb, string key, string? value, bool isFirst = false)
+    public static StringBuilder AppendQueryParam(
+        this StringBuilder sb,
+        string key,
+        string? value,
+        bool isFirst = false
+    )
     {
         if (!isFirst)
             sb.Append('&');
@@ -87,7 +97,12 @@ internal static class StringBuilderExtensions
     /// <summary>
     /// Appends a JSON property name and value.
     /// </summary>
-    public static StringBuilder AppendJsonProperty(this StringBuilder sb, string name, string? value, bool isFirst = false)
+    public static StringBuilder AppendJsonProperty(
+        this StringBuilder sb,
+        string name,
+        string? value,
+        bool isFirst = false
+    )
     {
         if (!isFirst)
             sb.Append(',');
@@ -99,14 +114,30 @@ internal static class StringBuilderExtensions
             {
                 switch (c)
                 {
-                    case '"': sb.Append("\\\""); break;
-                    case '\\': sb.Append("\\\\"); break;
-                    case '\b': sb.Append("\\b"); break;
-                    case '\f': sb.Append("\\f"); break;
-                    case '\n': sb.Append("\\n"); break;
-                    case '\r': sb.Append("\\r"); break;
-                    case '\t': sb.Append("\\t"); break;
-                    default: sb.Append(c); break;
+                    case '"':
+                        sb.Append("\\\"");
+                        break;
+                    case '\\':
+                        sb.Append("\\\\");
+                        break;
+                    case '\b':
+                        sb.Append("\\b");
+                        break;
+                    case '\f':
+                        sb.Append("\\f");
+                        break;
+                    case '\n':
+                        sb.Append("\\n");
+                        break;
+                    case '\r':
+                        sb.Append("\\r");
+                        break;
+                    case '\t':
+                        sb.Append("\\t");
+                        break;
+                    default:
+                        sb.Append(c);
+                        break;
                 }
             }
         }
@@ -114,5 +145,3 @@ internal static class StringBuilderExtensions
         return sb;
     }
 }
-
-

@@ -23,7 +23,8 @@ internal sealed class GatewayControlPlaneSecurityValidator : IHostedService
         IOptions<GatewayApiAuthOptions> authOptions,
         IOptions<ControlPlaneSecurityOptions> securityOptions,
         IHostEnvironment environment,
-        ILogger<GatewayControlPlaneSecurityValidator> logger)
+        ILogger<GatewayControlPlaneSecurityValidator> logger
+    )
     {
         _controlPlaneOptions = controlPlaneOptions;
         _authOptions = authOptions.Value;
@@ -34,16 +35,25 @@ internal sealed class GatewayControlPlaneSecurityValidator : IHostedService
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
-        if (!_controlPlaneOptions.EnableRegistration) return Task.CompletedTask;
+        if (!_controlPlaneOptions.EnableRegistration)
+            return Task.CompletedTask;
 
-        if (_environment.IsProduction() && _securityOptions.RequireAuthInProduction && _authOptions.Mode == GatewayApiAuthMode.None)
+        if (
+            _environment.IsProduction()
+            && _securityOptions.RequireAuthInProduction
+            && _authOptions.Mode == GatewayApiAuthMode.None
+        )
         {
-            throw new InvalidOperationException("Gateway registration API is enabled without authentication in Production. Configure Gateway:Security:ControlPlane or call AddAneiangYarp(enableRegistration: false).");
+            throw new InvalidOperationException(
+                "Gateway registration API is enabled without authentication in Production. Configure Gateway:Security:ControlPlane or call AddAneiangYarp(enableRegistration: false)."
+            );
         }
 
         if (_authOptions.Mode == GatewayApiAuthMode.None)
         {
-            _logger.LogWarning("Gateway registration API is enabled without authentication. This is unsafe outside local development.");
+            _logger.LogWarning(
+                "Gateway registration API is enabled without authentication. This is unsafe outside local development."
+            );
         }
 
         return Task.CompletedTask;

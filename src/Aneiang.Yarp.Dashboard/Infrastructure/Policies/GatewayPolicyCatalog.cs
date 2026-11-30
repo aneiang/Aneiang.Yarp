@@ -24,7 +24,7 @@ public enum GatewayPolicyKind
     RateLimiter,
 
     /// <summary><c>RouteConfig.OutputCachePolicy</c></summary>
-    OutputCache
+    OutputCache,
 }
 
 /// <summary>Outcome of looking a policy name up.</summary>
@@ -37,7 +37,7 @@ public enum PolicyResolutionStatus
     Unknown,
 
     /// <summary>ASP.NET Core exposes no way to enumerate this kind, so a miss proves nothing.</summary>
-    Unverifiable
+    Unverifiable,
 }
 
 /// <summary>A policy the dashboard can offer in a dropdown.</summary>
@@ -45,7 +45,8 @@ public sealed record GatewayPolicyInfo(
     string Name,
     GatewayPolicyKind Kind,
     string Description,
-    bool BuiltIn);
+    bool BuiltIn
+);
 
 /// <summary>Result of resolving one policy reference.</summary>
 public sealed record PolicyResolution(PolicyResolutionStatus Status, string? Name);
@@ -88,8 +89,8 @@ public sealed class GatewayPolicyCatalog : IGatewayPolicyCatalog
         _builtIns = new List<GatewayPolicyInfo>(GatewayPolicyDefaults.All);
     }
 
-    public IReadOnlyList<GatewayPolicyInfo> GetPolicies(GatewayPolicyKind kind)
-        => _builtIns.Where(p => p.Kind == kind).ToList();
+    public IReadOnlyList<GatewayPolicyInfo> GetPolicies(GatewayPolicyKind kind) =>
+        _builtIns.Where(p => p.Kind == kind).ToList();
 
     public IReadOnlyList<GatewayPolicyInfo> GetAll() => _builtIns.ToList();
 
@@ -100,7 +101,11 @@ public sealed class GatewayPolicyCatalog : IGatewayPolicyCatalog
 
         var trimmed = name.Trim();
 
-        if (_builtIns.Any(p => p.Kind == kind && string.Equals(p.Name, trimmed, StringComparison.Ordinal)))
+        if (
+            _builtIns.Any(p =>
+                p.Kind == kind && string.Equals(p.Name, trimmed, StringComparison.Ordinal)
+            )
+        )
             return new PolicyResolution(PolicyResolutionStatus.Found, trimmed);
 
         switch (kind)
@@ -160,30 +165,44 @@ public static class GatewayPolicyDefaults
     public const string Cache1Hour = "gw-cache-1h";
 
     /// <summary>Every built-in policy, in the order the picker shows them.</summary>
-    public static IReadOnlyList<GatewayPolicyInfo> All { get; } = new List<GatewayPolicyInfo>
-    {
-        new(AuthorizationAnonymous, GatewayPolicyKind.Authorization,
-            "允许匿名访问；用于覆盖全局的 fallback 授权策略", true),
-        new(AuthorizationAuthenticated, GatewayPolicyKind.Authorization,
-            "要求已认证用户；需宿主先接入认证方案", true),
-
-        new(CorsOpen, GatewayPolicyKind.Cors,
-            "允许任意来源、方法与请求头", true),
-
-        new(RateLimit100PerMinute, GatewayPolicyKind.RateLimiter,
-            "按客户端 IP 限流：100 次/分钟", true),
-        new(RateLimit1000PerMinute, GatewayPolicyKind.RateLimiter,
-            "按客户端 IP 限流：1000 次/分钟", true),
-        new(RateLimit10PerSecond, GatewayPolicyKind.RateLimiter,
-            "按客户端 IP 限流：10 次/秒", true),
-
-        new(Cache30Seconds, GatewayPolicyKind.OutputCache,
-            "缓存响应 30 秒", true),
-        new(Cache5Minutes, GatewayPolicyKind.OutputCache,
-            "缓存响应 5 分钟", true),
-        new(Cache1Hour, GatewayPolicyKind.OutputCache,
-            "缓存响应 1 小时", true)
-    };
+    public static IReadOnlyList<GatewayPolicyInfo> All { get; } =
+        new List<GatewayPolicyInfo>
+        {
+            new(
+                AuthorizationAnonymous,
+                GatewayPolicyKind.Authorization,
+                "允许匿名访问；用于覆盖全局的 fallback 授权策略",
+                true
+            ),
+            new(
+                AuthorizationAuthenticated,
+                GatewayPolicyKind.Authorization,
+                "要求已认证用户；需宿主先接入认证方案",
+                true
+            ),
+            new(CorsOpen, GatewayPolicyKind.Cors, "允许任意来源、方法与请求头", true),
+            new(
+                RateLimit100PerMinute,
+                GatewayPolicyKind.RateLimiter,
+                "按客户端 IP 限流：100 次/分钟",
+                true
+            ),
+            new(
+                RateLimit1000PerMinute,
+                GatewayPolicyKind.RateLimiter,
+                "按客户端 IP 限流：1000 次/分钟",
+                true
+            ),
+            new(
+                RateLimit10PerSecond,
+                GatewayPolicyKind.RateLimiter,
+                "按客户端 IP 限流：10 次/秒",
+                true
+            ),
+            new(Cache30Seconds, GatewayPolicyKind.OutputCache, "缓存响应 30 秒", true),
+            new(Cache5Minutes, GatewayPolicyKind.OutputCache, "缓存响应 5 分钟", true),
+            new(Cache1Hour, GatewayPolicyKind.OutputCache, "缓存响应 1 小时", true),
+        };
 }
 
 /// <summary>Registration helpers for the built-in policy set and the catalog.</summary>
@@ -199,30 +218,54 @@ public static class GatewayPolicyServiceCollectionExtensions
         services.AddAuthorization(options =>
         {
             options.AddPolicy(GatewayPolicyDefaults.AuthorizationAnonymous, policy =>
-                policy.RequireAssertion(_ => true));
+                policy.RequireAssertion(_ => true)
+            );
             options.AddPolicy(GatewayPolicyDefaults.AuthorizationAuthenticated, policy =>
-                policy.RequireAuthenticatedUser());
+                policy.RequireAuthenticatedUser()
+            );
         });
 
         services.AddCors(options =>
         {
             options.AddPolicy(GatewayPolicyDefaults.CorsOpen, policy =>
-                policy.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader());
+                policy.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader()
+            );
         });
 
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-            AddIpFixedWindow(options, GatewayPolicyDefaults.RateLimit100PerMinute, 100, TimeSpan.FromMinutes(1));
-            AddIpFixedWindow(options, GatewayPolicyDefaults.RateLimit1000PerMinute, 1000, TimeSpan.FromMinutes(1));
-            AddIpFixedWindow(options, GatewayPolicyDefaults.RateLimit10PerSecond, 10, TimeSpan.FromSeconds(1));
+            AddIpFixedWindow(
+                options,
+                GatewayPolicyDefaults.RateLimit100PerMinute,
+                100,
+                TimeSpan.FromMinutes(1)
+            );
+            AddIpFixedWindow(
+                options,
+                GatewayPolicyDefaults.RateLimit1000PerMinute,
+                1000,
+                TimeSpan.FromMinutes(1)
+            );
+            AddIpFixedWindow(
+                options,
+                GatewayPolicyDefaults.RateLimit10PerSecond,
+                10,
+                TimeSpan.FromSeconds(1)
+            );
         });
 
         services.AddOutputCache(options =>
         {
-            options.AddPolicy(GatewayPolicyDefaults.Cache30Seconds, builder => builder.Expire(TimeSpan.FromSeconds(30)));
-            options.AddPolicy(GatewayPolicyDefaults.Cache5Minutes, builder => builder.Expire(TimeSpan.FromMinutes(5)));
-            options.AddPolicy(GatewayPolicyDefaults.Cache1Hour, builder => builder.Expire(TimeSpan.FromHours(1)));
+            options.AddPolicy(GatewayPolicyDefaults.Cache30Seconds, builder =>
+                builder.Expire(TimeSpan.FromSeconds(30))
+            );
+            options.AddPolicy(GatewayPolicyDefaults.Cache5Minutes, builder =>
+                builder.Expire(TimeSpan.FromMinutes(5))
+            );
+            options.AddPolicy(GatewayPolicyDefaults.Cache1Hour, builder =>
+                builder.Expire(TimeSpan.FromHours(1))
+            );
         });
 
         services.TryAddSingleton<IGatewayPolicyCatalog, GatewayPolicyCatalog>();
@@ -233,18 +276,22 @@ public static class GatewayPolicyServiceCollectionExtensions
         RateLimiterOptions options,
         string policyName,
         int permitLimit,
-        TimeSpan window)
+        TimeSpan window
+    )
     {
-        options.AddPolicy(policyName, context => RateLimitPartition.GetFixedWindowLimiter(
-            // Behind a proxy the connection address is the proxy; ClientIpResolver already
-            // understands X-Forwarded-For, so reuse it instead of reading the socket.
-            Aneiang.Yarp.Infrastructure.ClientIpResolver.GetClientIp(context) ?? "unknown",
-            _ => new FixedWindowRateLimiterOptions
-            {
-                PermitLimit = permitLimit,
-                Window = window,
-                QueueLimit = 0,
-                QueueProcessingOrder = QueueProcessingOrder.OldestFirst
-            }));
+        options.AddPolicy(policyName, context =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                // Behind a proxy the connection address is the proxy; ClientIpResolver already
+                // understands X-Forwarded-For, so reuse it instead of reading the socket.
+                Aneiang.Yarp.Infrastructure.ClientIpResolver.GetClientIp(context) ?? "unknown",
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = permitLimit,
+                    Window = window,
+                    QueueLimit = 0,
+                    QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                }
+            )
+        );
     }
 }

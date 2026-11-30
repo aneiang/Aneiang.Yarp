@@ -8,7 +8,8 @@ public sealed record PluginNavItem(
     string LabelKey,
     string Url,
     string? Icon = null,
-    int SortOrder = 500);
+    int SortOrder = 500
+);
 
 /// <summary>
 /// Describes a dashboard widget (card/panel) contributed by a plugin.
@@ -17,7 +18,8 @@ public sealed record PluginDashboardWidget(
     string Id,
     string TitleKey,
     string PartialView,
-    int SortOrder = 500);
+    int SortOrder = 500
+);
 
 /// <summary>
 /// Builder interface that plugins use to contribute Dashboard navigation items

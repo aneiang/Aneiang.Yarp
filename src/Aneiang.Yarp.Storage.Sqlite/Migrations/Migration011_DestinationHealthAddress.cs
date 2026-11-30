@@ -10,6 +10,9 @@ internal sealed class Migration011_DestinationHealthAddress : ISchemaMigration
     public string Id => "011_destination_health_address";
     public string Description => "Add destination health endpoint address";
 
-    public Task UpAsync(SqliteConnection conn, SqliteTransaction transaction, CancellationToken ct)
-        => AddColumnIfNotExistsAsync(conn, transaction, "yarp_destinations", "health", "TEXT", ct);
+    public Task UpAsync(
+        SqliteConnection conn,
+        SqliteTransaction transaction,
+        CancellationToken ct
+    ) => AddColumnIfNotExistsAsync(conn, transaction, "yarp_destinations", "health", "TEXT", ct);
 }

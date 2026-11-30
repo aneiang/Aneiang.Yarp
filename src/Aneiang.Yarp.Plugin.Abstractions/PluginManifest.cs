@@ -18,7 +18,8 @@ public sealed record PluginManifest(
     int Order,
     PluginResourceRequirements Resources,
     IReadOnlyList<PluginSchemaReference> Schemas,
-    string Description = "")
+    string Description = ""
+)
 {
     /// <summary>Other plugins that must be enabled before this plugin can be enabled.</summary>
     public IReadOnlyList<PluginDependency> Dependencies { get; init; } = [];
@@ -38,7 +39,7 @@ public sealed record PluginDependency(string PluginId, string? MinimumVersion = 
 public enum PluginScope
 {
     Route,
-    Cluster
+    Cluster,
 }
 
 /// <summary>Host integration points used by a plugin.</summary>
@@ -63,7 +64,7 @@ public enum PluginCapability
     /// by name. Subject to the same host-registration constraint as
     /// <see cref="LoadBalancingPolicy"/>.
     /// </summary>
-    Transform
+    Transform,
 }
 
 /// <summary>Resources a plugin may consume while active.</summary>
@@ -71,7 +72,8 @@ public sealed record PluginResourceRequirements(
     bool RequestMiddleware = false,
     bool BackgroundServices = false,
     bool Database = false,
-    bool NetworkConnections = false);
+    bool NetworkConnections = false
+);
 
 /// <summary>Reference to a versioned configuration schema supplied by a plugin.</summary>
 /// <param name="Version">
@@ -105,7 +107,8 @@ public sealed record PluginResourceRequirements(
 public sealed record PluginSchemaReference(
     int Version,
     string Reference,
-    string ConfigJsonSchema = "{}");
+    string ConfigJsonSchema = "{}"
+);
 
 /// <summary>Transforms persisted plugin configuration between two adjacent schema versions.</summary>
 public interface IPluginConfigurationMigrator
@@ -119,5 +122,12 @@ public interface IPluginConfigurationMigrator
 /// <summary>Service that coordinates plugin configuration migrations.</summary>
 public interface IPluginConfigurationMigrationService
 {
-    bool TryMigrate(string pluginId, int fromVersion, int toVersion, string configJson, out string migratedConfigJson, out string error);
+    bool TryMigrate(
+        string pluginId,
+        int fromVersion,
+        int toVersion,
+        string configJson,
+        out string migratedConfigJson,
+        out string error
+    );
 }

@@ -37,7 +37,8 @@ public sealed class TracingExportProbe
     public const string HttpClientName = "tracing-probe";
 
     /// <summary>gRPC resolves the service path from the root; a path in Endpoint is ignored.</summary>
-    private const string GrpcExportPath = "/opentelemetry.proto.collector.trace.v1.TraceService/Export";
+    private const string GrpcExportPath =
+        "/opentelemetry.proto.collector.trace.v1.TraceService/Export";
 
     /// <summary>A zero-length gRPC message: 1 flag byte + 4 length bytes, all zero.</summary>
     private static readonly byte[] EmptyGrpcFrame = [0x00, 0x00, 0x00, 0x00, 0x00];
@@ -55,7 +56,8 @@ public sealed class TracingExportProbe
         GatewayTracingOptions options,
         TracingAuthStore authStore,
         IHttpClientFactory httpFactory,
-        ILogger<TracingExportProbe> logger)
+        ILogger<TracingExportProbe> logger
+    )
     {
         _options = options;
         _authStore = authStore;
@@ -92,7 +94,7 @@ public sealed class TracingExportProbe
             {
                 Phase = TracingProbePhase.Config,
                 Detail = "ExportEnabled is false, so nothing is sent to any collector.",
-                Protocol = _options.Protocol
+                Protocol = _options.Protocol,
             };
         }
 
@@ -111,7 +113,7 @@ public sealed class TracingExportProbe
             {
                 Phase = TracingProbePhase.Config,
                 Detail = ex.Message,
-                Protocol = _options.Protocol
+                Protocol = _options.Protocol,
             };
         }
 
@@ -131,8 +133,16 @@ public sealed class TracingExportProbe
             if (tcp.Phase is not null)
             {
                 clock.Stop();
-                return Failure(tcp.Phase, null, target, note, headers.Count, clock,
-                    Detail(tcp.Detail ?? "TCP connection failed."), null);
+                return Failure(
+                    tcp.Phase,
+                    null,
+                    target,
+                    note,
+                    headers.Count,
+                    clock,
+                    Detail(tcp.Detail ?? "TCP connection failed."),
+                    null
+                );
             }
         }
 
@@ -142,7 +152,7 @@ public sealed class TracingExportProbe
             // dance, and a silent downgrade to HTTP/1.1 would report a protocol error that is
             // actually the server's honest answer.
             Version = isGrpc ? HttpVersion.Version20 : HttpVersion.Version11,
-            VersionPolicy = HttpVersionPolicy.RequestVersionExact
+            VersionPolicy = HttpVersionPolicy.RequestVersionExact,
         };
 
         if (isGrpc)
@@ -157,14 +167,18 @@ public sealed class TracingExportProbe
             // repeated and optional), so this exercises the real ingest path without inventing a
             // span the backend would then have to store.
             request.Content = new ByteArrayContent([]);
-            request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/x-protobuf");
+            request.Content.Headers.ContentType = new MediaTypeHeaderValue(
+                "application/x-protobuf"
+            );
         }
 
         foreach (var header in headers)
             request.Headers.TryAddWithoutValidation(header.Key, header.Value);
 
         var client = _httpFactory.CreateClient(HttpClientName);
-        using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(
+            cancellationToken
+        );
         timeoutSource.CancelAfter(Timeout);
 
         try
@@ -173,7 +187,11 @@ public sealed class TracingExportProbe
             using (SuppressInstrumentationScope.Begin())
             {
                 response = await client
-                    .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeoutSource.Token)
+                    .SendAsync(
+                        request,
+                        HttpCompletionOption.ResponseHeadersRead,
+                        timeoutSource.Token
+                    )
                     .ConfigureAwait(false);
             }
 
@@ -195,23 +213,42 @@ public sealed class TracingExportProbe
                 var challenge = ChallengeValue(response);
 
                 if (grpcStatus is not null && grpcStatus != "0")
-                    return Failure(TracingProbePhase.Http, status, target, note, headers.Count, clock,
+                    return Failure(
+                        TracingProbePhase.Http,
+                        status,
+                        target,
+                        note,
+                        headers.Count,
+                        clock,
                         Detail($"grpc-status={grpcStatus} {grpcMessage}".Trim()),
-                        Snippet(body), challenge);
+                        Snippet(body),
+                        challenge
+                    );
 
                 if (!response.IsSuccessStatusCode)
                 {
                     if (challenge is not null && status is 401 or 403)
                         note = TracingProbeNote.AuthChallenge;
 
-                    return Failure(TracingProbePhase.Http, status, target, note, headers.Count, clock,
+                    return Failure(
+                        TracingProbePhase.Http,
+                        status,
+                        target,
+                        note,
+                        headers.Count,
+                        clock,
                         Detail($"{status} {response.ReasonPhrase}".Trim()),
-                        Snippet(body), challenge);
+                        Snippet(body),
+                        challenge
+                    );
                 }
 
                 _logger.LogInformation(
                     "Tracing export probe succeeded: {Status} from {Url} in {Elapsed} ms.",
-                    status, target, clock.ElapsedMilliseconds);
+                    status,
+                    target,
+                    clock.ElapsedMilliseconds
+                );
 
                 return new TracingProbeResult
                 {
@@ -222,16 +259,23 @@ public sealed class TracingExportProbe
                     Protocol = _options.Protocol,
                     HeaderCount = headers.Count,
                     ElapsedMs = clock.ElapsedMilliseconds,
-                    Note = note
+                    Note = note,
                 };
             }
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             clock.Stop();
-            return Failure(TracingProbePhase.Timeout, null, target, note, headers.Count, clock,
+            return Failure(
+                TracingProbePhase.Timeout,
+                null,
+                target,
+                note,
+                headers.Count,
+                clock,
                 $"No response within {Timeout.TotalSeconds.ToString("0.#", CultureInfo.InvariantCulture)}s.",
-                null);
+                null
+            );
         }
         catch (HttpRequestException ex)
         {
@@ -243,7 +287,7 @@ public sealed class TracingExportProbe
                 HttpRequestError.SecureConnectionError => TracingProbePhase.Tls,
                 HttpRequestError.VersionNegotiationError => TracingProbePhase.Protocol,
                 HttpRequestError.HttpProtocolError => TracingProbePhase.Protocol,
-                _ => TracingProbePhase.Connect
+                _ => TracingProbePhase.Connect,
             };
 
             // The inner message is the one that names the host and the socket error; the outer one
@@ -255,7 +299,12 @@ public sealed class TracingExportProbe
             if (isGrpc && phase == TracingProbePhase.Protocol)
                 note = TracingProbeNote.GrpcNoH2c;
 
-            _logger.LogInformation(ex, "Tracing export probe failed ({Phase}) for {Url}.", phase, target);
+            _logger.LogInformation(
+                ex,
+                "Tracing export probe failed ({Phase}) for {Url}.",
+                phase,
+                target
+            );
 
             return Failure(phase, null, target, note, headers.Count, clock, Detail(detail), null);
         }
@@ -268,7 +317,10 @@ public sealed class TracingExportProbe
     /// Nothing is written. The connection exists so that "the host does not resolve", "nothing is
     /// listening" and "the port answers but not with HTTP/2" stop collapsing into one message.
     /// </remarks>
-    private async Task<TcpProbeOutcome> ProbeTcpAsync(Uri endpoint, CancellationToken cancellationToken)
+    private async Task<TcpProbeOutcome> ProbeTcpAsync(
+        Uri endpoint,
+        CancellationToken cancellationToken
+    )
     {
         using var client = new TcpClient();
         using var source = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -276,22 +328,31 @@ public sealed class TracingExportProbe
 
         try
         {
-            await client.ConnectAsync(endpoint.Host, endpoint.Port, source.Token).ConfigureAwait(false);
+            await client
+                .ConnectAsync(endpoint.Host, endpoint.Port, source.Token)
+                .ConfigureAwait(false);
             return new TcpProbeOutcome(null, null);
         }
         catch (SocketException ex)
         {
-            var phase = ex.SocketErrorCode is SocketError.HostNotFound or SocketError.NoData or SocketError.TryAgain
+            var phase = ex.SocketErrorCode
+                is SocketError.HostNotFound
+                    or SocketError.NoData
+                    or SocketError.TryAgain
                 ? TracingProbePhase.Dns
                 : TracingProbePhase.Connect;
 
-            return new TcpProbeOutcome(phase, $"TCP {endpoint.Host}:{endpoint.Port} — {ex.Message}");
+            return new TcpProbeOutcome(
+                phase,
+                $"TCP {endpoint.Host}:{endpoint.Port} — {ex.Message}"
+            );
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             return new TcpProbeOutcome(
                 TracingProbePhase.Timeout,
-                $"TCP connect to {endpoint.Host}:{endpoint.Port} timed out.");
+                $"TCP connect to {endpoint.Host}:{endpoint.Port} timed out."
+            );
         }
     }
 
@@ -314,7 +375,11 @@ public sealed class TracingExportProbe
         }
 
         var http = GatewayTracingHost.NormalizeHttpTracesEndpoint(endpoint);
-        var appended = !string.Equals(http.AbsolutePath, endpoint.AbsolutePath, StringComparison.Ordinal);
+        var appended = !string.Equals(
+            http.AbsolutePath,
+            endpoint.AbsolutePath,
+            StringComparison.Ordinal
+        );
         return (http, appended ? TracingProbeNote.PathAppended : null);
     }
 
@@ -327,8 +392,9 @@ public sealed class TracingExportProbe
         Stopwatch clock,
         string detail,
         string? snippet,
-        string? challenge = null)
-        => new()
+        string? challenge = null
+    ) =>
+        new()
         {
             Ok = false,
             Phase = phase,
@@ -340,10 +406,13 @@ public sealed class TracingExportProbe
             HeaderCount = headerCount,
             ElapsedMs = clock.ElapsedMilliseconds,
             Note = note,
-            Challenge = challenge
+            Challenge = challenge,
         };
 
-    private static async Task<string> ReadBodyAsync(HttpResponseMessage response, CancellationToken token)
+    private static async Task<string> ReadBodyAsync(
+        HttpResponseMessage response,
+        CancellationToken token
+    )
     {
         try
         {
@@ -360,8 +429,10 @@ public sealed class TracingExportProbe
         }
     }
 
-    private static string? TrailerValue(HttpResponseMessage response, string name)
-        => response.TrailingHeaders.TryGetValues(name, out var values) ? values.FirstOrDefault() : null;
+    private static string? TrailerValue(HttpResponseMessage response, string name) =>
+        response.TrailingHeaders.TryGetValues(name, out var values)
+            ? values.FirstOrDefault()
+            : null;
 
     /// <summary>
     /// The <c>WWW-Authenticate</c> value(s), e.g. <c>Bearer realm="openobserve"</c>.
@@ -374,7 +445,8 @@ public sealed class TracingExportProbe
     private static string? ChallengeValue(HttpResponseMessage response)
     {
         var challenges = response.Headers.WwwAuthenticate;
-        if (challenges.Count == 0) return null;
+        if (challenges.Count == 0)
+            return null;
 
         var joined = string.Join(", ", challenges.Select(x => x.ToString()));
         return string.IsNullOrWhiteSpace(joined) ? null : Detail(joined);
@@ -383,12 +455,13 @@ public sealed class TracingExportProbe
     private static string? Snippet(string body)
     {
         var trimmed = body?.Trim();
-        if (string.IsNullOrEmpty(trimmed)) return null;
+        if (string.IsNullOrEmpty(trimmed))
+            return null;
         return trimmed.Length <= MaxSnippetLength ? trimmed : trimmed[..MaxSnippetLength] + "…";
     }
 
-    private static string Detail(string value)
-        => value.Length <= MaxDetailLength ? value : value[..MaxDetailLength] + "…";
+    private static string Detail(string value) =>
+        value.Length <= MaxDetailLength ? value : value[..MaxDetailLength] + "…";
 
     /// <summary>
     /// Scheme + authority + path, without userinfo. A credential pasted into the URL by mistake

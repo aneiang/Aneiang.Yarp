@@ -29,16 +29,18 @@ public static class KestrelExtensions
     /// </example>
     public static WebApplicationBuilder UseYarpKestrelAutoConfig(
         this WebApplicationBuilder builder,
-        bool forceAnyIP = true)
+        bool forceAnyIP = true
+    )
     {
-        builder.WebHost.ConfigureKestrel((context, options) =>
-        {
-            ConfigureFromAllSources(context.Configuration, options, forceAnyIP);
-        });
+        builder.WebHost.ConfigureKestrel(
+            (context, options) =>
+            {
+                ConfigureFromAllSources(context.Configuration, options, forceAnyIP);
+            }
+        );
 
         return builder;
     }
-
 
     /// <summary>
     /// 自动配置 Kestrel 监听 0.0.0.0，支持跨机器访问
@@ -58,12 +60,15 @@ public static class KestrelExtensions
     /// </example>
     public static IWebHostBuilder UseYarpKestrelAutoConfig(
         this IWebHostBuilder builder,
-        bool forceAnyIP = true)
+        bool forceAnyIP = true
+    )
     {
-        builder.ConfigureKestrel((context, options) =>
-        {
-            ConfigureFromAllSources(context.Configuration, options, forceAnyIP);
-        });
+        builder.ConfigureKestrel(
+            (context, options) =>
+            {
+                ConfigureFromAllSources(context.Configuration, options, forceAnyIP);
+            }
+        );
 
         return builder;
     }
@@ -80,7 +85,8 @@ public static class KestrelExtensions
     private static void ConfigureFromAllSources(
         IConfiguration configuration,
         KestrelServerOptions options,
-        bool forceAnyIP)
+        bool forceAnyIP
+    )
     {
         var configured = false;
 
@@ -130,7 +136,8 @@ public static class KestrelExtensions
     private static bool ConfigureFromKestrelSection(
         IConfiguration configuration,
         KestrelServerOptions options,
-        bool forceAnyIP)
+        bool forceAnyIP
+    )
     {
         // Check both "EndPoints" (legacy) and "Endpoints" (standard) — .NET config is case-insensitive
         var kestrelSection = configuration.GetSection("Kestrel:EndPoints");
@@ -174,7 +181,8 @@ public static class KestrelExtensions
     private static bool ConfigureFromUrls(
         IConfiguration configuration,
         KestrelServerOptions options,
-        bool forceAnyIP)
+        bool forceAnyIP
+    )
     {
         var urls = configuration["Urls"];
         if (string.IsNullOrEmpty(urls))
@@ -197,9 +205,7 @@ public static class KestrelExtensions
     /// <summary>
     /// 从 ASPNETCORE_URLS 环境变量读取并配置
     /// </summary>
-    private static bool ConfigureFromEnvironment(
-        KestrelServerOptions options,
-        bool forceAnyIP)
+    private static bool ConfigureFromEnvironment(KestrelServerOptions options, bool forceAnyIP)
     {
         var urls = Environment.GetEnvironmentVariable("ASPNETCORE_URLS");
         if (string.IsNullOrEmpty(urls))
@@ -229,7 +235,8 @@ public static class KestrelExtensions
         string url,
         KestrelServerOptions options,
         bool forceAnyIP,
-        IConfiguration? configuration)
+        IConfiguration? configuration
+    )
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
         {
@@ -243,13 +250,15 @@ public static class KestrelExtensions
         // When the user has explicitly declared 2+ Kestrel:Endpoints (multi-port / split mode),
         // we skip the auto-injected gRPC port. Each user-declared port should be honored
         // exactly as configured, with no implicit +1 offset.
-        var hasExplicitMultiEndpoints = configuration != null
+        var hasExplicitMultiEndpoints =
+            configuration != null
             && configuration.GetSection("Kestrel:Endpoints").GetChildren().Count() >= 2;
         var skipAutoGrpc = hasExplicitMultiEndpoints;
 
         // Split / multi-endpoint mode must honor the configured bind address.
         // Only legacy single-URL mode keeps the old forceAnyIP behavior for backward compatibility.
-        var shouldListenAnyIP = IsAnyAddressHost(host) || (!hasExplicitMultiEndpoints && forceAnyIP);
+        var shouldListenAnyIP =
+            IsAnyAddressHost(host) || (!hasExplicitMultiEndpoints && forceAnyIP);
 
         if (shouldListenAnyIP)
         {

@@ -24,7 +24,8 @@ public static partial class WebhookUrlMasker
     /// <summary>Masks token-bearing query parameters, keeping the URL readable.</summary>
     public static string MaskForDisplay(string? url)
     {
-        if (string.IsNullOrEmpty(url)) return string.Empty;
+        if (string.IsNullOrEmpty(url))
+            return string.Empty;
 
         try
         {
@@ -45,7 +46,8 @@ public static partial class WebhookUrlMasker
     /// </remarks>
     public static string MaskForLog(string? url)
     {
-        if (string.IsNullOrEmpty(url)) return string.Empty;
+        if (string.IsNullOrEmpty(url))
+            return string.Empty;
 
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
             return "[unparsable-url]";
@@ -64,6 +66,7 @@ public static partial class WebhookUrlMasker
     [GeneratedRegex(
         "(?<=[?&](?:access_token|token|key|secret|sign|password|apikey|api_key)=)[^&]+",
         RegexOptions.IgnoreCase,
-        matchTimeoutMilliseconds: 200)]
+        matchTimeoutMilliseconds: 200
+    )]
     private static partial Regex TokenParameterPattern();
 }

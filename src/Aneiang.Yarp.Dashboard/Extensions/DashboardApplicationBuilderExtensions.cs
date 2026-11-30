@@ -87,8 +87,8 @@ public static class DashboardApplicationBuilderExtensions
     /// </summary>
     public static IApplicationBuilder UseAneiangYarpDashboard(
         this IApplicationBuilder app,
-        Action<IReverseProxyApplicationBuilder>? configureProxyPipeline = null)
-        => app.UseAneiangYarpDashboard(useOptions: null, configureProxyPipeline);
+        Action<IReverseProxyApplicationBuilder>? configureProxyPipeline = null
+    ) => app.UseAneiangYarpDashboard(useOptions: null, configureProxyPipeline);
 
     /// <summary>
     /// Register Dashboard middleware with explicit opt-out controls for advanced custom pipelines.
@@ -96,7 +96,8 @@ public static class DashboardApplicationBuilderExtensions
     public static IApplicationBuilder UseAneiangYarpDashboard(
         this IApplicationBuilder app,
         DashboardUseOptions? useOptions,
-        Action<IReverseProxyApplicationBuilder>? configureProxyPipeline = null)
+        Action<IReverseProxyApplicationBuilder>? configureProxyPipeline = null
+    )
     {
         if (app.Properties.TryGetValue(DashboardConfiguredKey, out _))
         {
@@ -174,9 +175,12 @@ public static class DashboardApplicationBuilderExtensions
 
         if (autoUseMiddleware)
         {
-            app.Use((context, next) => context.RequestServices
-                .GetRequiredService<PluginRuntimeDomainManager>()
-                .InvokeMiddlewareAsync(context, next));
+            app.Use(
+                (context, next) =>
+                    context
+                        .RequestServices.GetRequiredService<PluginRuntimeDomainManager>()
+                        .InvokeMiddlewareAsync(context, next)
+            );
         }
 
         // Resolve DashboardOptions for route prefix (used by Hub mappings below)
@@ -191,8 +195,8 @@ public static class DashboardApplicationBuilderExtensions
             {
                 endpoints.MapGet("/metrics", async context =>
                 {
-                    var renderer = context.RequestServices
-                        .GetRequiredService<Infrastructure.Observability.GatewayMetricsRenderer>();
+                    var renderer =
+                        context.RequestServices.GetRequiredService<Infrastructure.Observability.GatewayMetricsRenderer>();
 
                     context.Response.ContentType = "text/plain; version=0.0.4; charset=utf-8";
                     context.Response.Headers.CacheControl = "no-store";
@@ -207,10 +211,9 @@ public static class DashboardApplicationBuilderExtensions
                     var path = context.Request.RouteValues["path"]?.ToString() ?? "";
                     var filePath = $"_content/Aneiang.Yarp.Dashboard/{path}";
 
-                    var fileInfo = context.RequestServices
-                        .GetRequiredService<IWebHostEnvironment>()
-                        .WebRootFileProvider
-                        .GetFileInfo(filePath);
+                    var fileInfo = context
+                        .RequestServices.GetRequiredService<IWebHostEnvironment>()
+                        .WebRootFileProvider.GetFileInfo(filePath);
 
                     if (fileInfo.Exists)
                     {
@@ -248,9 +251,12 @@ public static class DashboardApplicationBuilderExtensions
                     if (autoUseMiddleware && useOptions.UseBuiltInProxyPipeline)
                     {
                         proxyPipeline.UseMiddleware<BuiltinTransformMiddleware>();
-                        proxyPipeline.Use((context, next) => context.RequestServices
-                            .GetRequiredService<PluginRuntimeDomainManager>()
-                            .InvokeProxyPipelineAsync(context, next));
+                        proxyPipeline.Use(
+                            (context, next) =>
+                                context
+                                    .RequestServices.GetRequiredService<PluginRuntimeDomainManager>()
+                                    .InvokeProxyPipelineAsync(context, next)
+                        );
                     }
                     configureProxyPipeline?.Invoke(proxyPipeline);
                 });
@@ -266,7 +272,11 @@ public static class DashboardApplicationBuilderExtensions
         var resolver = services.GetService<EndpointRoleResolver>();
         var deploymentOptions = services.GetService<IOptions<DeploymentOptions>>()?.Value;
 
-        if (resolver != null && deploymentOptions != null && deploymentOptions.Mode != DeploymentMode.AllInOne)
+        if (
+            resolver != null
+            && deploymentOptions != null
+            && deploymentOptions.Mode != DeploymentMode.AllInOne
+        )
         {
             app.UseMiddleware<EndpointRouterMiddleware>();
         }
@@ -293,7 +303,7 @@ public static class DashboardApplicationBuilderExtensions
             ".woff2" => "font/woff2",
             ".ttf" => "font/ttf",
             ".eot" => "application/vnd.ms-fontobject",
-            _ => "application/octet-stream"
+            _ => "application/octet-stream",
         };
     }
 }

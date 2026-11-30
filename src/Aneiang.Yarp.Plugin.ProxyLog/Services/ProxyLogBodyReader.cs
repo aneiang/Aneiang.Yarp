@@ -32,7 +32,10 @@ public static class ProxyLogBodyReader
             var rest = span[start..];
             // Find end of charset value (semicolon or end)
             var end = rest.IndexOf(';');
-            var charset = end >= 0 ? rest[..end].ToString().Trim().Trim('"', '\'') : rest.ToString().Trim().Trim('"', '\'');
+            var charset =
+                end >= 0
+                    ? rest[..end].ToString().Trim().Trim('"', '\'')
+                    : rest.ToString().Trim().Trim('"', '\'');
             try
             {
                 return Encoding.GetEncoding(charset);
@@ -85,7 +88,8 @@ public static class ProxyLogBodyReader
     /// </summary>
     public static bool IsResponseBodyCaptureSafe(HttpResponse response)
     {
-        return !IsTextEventStream(response.ContentType) && IsTextLikeContentType(response.ContentType);
+        return !IsTextEventStream(response.ContentType)
+            && IsTextLikeContentType(response.ContentType);
     }
 
     /// <summary>
@@ -126,7 +130,12 @@ public static class ProxyLogBodyReader
     /// Uses the response Content-Type charset for correct decoding.
     /// Automatically decompresses gzip/deflate/br encoded bodies.
     /// </summary>
-    public static async Task<string> ReadStreamAsync(Stream stream, int maxBodyBytes, string? contentType = null, string? contentEncoding = null)
+    public static async Task<string> ReadStreamAsync(
+        Stream stream,
+        int maxBodyBytes,
+        string? contentType = null,
+        string? contentEncoding = null
+    )
     {
         if (maxBodyBytes <= 0)
             return string.Empty;
@@ -140,7 +149,8 @@ public static class ProxyLogBodyReader
         while (rawRead < rawBytes.Length)
         {
             var n = await stream.ReadAsync(rawBytes, rawRead, rawBytes.Length - rawRead);
-            if (n == 0) break;
+            if (n == 0)
+                break;
             rawRead += n;
         }
 
@@ -183,7 +193,7 @@ public static class ProxyLogBodyReader
             "gzip" => new GZipStream(stream, CompressionMode.Decompress, leaveOpen: true),
             "deflate" => new DeflateStream(stream, CompressionMode.Decompress, leaveOpen: true),
             "br" => new BrotliStream(stream, CompressionMode.Decompress, leaveOpen: true),
-            _ => stream
+            _ => stream,
         };
     }
 
@@ -207,7 +217,8 @@ public static class ProxyLogBodyReader
     /// </summary>
     private static int TrimIncompleteUtf8(byte[] buffer, int length)
     {
-        if (length == 0) return 0;
+        if (length == 0)
+            return 0;
         // Scan backwards up to 4 bytes (max UTF-8 sequence length)
         for (var i = 1; i <= Math.Min(4, length); i++)
         {
@@ -217,10 +228,10 @@ public static class ProxyLogBodyReader
                 // This is a leading byte
                 var expected = b switch
                 {
-                    >= 0xF0 => 4,   // 4-byte sequence
-                    >= 0xE0 => 3,   // 3-byte sequence
-                    >= 0xC0 => 2,   // 2-byte sequence
-                    _ => 1           // ASCII / single byte
+                    >= 0xF0 => 4, // 4-byte sequence
+                    >= 0xE0 => 3, // 3-byte sequence
+                    >= 0xC0 => 2, // 2-byte sequence
+                    _ => 1, // ASCII / single byte
                 };
                 // If we don't have enough bytes to complete the sequence, trim it
                 if (i < expected)
@@ -237,7 +248,11 @@ public static class ProxyLogBodyReader
     /// </summary>
     public static string? GetDownstreamBody(HttpContext context)
     {
-        if (context.Items.TryGetValue("DownstreamBody", out var obj) && obj is byte[] bodyBytes && bodyBytes.Length > 0)
+        if (
+            context.Items.TryGetValue("DownstreamBody", out var obj)
+            && obj is byte[] bodyBytes
+            && bodyBytes.Length > 0
+        )
             return Encoding.UTF8.GetString(bodyBytes);
         return null;
     }
@@ -267,7 +282,8 @@ public static class ProxyLogBodyReader
         int maxBodyBufferBytes,
         RecyclableMemoryStreamManager memoryStreamManager,
         out Stream? originalBody,
-        out IHttpResponseBodyFeature? originalBodyFeature)
+        out IHttpResponseBodyFeature? originalBodyFeature
+    )
     {
         originalBody = context.Response.Body;
         originalBodyFeature = context.Features.Get<IHttpResponseBodyFeature>();
@@ -278,7 +294,11 @@ public static class ProxyLogBodyReader
         if (!IsResponseBodyCaptureCandidate(context.Request))
             return null;
 
-        var teeStream = new TeeResponseCaptureStream(originalBody, maxBodyBufferBytes, memoryStreamManager);
+        var teeStream = new TeeResponseCaptureStream(
+            originalBody,
+            maxBodyBufferBytes,
+            memoryStreamManager
+        );
         var captureFeature = new StreamResponseBodyFeature(teeStream, originalBodyFeature);
         context.Response.Body = teeStream;
         context.Features.Set<IHttpResponseBodyFeature>(captureFeature);
@@ -289,7 +309,8 @@ public static class ProxyLogBodyReader
     public static void RestoreResponseStream(
         Stream originalBody,
         IHttpResponseBodyFeature originalBodyFeature,
-        HttpContext context)
+        HttpContext context
+    )
     {
         context.Response.Body = originalBody;
         context.Features.Set(originalBodyFeature);
@@ -302,27 +323,34 @@ public static class ProxyLogBodyReader
         {
             >= 500 => "Error",
             >= 400 => "Warning",
-            _ => "Information"
+            _ => "Information",
         };
     }
 
     private static bool IsStreamingRequest(HttpRequest request)
     {
-        return request.Headers.Connection.Any(v => v != null && v.Contains("Upgrade", StringComparison.OrdinalIgnoreCase)) ||
-               request.Headers.Accept.Any(v => v != null && v.Contains("text/event-stream", StringComparison.OrdinalIgnoreCase));
+        return request.Headers.Connection.Any(v =>
+                v != null && v.Contains("Upgrade", StringComparison.OrdinalIgnoreCase)
+            )
+            || request.Headers.Accept.Any(v =>
+                v != null && v.Contains("text/event-stream", StringComparison.OrdinalIgnoreCase)
+            );
     }
 
     private static bool IsTextEventStream(string? contentType)
     {
-        return contentType != null && contentType.Contains("text/event-stream", StringComparison.OrdinalIgnoreCase);
+        return contentType != null
+            && contentType.Contains("text/event-stream", StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool IsTextLikeContentType(string? contentType)
     {
-        return contentType != null &&
-               (contentType.StartsWith("text/", StringComparison.OrdinalIgnoreCase) ||
-                contentType.Contains("json", StringComparison.OrdinalIgnoreCase) ||
-                contentType.Contains("xml", StringComparison.OrdinalIgnoreCase) ||
-                contentType.Contains("form", StringComparison.OrdinalIgnoreCase));
+        return contentType != null
+            && (
+                contentType.StartsWith("text/", StringComparison.OrdinalIgnoreCase)
+                || contentType.Contains("json", StringComparison.OrdinalIgnoreCase)
+                || contentType.Contains("xml", StringComparison.OrdinalIgnoreCase)
+                || contentType.Contains("form", StringComparison.OrdinalIgnoreCase)
+            );
     }
 }

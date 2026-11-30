@@ -14,7 +14,11 @@ public interface IProxyLogRepository
     /// Each LogEntry is split: lightweight fields go to meta, large fields go to body.
     /// Uses a single transaction for the entire batch.
     /// </summary>
-    Task WriteBatchAsync(IReadOnlyList<ProxyLogMetaEntity> metaEntries, IReadOnlyList<ProxyLogBodyEntity?> bodyEntries, CancellationToken ct = default);
+    Task WriteBatchAsync(
+        IReadOnlyList<ProxyLogMetaEntity> metaEntries,
+        IReadOnlyList<ProxyLogBodyEntity?> bodyEntries,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Get a single log detail (full body fields) by meta ID.
@@ -32,12 +36,19 @@ public interface IProxyLogRepository
     /// Only reads from the lightweight meta table — no large fields loaded.
     /// </summary>
     Task<(List<ProxyLogMetaEntity> Items, int TotalCount)> SearchAsync(
-        int page, int pageSize,
-        string? routeId = null, string? clusterId = null, string? level = null,
-        int? statusCodeMin = null, int? statusCodeMax = null,
-        DateTime? startTime = null, DateTime? endTime = null,
-        string? keyword = null, string? eventType = null,
-        CancellationToken ct = default);
+        int page,
+        int pageSize,
+        string? routeId = null,
+        string? clusterId = null,
+        string? level = null,
+        int? statusCodeMin = null,
+        int? statusCodeMax = null,
+        DateTime? startTime = null,
+        DateTime? endTime = null,
+        string? keyword = null,
+        string? eventType = null,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Delete expired log metadata (and cascade-delete associated body rows).
@@ -62,12 +73,19 @@ public interface IProxyLogRepository
     /// Get traffic data aggregated by time bucket for operations dashboard.
     /// Returns time-bucketed counts of requests and errors.
     /// </summary>
-    Task<List<ProxyLogTrafficBucket>> GetTrafficDataAsync(DateTime startTime, CancellationToken ct = default);
+    Task<List<ProxyLogTrafficBucket>> GetTrafficDataAsync(
+        DateTime startTime,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Get top error routes ranked by error count for operations dashboard.
     /// </summary>
-    Task<List<ProxyLogRouteIssue>> GetTopIssuesAsync(DateTime startTime, int count, CancellationToken ct = default);
+    Task<List<ProxyLogRouteIssue>> GetTopIssuesAsync(
+        DateTime startTime,
+        int count,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Get alert summary: count of 5xx errors in the last N minutes.

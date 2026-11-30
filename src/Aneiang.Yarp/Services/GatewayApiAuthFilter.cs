@@ -13,12 +13,16 @@ internal sealed class GatewayApiAuthFilter : IAsyncAuthorizationFilter
 {
     private readonly GatewayApiAuthOptions _options;
 
-    public GatewayApiAuthFilter(IOptions<GatewayApiAuthOptions> options) => _options = options.Value;
+    public GatewayApiAuthFilter(IOptions<GatewayApiAuthOptions> options) =>
+        _options = options.Value;
 
     public Task OnAuthorizationAsync(AuthorizationFilterContext context)
     {
-        if (context.ActionDescriptor is not ControllerActionDescriptor { ControllerTypeInfo: var typeInfo } ||
-            typeInfo.AsType() != typeof(GatewayConfigController))
+        if (
+            context.ActionDescriptor
+                is not ControllerActionDescriptor { ControllerTypeInfo: var typeInfo }
+            || typeInfo.AsType() != typeof(GatewayConfigController)
+        )
             return Task.CompletedTask;
 
         var request = context.HttpContext.Request;
@@ -27,22 +31,31 @@ internal sealed class GatewayApiAuthFilter : IAsyncAuthorizationFilter
             GatewayApiAuthMode.None => true,
             GatewayApiAuthMode.BasicAuth => ValidateBasic(request),
             GatewayApiAuthMode.ApiKey => ValidateApiKey(request),
-            _ => false
+            _ => false,
         };
 
         if (!ok)
-            context.Result = new JsonResult(new { code = 401, message = "Unauthorized" }) { StatusCode = StatusCodes.Status401Unauthorized };
+            context.Result = new JsonResult(new { code = 401, message = "Unauthorized" })
+            {
+                StatusCode = StatusCodes.Status401Unauthorized,
+            };
 
         return Task.CompletedTask;
     }
 
     private bool ValidateBasic(HttpRequest request)
     {
-        if (string.IsNullOrWhiteSpace(_options.Username) || string.IsNullOrWhiteSpace(_options.Password))
+        if (
+            string.IsNullOrWhiteSpace(_options.Username)
+            || string.IsNullOrWhiteSpace(_options.Password)
+        )
             return false;
 
         var header = request.Headers.Authorization.FirstOrDefault();
-        if (string.IsNullOrWhiteSpace(header) || !header.StartsWith("Basic ", StringComparison.OrdinalIgnoreCase))
+        if (
+            string.IsNullOrWhiteSpace(header)
+            || !header.StartsWith("Basic ", StringComparison.OrdinalIgnoreCase)
+        )
             return false;
 
         try
@@ -61,10 +74,13 @@ internal sealed class GatewayApiAuthFilter : IAsyncAuthorizationFilter
 
     private bool ValidateApiKey(HttpRequest request)
     {
-        if (string.IsNullOrWhiteSpace(_options.ApiKey)) return false;
+        if (string.IsNullOrWhiteSpace(_options.ApiKey))
+            return false;
 
-        if (request.Headers.TryGetValue(_options.ApiKeyHeaderName, out var headerValues)
-            && headerValues.Any(v => string.Equals(v, _options.ApiKey, StringComparison.Ordinal)))
+        if (
+            request.Headers.TryGetValue(_options.ApiKeyHeaderName, out var headerValues)
+            && headerValues.Any(v => string.Equals(v, _options.ApiKey, StringComparison.Ordinal))
+        )
             return true;
 
         return _options.AllowApiKeyInQuery

@@ -6,22 +6,12 @@ using Aneiang.Yarp.Models;
 namespace Aneiang.Yarp.Dashboard.Modules.Environments;
 
 /// <summary>
-/// Stable fingerprint of a pair of environments, used to bind an approval to the exact state that
-/// was reviewed.
+/// Stable fingerprint of an environment pair, used to bind an approval to the exact state reviewed.
 /// </summary>
 /// <remarks>
-/// <para>
-/// Hashing the <b>inputs</b> rather than the rendered diff is deliberate. The first version hashed
-/// the diff, and it missed a whole class of change: a route that is "added" carries no field-level
-/// detail, so editing that route between approval and apply produced an identical diff — and the
-/// promotion went ahead with content nobody had seen. Hashing what would be written closes that,
-/// and also covers fields the human-readable diff leaves out on purpose.
-/// </para>
-/// <para>
-/// Consequence worth knowing: a change on the target side that the diff cannot show (metadata, a
-/// timeout) also invalidates the approval. That is the correct trade — the alternative is applying
-/// something that was never reviewed.
-/// </para>
+/// Hashes the config inputs, not the rendered diff: an added route has no field-level detail in a
+/// diff, so editing it between approval and apply would otherwise keep the same fingerprint and
+/// promote unreviewed content. A change on the target side also invalidates the approval, by design.
 /// </remarks>
 public static class ConfigFingerprint
 {
@@ -44,7 +34,12 @@ public static class ConfigFingerprint
         foreach (var route in config.Routes.OrderBy(r => r.Config.RouteId, StringComparer.Ordinal))
             builder.Append("R:").Append(JsonSerializer.Serialize(route.Config, Json)).Append('\n');
 
-        foreach (var cluster in config.Clusters.OrderBy(c => c.Config.ClusterId, StringComparer.Ordinal))
-            builder.Append("C:").Append(JsonSerializer.Serialize(cluster.Config, Json)).Append('\n');
+        foreach (
+            var cluster in config.Clusters.OrderBy(c => c.Config.ClusterId, StringComparer.Ordinal)
+        )
+            builder
+                .Append("C:")
+                .Append(JsonSerializer.Serialize(cluster.Config, Json))
+                .Append('\n');
     }
 }

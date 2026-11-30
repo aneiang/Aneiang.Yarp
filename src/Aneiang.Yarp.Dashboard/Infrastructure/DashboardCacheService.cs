@@ -35,7 +35,10 @@ public class DashboardCacheService
     /// <summary>
     /// Gets or creates cached statistics data.
     /// </summary>
-    public async Task<T?> GetOrCreateStatsAsync<T>(Func<Task<T>> factory, CancellationToken ct = default)
+    public async Task<T?> GetOrCreateStatsAsync<T>(
+        Func<Task<T>> factory,
+        CancellationToken ct = default
+    )
     {
         var key = StatsKey + "data";
         if (_memoryCache.TryGetValue(key, out T? cached))
@@ -49,7 +52,10 @@ public class DashboardCacheService
     /// <summary>
     /// Gets or creates cached routes data.
     /// </summary>
-    public async Task<T?> GetOrCreateRoutesAsync<T>(Func<Task<T>> factory, CancellationToken ct = default)
+    public async Task<T?> GetOrCreateRoutesAsync<T>(
+        Func<Task<T>> factory,
+        CancellationToken ct = default
+    )
     {
         var key = RoutesKey + "data";
         if (_memoryCache.TryGetValue(key, out T? cached))
@@ -63,7 +69,10 @@ public class DashboardCacheService
     /// <summary>
     /// Gets or creates cached clusters data.
     /// </summary>
-    public async Task<T?> GetOrCreateClustersAsync<T>(Func<Task<T>> factory, CancellationToken ct = default)
+    public async Task<T?> GetOrCreateClustersAsync<T>(
+        Func<Task<T>> factory,
+        CancellationToken ct = default
+    )
     {
         var key = ClustersKey + "data";
         if (_memoryCache.TryGetValue(key, out T? cached))
@@ -77,7 +86,10 @@ public class DashboardCacheService
     /// <summary>
     /// Gets or creates cached dashboard info.
     /// </summary>
-    public async Task<T?> GetOrCreateInfoAsync<T>(Func<Task<T>> factory, CancellationToken ct = default)
+    public async Task<T?> GetOrCreateInfoAsync<T>(
+        Func<Task<T>> factory,
+        CancellationToken ct = default
+    )
     {
         var key = InfoKey + "data";
         if (_memoryCache.TryGetValue(key, out T? cached))
@@ -138,14 +150,11 @@ public static class DashboardCacheExtensions
         // Add output caching for API responses
         services.AddOutputCache(options =>
         {
-            options.AddBasePolicy(builder =>
-                builder.Expire(TimeSpan.FromSeconds(10)));
+            options.AddBasePolicy(builder => builder.Expire(TimeSpan.FromSeconds(10)));
 
-            options.AddPolicy("ShortCache", builder =>
-                builder.Expire(TimeSpan.FromSeconds(5)));
+            options.AddPolicy("ShortCache", builder => builder.Expire(TimeSpan.FromSeconds(5)));
 
-            options.AddPolicy("LongCache", builder =>
-                builder.Expire(TimeSpan.FromMinutes(1)));
+            options.AddPolicy("LongCache", builder => builder.Expire(TimeSpan.FromMinutes(1)));
         });
 
         // Register dashboard cache service

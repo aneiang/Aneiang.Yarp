@@ -1,6 +1,6 @@
+using System.Globalization;
 using Aneiang.Yarp.Storage;
 using Microsoft.Data.Sqlite;
-using System.Globalization;
 
 namespace Aneiang.Yarp.Storage.Sqlite;
 
@@ -28,11 +28,18 @@ public class SqliteAIAnalysisRepository : IAIAnalysisRepository
         cmd.Parameters.AddWithValue("@sev", entry.Severity);
         cmd.Parameters.AddWithValue("@rr", (object?)entry.RelatedRoutes ?? DBNull.Value);
         cmd.Parameters.AddWithValue("@rc", (object?)entry.RelatedClusters ?? DBNull.Value);
-        cmd.Parameters.AddWithValue("@at", entry.CreatedAt.ToString("O", CultureInfo.InvariantCulture));
+        cmd.Parameters.AddWithValue(
+            "@at",
+            entry.CreatedAt.ToString("O", CultureInfo.InvariantCulture)
+        );
         await cmd.ExecuteNonQueryAsync(ct);
     }
 
-    public async Task<IReadOnlyList<AIAnalysisEntry>> GetRecentAsync(int maxCount = 20, string? analysisType = null, CancellationToken ct = default)
+    public async Task<IReadOnlyList<AIAnalysisEntry>> GetRecentAsync(
+        int maxCount = 20,
+        string? analysisType = null,
+        CancellationToken ct = default
+    )
     {
         await using var conn = _connections.CreateConnection();
         await conn.OpenAsync(ct);
@@ -65,7 +72,11 @@ public class SqliteAIAnalysisRepository : IAIAnalysisRepository
         return results;
     }
 
-    public async Task<IReadOnlyList<AIAnalysisEntry>> GetBySeverityAsync(int minSeverity, int maxCount = 20, CancellationToken ct = default)
+    public async Task<IReadOnlyList<AIAnalysisEntry>> GetBySeverityAsync(
+        int minSeverity,
+        int maxCount = 20,
+        CancellationToken ct = default
+    )
     {
         await using var conn = _connections.CreateConnection();
         await conn.OpenAsync(ct);
@@ -107,14 +118,19 @@ public class SqliteAIAnalysisRepository : IAIAnalysisRepository
         await cmd.ExecuteNonQueryAsync(ct);
     }
 
-    private static AIAnalysisEntry ReadEntry(SqliteDataReader r) => new()
-    {
-        Id = r.GetInt64(0),
-        AnalysisType = r.GetString(1),
-        Content = r.GetString(2),
-        Severity = r.GetInt32(3),
-        RelatedRoutes = r.IsDBNull(4) ? null : r.GetString(4),
-        RelatedClusters = r.IsDBNull(5) ? null : r.GetString(5),
-        CreatedAt = DateTime.Parse(r.GetString(6), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind)
-    };
+    private static AIAnalysisEntry ReadEntry(SqliteDataReader r) =>
+        new()
+        {
+            Id = r.GetInt64(0),
+            AnalysisType = r.GetString(1),
+            Content = r.GetString(2),
+            Severity = r.GetInt32(3),
+            RelatedRoutes = r.IsDBNull(4) ? null : r.GetString(4),
+            RelatedClusters = r.IsDBNull(5) ? null : r.GetString(5),
+            CreatedAt = DateTime.Parse(
+                r.GetString(6),
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.RoundtripKind
+            ),
+        };
 }

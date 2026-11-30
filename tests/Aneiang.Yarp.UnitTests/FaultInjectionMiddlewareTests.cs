@@ -23,25 +23,32 @@ public class FaultInjectionMiddlewareTests
     [Fact]
     public async Task Injects_the_configured_status_code_without_calling_the_next_stage()
     {
-        var (middleware, next, context) = Create("""
+        var (middleware, next, context) = Create(
+            """
             {"enabled":true,"errorStatusCode":503}
-            """);
+            """
+        );
 
         await middleware.InvokeAsync(context);
 
         Assert.False(next.Called);
         Assert.Equal(503, context.Response.StatusCode);
         Assert.Equal(FaultInjectionPlanner.DefaultBody, ReadBody(context));
-        Assert.Equal("503", context.Response.Headers[FaultInjectionPlanner.AnnounceHeader].ToString());
+        Assert.Equal(
+            "503",
+            context.Response.Headers[FaultInjectionPlanner.AnnounceHeader].ToString()
+        );
         Assert.Equal(1, middleware.InjectedCount);
     }
 
     [Fact]
     public async Task Custom_body_is_written_verbatim_as_plain_text()
     {
-        var (middleware, next, context) = Create("""
+        var (middleware, next, context) = Create(
+            """
             {"enabled":true,"errorStatusCode":502,"errorBody":"boom"}
-            """);
+            """
+        );
 
         await middleware.InvokeAsync(context);
 
@@ -53,9 +60,11 @@ public class FaultInjectionMiddlewareTests
     [Fact]
     public async Task Announce_can_be_suppressed()
     {
-        var (middleware, _, context) = Create("""
+        var (middleware, _, context) = Create(
+            """
             {"enabled":true,"errorStatusCode":503,"announce":false}
-            """);
+            """
+        );
 
         await middleware.InvokeAsync(context);
 
@@ -65,25 +74,31 @@ public class FaultInjectionMiddlewareTests
     [Fact]
     public async Task Delay_is_waited_out_and_the_request_still_reaches_the_next_stage()
     {
-        var (middleware, next, context) = Create("""
+        var (middleware, next, context) = Create(
+            """
             {"enabled":true,"delayMinMs":80}
-            """);
+            """
+        );
 
         var stopwatch = Stopwatch.StartNew();
         await middleware.InvokeAsync(context);
         stopwatch.Stop();
 
         Assert.True(next.Called);
-        Assert.True(stopwatch.ElapsedMilliseconds >= 60,
-            $"expected at least a 60ms delay, got {stopwatch.ElapsedMilliseconds}ms");
+        Assert.True(
+            stopwatch.ElapsedMilliseconds >= 60,
+            $"expected at least a 60ms delay, got {stopwatch.ElapsedMilliseconds}ms"
+        );
     }
 
     [Fact]
     public async Task Abort_drops_the_connection_and_stops_the_pipeline()
     {
-        var (middleware, next, context) = Create("""
+        var (middleware, next, context) = Create(
+            """
             {"enabled":true,"abortConnection":true}
-            """);
+            """
+        );
         var lifetime = new RecordingLifetimeFeature();
         context.Features.Set<IHttpRequestLifetimeFeature>(lifetime);
 
@@ -107,9 +122,11 @@ public class FaultInjectionMiddlewareTests
     [Fact]
     public async Task Disabled_binding_is_forwarded_untouched()
     {
-        var (middleware, next, context) = Create("""
+        var (middleware, next, context) = Create(
+            """
             {"enabled":false,"errorStatusCode":503}
-            """);
+            """
+        );
 
         await middleware.InvokeAsync(context);
 
@@ -119,9 +136,11 @@ public class FaultInjectionMiddlewareTests
     [Fact]
     public async Task Header_gate_lets_ordinary_traffic_through()
     {
-        var (middleware, next, context) = Create("""
+        var (middleware, next, context) = Create(
+            """
             {"enabled":true,"errorStatusCode":503,"requiredHeader":"X-Chaos","requiredHeaderValue":"on"}
-            """);
+            """
+        );
 
         await middleware.InvokeAsync(context);
 
@@ -132,9 +151,11 @@ public class FaultInjectionMiddlewareTests
     [Fact]
     public async Task Header_gate_injects_when_the_caller_opts_in()
     {
-        var (middleware, next, context) = Create("""
+        var (middleware, next, context) = Create(
+            """
             {"enabled":true,"errorStatusCode":503,"requiredHeader":"X-Chaos"}
-            """);
+            """
+        );
         context.Request.Headers["X-Chaos"] = "on";
 
         await middleware.InvokeAsync(context);
@@ -147,9 +168,11 @@ public class FaultInjectionMiddlewareTests
     public async Task Dashboard_requests_are_never_injected()
     {
         // A drill that also breaks the page used to switch it off is a trap.
-        var (middleware, next, context) = Create("""
+        var (middleware, next, context) = Create(
+            """
             {"enabled":true,"errorStatusCode":503}
-            """);
+            """
+        );
         context.Request.Path = "/dashboard/plugins";
 
         await middleware.InvokeAsync(context);
@@ -157,38 +180,56 @@ public class FaultInjectionMiddlewareTests
         Assert.True(next.Called);
     }
 
-    private static (FaultInjectionMiddleware Middleware, RecordingNext Next, HttpContext Context) Create(string? configJson)
+    private static (
+        FaultInjectionMiddleware Middleware,
+        RecordingNext Next,
+        HttpContext Context
+    ) Create(string? configJson)
     {
         var route = new RouteConfig
         {
             RouteId = RouteId,
             ClusterId = "c1",
-            Match = new RouteMatch { Path = "/{**catchAll}" }
+            Match = new RouteMatch { Path = "/{**catchAll}" },
         };
 
         var routePlugins = configJson is null
             ? ImmutableDictionary<string, ImmutableArray<PluginBindingSnapshot>>.Empty
             : ImmutableDictionary<string, ImmutableArray<PluginBindingSnapshot>>.Empty.Add(
                 RouteId,
-                [new PluginBindingSnapshot("b1", "fault-injection", PluginBindingScope.Route, RouteId, configJson, 1, 1, 0)]);
+                [
+                    new PluginBindingSnapshot(
+                        "b1",
+                        "fault-injection",
+                        PluginBindingScope.Route,
+                        RouteId,
+                        configJson,
+                        1,
+                        1,
+                        0
+                    ),
+                ]
+            );
 
         var snapshot = GatewaySnapshot.Empty with
         {
             Version = 1,
             Routes = [route],
-            RoutePlugins = routePlugins
+            RoutePlugins = routePlugins,
         };
 
         var plans = new GatewayPluginExecutionPlanProvider(
             new FakePublisher(snapshot),
-            NullLogger<GatewayPluginExecutionPlanProvider>.Instance);
+            NullLogger<GatewayPluginExecutionPlanProvider>.Instance
+        );
 
         var next = new RecordingNext();
         var middleware = new FaultInjectionMiddleware(
             next.InvokeAsync,
             NullLogger<FaultInjectionMiddleware>.Instance,
             Options.Create(new GatewayMiddlewareOptions()),
-            plans);
+            plans
+        );
 
         var context = new DefaultHttpContext();
         context.Features.Set<IReverseProxyFeature>(new FakeReverseProxyFeature(RouteId));

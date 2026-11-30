@@ -37,7 +37,7 @@ public sealed class WafMiddleware : GatewayMiddlewareBase
 
     private static readonly JsonSerializerOptions BlockBodyJson = new()
     {
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
 
     private readonly ILogger<WafMiddleware> _logger;
@@ -54,7 +54,8 @@ public sealed class WafMiddleware : GatewayMiddlewareBase
         ILogger<WafMiddleware> logger,
         IOptions<GatewayMiddlewareOptions> dashOptions,
         IGatewayPluginManager pluginManager,
-        GatewayPluginExecutionPlanProvider executionPlans)
+        GatewayPluginExecutionPlanProvider executionPlans
+    )
         : base(next, dashOptions, pluginManager)
     {
         _logger = logger;
@@ -95,7 +96,8 @@ public sealed class WafMiddleware : GatewayMiddlewareBase
 
         foreach (var rule in policy.Rules)
         {
-            if (!rule.Matches(view, out var eventType, out var details)) continue;
+            if (!rule.Matches(view, out var eventType, out var details))
+                continue;
 
             switch (rule.Action)
             {
@@ -121,12 +123,21 @@ public sealed class WafMiddleware : GatewayMiddlewareBase
                     // One event name for every throttle, whatever detector scoped it: an operator
                     // grepping for abuse wants one term, and the rule id already says which rule.
                     LogEvent(context, "RateLimitBlocked", rule, details, policy.Enforce);
-                    if (!policy.Enforce) break; // monitor: record the would-be 429 and move on
+                    if (!policy.Enforce)
+                        break; // monitor: record the would-be 429 and move on
 
-                    context.Response.Headers[RetryAfterHeader] =
-                        Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds)).ToString();
-                    await WriteBlockAsync(context, policy, rule, MessageFor("RateLimitBlocked"),
-                        rule.StatusCode ?? StatusCodes.Status429TooManyRequests);
+                    context.Response.Headers[RetryAfterHeader] = Math.Max(
+                            1,
+                            (int)Math.Ceiling(retryAfter.TotalSeconds)
+                        )
+                        .ToString();
+                    await WriteBlockAsync(
+                        context,
+                        policy,
+                        rule,
+                        MessageFor("RateLimitBlocked"),
+                        rule.StatusCode ?? StatusCodes.Status429TooManyRequests
+                    );
                     return;
 
                 case WafAction.Block:
@@ -154,11 +165,17 @@ public sealed class WafMiddleware : GatewayMiddlewareBase
         var resolvedId = context.Features.Get<IReverseProxyFeature>()?.Route?.Config?.RouteId
             ?? context.GetEndpoint()?.Metadata.GetMetadata<RouteModel>()?.Config.RouteId;
 
-        if (string.IsNullOrWhiteSpace(resolvedId)) return false;
-        if (!_executionPlans.Current.WafByRoute.TryGetValue(resolvedId, out var options) || !options.Enabled) return false;
+        if (string.IsNullOrWhiteSpace(resolvedId))
+            return false;
+        if (
+            !_executionPlans.Current.WafByRoute.TryGetValue(resolvedId, out var options)
+            || !options.Enabled
+        )
+            return false;
 
         policy = WafPolicyCache.For(options, _logger);
-        if (policy.IsNoOp) return false;
+        if (policy.IsNoOp)
+            return false;
 
         routeId = resolvedId;
         return true;
@@ -171,14 +188,21 @@ public sealed class WafMiddleware : GatewayMiddlewareBase
     private static void AppendTag(HttpContext context, string tag)
     {
         var existing = context.Request.Headers[TagHeader].ToString();
-        context.Request.Headers[TagHeader] = string.IsNullOrEmpty(existing) ? tag : $"{existing},{tag}";
+        context.Request.Headers[TagHeader] = string.IsNullOrEmpty(existing)
+            ? tag
+            : $"{existing},{tag}";
     }
 
     /// <summary>
     /// Route id is part of the key so two routes sharing a rule id never share a quota — the same
     /// rule on a public and an internal route are two separate judgements.
     /// </summary>
-    private static string ThrottleKey(string routeId, string ruleId, WafPartition partition, WafRequestView view)
+    private static string ThrottleKey(
+        string routeId,
+        string ruleId,
+        WafPartition partition,
+        WafRequestView view
+    )
     {
         var ip = string.IsNullOrEmpty(view.ClientIp) ? "-" : view.ClientIp;
 
@@ -187,20 +211,32 @@ public sealed class WafMiddleware : GatewayMiddlewareBase
             WafPartition.Path => view.DecodedPath,
             WafPartition.IpPath => ip + "|" + view.DecodedPath,
             WafPartition.Global => "*",
-            _ => ip
+            _ => ip,
         };
 
         return string.Concat(routeId, "\u001f", ruleId, "\u001f", scope);
     }
 
-    private void LogEvent(HttpContext context, string eventType, WafCompiledRule? rule, string? details, bool enforced)
+    private void LogEvent(
+        HttpContext context,
+        string eventType,
+        WafCompiledRule? rule,
+        string? details,
+        bool enforced
+    )
     {
         var clientIp = ClientIpResolver.GetClientIp(context);
         var requestUri = context.Request.Path.Value + context.Request.QueryString.Value;
 
         _logger.LogWarning(
             "WAF [{EventType}] rule={Rule} from IP: {Ip}, Path: {Path}, Enforced: {Enforced}, Details: {Details}",
-            eventType, rule?.Id ?? "-", clientIp, requestUri, enforced, details ?? "(hidden)");
+            eventType,
+            rule?.Id ?? "-",
+            clientIp,
+            requestUri,
+            enforced,
+            details ?? "(hidden)"
+        );
     }
 
     private static async Task WriteBlockAsync(
@@ -208,9 +244,11 @@ public sealed class WafMiddleware : GatewayMiddlewareBase
         WafPolicy policy,
         WafCompiledRule? rule,
         string message,
-        int? statusOverride = null)
+        int? statusOverride = null
+    )
     {
-        if (context.Response.HasStarted) return;
+        if (context.Response.HasStarted)
+            return;
 
         var options = policy.Response;
 
@@ -226,9 +264,11 @@ public sealed class WafMiddleware : GatewayMiddlewareBase
         if (options.IncludeRuleHeader && rule is not null)
             context.Response.Headers[RuleHeader] = rule.Id;
 
-        var body = options.Body ?? JsonSerializer.Serialize(
-            new BlockBody("Forbidden", message, rule?.Id),
-            BlockBodyJson);
+        var body = options.Body
+            ?? JsonSerializer.Serialize(
+                new BlockBody("Forbidden", message, rule?.Id),
+                BlockBodyJson
+            );
 
         await context.Response.WriteAsync(body, context.RequestAborted);
     }
@@ -237,15 +277,16 @@ public sealed class WafMiddleware : GatewayMiddlewareBase
     /// Kept deliberately close to the previous wording: operators and log queries already key on
     /// these event names, and renaming them would silently break existing alerting.
     /// </summary>
-    private static string MessageFor(string eventType) => eventType switch
-    {
-        "IpBlocked" => "Access denied",
-        "RequestSizeBlocked" => "Request entity too large",
-        "MalformedHeadersBlocked" => "Too many headers",
-        "UriTooLongBlocked" => "URI too long",
-        "RateLimitBlocked" => "Too many requests",
-        _ => DefaultMessage
-    };
+    private static string MessageFor(string eventType) =>
+        eventType switch
+        {
+            "IpBlocked" => "Access denied",
+            "RequestSizeBlocked" => "Request entity too large",
+            "MalformedHeadersBlocked" => "Too many headers",
+            "UriTooLongBlocked" => "URI too long",
+            "RateLimitBlocked" => "Too many requests",
+            _ => DefaultMessage,
+        };
 
     #endregion
 

@@ -1,14 +1,14 @@
+using Aneiang.Yarp.Infrastructure.Middleware;
+using Aneiang.Yarp.Infrastructure.Resilience;
+using Aneiang.Yarp.Infrastructure.State;
+using Aneiang.Yarp.Models;
+using Aneiang.Yarp.Plugins;
+using Aneiang.Yarp.Services;
+using Aneiang.Yarp.Storage;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Aneiang.Yarp.Infrastructure.Middleware;
-using Aneiang.Yarp.Plugins;
-using Aneiang.Yarp.Infrastructure.State;
-using Aneiang.Yarp.Infrastructure.Resilience;
 using Yarp.ReverseProxy.Model;
-using Aneiang.Yarp.Services;
-using Aneiang.Yarp.Storage;
-using Aneiang.Yarp.Models;
 
 namespace Aneiang.Yarp.Plugin.CircuitBreaker;
 
@@ -17,7 +17,7 @@ namespace Aneiang.Yarp.Plugin.CircuitBreaker;
 /// Reads configuration from cluster-level CircuitBreakerConfig.
 /// Tracks consecutive failures and opens the circuit when threshold is reached.
 /// States: Closed → Open → HalfOpen → Closed.
-/// 
+///
 /// Circuit state is managed via <see cref="ICircuitStateStore"/> (Singleton),
 /// shared with controllers, warmup services, and retry middleware.
 /// </summary>
@@ -41,7 +41,8 @@ public sealed class CircuitBreakerMiddleware : GatewayMiddlewareBase
         IDynamicYarpConfigService yarpConfig,
         ICircuitStateStore circuitStore,
         GatewayPluginExecutionPlanProvider executionPlans,
-        IDestinationCandidateCoordinator destinationCoordinator)
+        IDestinationCandidateCoordinator destinationCoordinator
+    )
         : base(next, dashOptions, pluginManager, yarpConfig)
     {
         _logger = logger;
@@ -61,33 +62,39 @@ public sealed class CircuitBreakerMiddleware : GatewayMiddlewareBase
         var proxyFeature = context.Features.Get<IReverseProxyFeature>();
         var clusterId = proxyFeature?.Cluster?.Config?.ClusterId;
 
-        if (string.IsNullOrWhiteSpace(clusterId) ||
-            !TryGetBindingConfig(clusterId, out var clusterUid, out var cbConfig))
+        if (
+            string.IsNullOrWhiteSpace(clusterId)
+            || !TryGetBindingConfig(clusterId, out var clusterUid, out var cbConfig)
+        )
         {
             await Next(context);
             return;
         }
 
-        var candidates = await _destinationCoordinator.ApplyAsync(context, excludeAttempted: false, context.RequestAborted);
+        var candidates = await _destinationCoordinator.ApplyAsync(
+            context,
+            excludeAttempted: false,
+            context.RequestAborted
+        );
         if (candidates.Count == 0)
         {
             // Distinguish "cluster has no destinations at all" from "every destination is
             // circuit-broken": the first is a configuration problem, and reporting it as a
             // circuit failure sends operators looking in the wrong place.
             var configuredDestinations = proxyFeature?.Cluster?.Config?.Destinations?.Count ?? 0;
-            var message = configuredDestinations == 0
-                ? $"Cluster '{clusterId}' has no destinations configured."
-                : $"No healthy destination with a closed circuit is available for cluster '{clusterId}'.";
+            var message =
+                configuredDestinations == 0
+                    ? $"Cluster '{clusterId}' has no destinations configured."
+                    : $"No healthy destination with a closed circuit is available for cluster '{clusterId}'.";
 
             if (configuredDestinations == 0)
-                _logger.LogWarning("Cluster {ClusterId} has no destinations configured; requests cannot be proxied.", clusterId);
+                _logger.LogWarning(
+                    "Cluster {ClusterId} has no destinations configured; requests cannot be proxied.",
+                    clusterId
+                );
 
             context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
-            await context.Response.WriteAsJsonAsync(new
-            {
-                error = "ServiceUnavailable",
-                message
-            });
+            await context.Response.WriteAsJsonAsync(new { error = "ServiceUnavailable", message });
             return;
         }
 
@@ -96,8 +103,11 @@ public sealed class CircuitBreakerMiddleware : GatewayMiddlewareBase
 
         if (_circuitStore.Count >= MaxCircuitCount && !_circuitStore.ContainsKey(circuitKey))
         {
-            _logger.LogWarning("Circuit count limit reached ({Max}), skipping new circuit for {CircuitKey}",
-                MaxCircuitCount, circuitKey);
+            _logger.LogWarning(
+                "Circuit count limit reached ({Max}), skipping new circuit for {CircuitKey}",
+                MaxCircuitCount,
+                circuitKey
+            );
             await Next(context);
             return;
         }
@@ -124,7 +134,9 @@ public sealed class CircuitBreakerMiddleware : GatewayMiddlewareBase
                 {
                     _logger.LogWarning(
                         "Circuit OPEN for {CircuitKey} (recovery at {RecoveryAt})",
-                        circuitKey, state.OpenedAt + state.RecoveryTimeout);
+                        circuitKey,
+                        state.OpenedAt + state.RecoveryTimeout
+                    );
                     action = CircuitAction.RejectOpen;
                 }
                 else
@@ -157,11 +169,13 @@ public sealed class CircuitBreakerMiddleware : GatewayMiddlewareBase
         {
             context.Response.StatusCode = 503;
             context.Response.ContentType = "application/json";
-            await context.Response.WriteAsJsonAsync(new
-            {
-                error = "ServiceUnavailable",
-                message = $"Circuit breaker open for cluster '{clusterId}'. Retry later."
-            });
+            await context.Response.WriteAsJsonAsync(
+                new
+                {
+                    error = "ServiceUnavailable",
+                    message = $"Circuit breaker open for cluster '{clusterId}'. Retry later.",
+                }
+            );
             return;
         }
 
@@ -170,11 +184,13 @@ public sealed class CircuitBreakerMiddleware : GatewayMiddlewareBase
             context.Response.StatusCode = 503;
             context.Response.ContentType = "application/json";
             context.Response.Headers["Retry-After"] = "5";
-            await context.Response.WriteAsJsonAsync(new
-            {
-                error = "ServiceUnavailable",
-                message = $"Circuit breaker half-open for cluster '{clusterId}'."
-            });
+            await context.Response.WriteAsJsonAsync(
+                new
+                {
+                    error = "ServiceUnavailable",
+                    message = $"Circuit breaker half-open for cluster '{clusterId}'.",
+                }
+            );
             return;
         }
 
@@ -188,8 +204,16 @@ public sealed class CircuitBreakerMiddleware : GatewayMiddlewareBase
             if (actualDestination is not null)
             {
                 _destinationCoordinator.MarkAttempted(context, actualDestination);
-                var failed = cbConfig.FailureStatusCodes.Contains(context.Response.StatusCode) || context.Response.StatusCode >= 500;
-                _circuitStore.RecordOutcome(clusterId, actualDestination.DestinationId, failed, clusterUid, cbConfig);
+                var failed =
+                    cbConfig.FailureStatusCodes.Contains(context.Response.StatusCode)
+                    || context.Response.StatusCode >= 500;
+                _circuitStore.RecordOutcome(
+                    clusterId,
+                    actualDestination.DestinationId,
+                    failed,
+                    clusterUid,
+                    cbConfig
+                );
             }
             else
             {
@@ -201,19 +225,30 @@ public sealed class CircuitBreakerMiddleware : GatewayMiddlewareBase
     private bool TryGetBindingConfig(
         string clusterId,
         out string? clusterUid,
-        out CircuitBreakerConfig config)
+        out CircuitBreakerConfig config
+    )
     {
         clusterUid = null;
         config = null!;
 
-        if (!_executionPlans.Current.CircuitBreakerByCluster.TryGetValue(clusterId, out var resolved) || !resolved.Enabled)
+        if (
+            !_executionPlans.Current.CircuitBreakerByCluster.TryGetValue(
+                clusterId,
+                out var resolved
+            ) || !resolved.Enabled
+        )
             return false;
 
         config = resolved;
         return true;
     }
 
-    private void UpdateCircuitState(CircuitState state, string circuitKey, int statusCode, CircuitBreakerConfig cbConfig)
+    private void UpdateCircuitState(
+        CircuitState state,
+        string circuitKey,
+        int statusCode,
+        CircuitBreakerConfig cbConfig
+    )
     {
         var isFailure = cbConfig.FailureStatusCodes.Contains(statusCode) || statusCode >= 500;
 
@@ -229,13 +264,20 @@ public sealed class CircuitBreakerMiddleware : GatewayMiddlewareBase
                 {
                     state.Status = CircuitStatus.Open;
                     state.OpenedAt = DateTime.Now;
-                    _logger.LogWarning("Circuit HALF-OPEN probe FAILED for {CircuitKey}, back to OPEN", circuitKey);
+                    _logger.LogWarning(
+                        "Circuit HALF-OPEN probe FAILED for {CircuitKey}, back to OPEN",
+                        circuitKey
+                    );
                 }
                 else if (state.ConsecutiveFailures >= state.FailureThreshold)
                 {
                     state.Status = CircuitStatus.Open;
                     state.OpenedAt = DateTime.Now;
-                    _logger.LogWarning("Circuit OPENED for {CircuitKey} after {Failures} failures", circuitKey, state.ConsecutiveFailures);
+                    _logger.LogWarning(
+                        "Circuit OPENED for {CircuitKey} after {Failures} failures",
+                        circuitKey,
+                        state.ConsecutiveFailures
+                    );
                 }
             }
             else

@@ -51,6 +51,17 @@ jobs:
       - name: Restore
         run: dotnet restore Aneiang.Yarp.sln
 
+      # CSharpier is pinned in dotnet-tools.json at the repo root, so every runner formats with the
+      # same version the contributors use locally (`dotnet tool restore` then `dotnet csharpier`).
+      # .csharpierignore keeps vendored JS/CSS and Razor views out of scope. This is a gate on the
+      # whole tree: the baseline was formatted once when CSharpier was introduced, so any change
+      # must arrive already formatted.
+      - name: Restore local tools
+        run: dotnet tool restore
+
+      - name: Check C# formatting
+        run: dotnet csharpier check .
+
       - name: Build (all target frameworks)
         run: dotnet build Aneiang.Yarp.sln --no-restore -c Release
 

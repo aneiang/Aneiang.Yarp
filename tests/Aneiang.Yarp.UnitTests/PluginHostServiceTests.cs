@@ -21,8 +21,9 @@ public class PluginHostServiceTests
         services.AddPluginHostServices(new[] { typeof(PolicyContributingPlugin) });
 
         Assert.Contains(services, d =>
-            d.ServiceType == typeof(ILoadBalancingPolicy) &&
-            d.ImplementationType == typeof(StubLoadBalancingPolicy));
+            d.ServiceType == typeof(ILoadBalancingPolicy)
+            && d.ImplementationType == typeof(StubLoadBalancingPolicy)
+        );
     }
 
     [Fact]
@@ -66,7 +67,8 @@ public class PluginHostServiceTests
         var services = new ServiceCollection();
 
         var error = Assert.Throws<InvalidOperationException>(() =>
-            services.AddPluginHostServices(new[] { typeof(NeedsDependenciesPlugin) }));
+            services.AddPluginHostServices(new[] { typeof(NeedsDependenciesPlugin) })
+        );
 
         Assert.Contains(nameof(IGatewayPluginHostServices), error.Message);
     }
@@ -77,7 +79,9 @@ public class PluginHostServiceTests
         var services = new ServiceCollection();
         PolicyContributingPlugin.ConstructionCount = 0;
 
-        services.AddPluginHostServices(new[] { typeof(PolicyContributingPlugin), typeof(PolicyContributingPlugin) });
+        services.AddPluginHostServices(
+            new[] { typeof(PolicyContributingPlugin), typeof(PolicyContributingPlugin) }
+        );
 
         Assert.Equal(1, PolicyContributingPlugin.ConstructionCount);
     }
@@ -97,12 +101,14 @@ public class PluginHostServiceTests
     [Fact]
     public void GetHostScoped_ReturnsOnlyHostScopedCapabilities()
     {
-        var scoped = PluginCapabilities.GetHostScoped(new[]
-        {
-            PluginCapability.ProxyPipeline,
-            PluginCapability.LoadBalancingPolicy,
-            PluginCapability.Transform
-        });
+        var scoped = PluginCapabilities.GetHostScoped(
+            new[]
+            {
+                PluginCapability.ProxyPipeline,
+                PluginCapability.LoadBalancingPolicy,
+                PluginCapability.Transform,
+            }
+        );
 
         Assert.Equal(2, scoped.Count);
         Assert.Contains(PluginCapability.LoadBalancingPolicy, scoped);
@@ -116,8 +122,8 @@ public class PluginHostServiceTests
         public DestinationState? PickDestination(
             Microsoft.AspNetCore.Http.HttpContext context,
             ClusterState cluster,
-            IReadOnlyList<DestinationState> availableDestinations)
-            => availableDestinations.FirstOrDefault();
+            IReadOnlyList<DestinationState> availableDestinations
+        ) => availableDestinations.FirstOrDefault();
     }
 
     private sealed class PolicyContributingPlugin : IGatewayPlugin, IGatewayPluginHostServices
@@ -130,21 +136,25 @@ public class PluginHostServiceTests
         public string DisplayName => "Policy plugin";
         public string Version => "1.0";
 
-        public PluginManifest Manifest => new(
-            PluginId,
-            DisplayName,
-            Version,
-            Array.Empty<PluginScope>(),
-            new[] { PluginCapability.LoadBalancingPolicy },
-            0,
-            new PluginResourceRequirements(),
-            Array.Empty<PluginSchemaReference>());
+        public PluginManifest Manifest =>
+            new(
+                PluginId,
+                DisplayName,
+                Version,
+                Array.Empty<PluginScope>(),
+                new[] { PluginCapability.LoadBalancingPolicy },
+                0,
+                new PluginResourceRequirements(),
+                Array.Empty<PluginSchemaReference>()
+            );
 
-        public void ConfigureHostServices(IServiceCollection services)
-            => services.AddSingleton<ILoadBalancingPolicy, StubLoadBalancingPolicy>();
+        public void ConfigureHostServices(IServiceCollection services) =>
+            services.AddSingleton<ILoadBalancingPolicy, StubLoadBalancingPolicy>();
 
         public void ConfigureServices(IServiceCollection services, object? pluginOptions = null) { }
+
         public void ConfigureMiddleware(IApplicationBuilder app) { }
+
         public void ConfigureProxyPipeline(IReverseProxyApplicationBuilder proxyPipeline) { }
     }
 
@@ -155,7 +165,9 @@ public class PluginHostServiceTests
         public string Version => "1.0";
 
         public void ConfigureServices(IServiceCollection services, object? pluginOptions = null) { }
+
         public void ConfigureMiddleware(IApplicationBuilder app) { }
+
         public void ConfigureProxyPipeline(IReverseProxyApplicationBuilder proxyPipeline) { }
     }
 
@@ -168,7 +180,9 @@ public class PluginHostServiceTests
         public abstract void ConfigureHostServices(IServiceCollection services);
 
         public void ConfigureServices(IServiceCollection services, object? pluginOptions = null) { }
+
         public void ConfigureMiddleware(IApplicationBuilder app) { }
+
         public void ConfigureProxyPipeline(IReverseProxyApplicationBuilder proxyPipeline) { }
     }
 
@@ -183,7 +197,9 @@ public class PluginHostServiceTests
         public void ConfigureHostServices(IServiceCollection services) { }
 
         public void ConfigureServices(IServiceCollection services, object? pluginOptions = null) { }
+
         public void ConfigureMiddleware(IApplicationBuilder app) { }
+
         public void ConfigureProxyPipeline(IReverseProxyApplicationBuilder proxyPipeline) { }
     }
 }

@@ -20,7 +20,7 @@ public sealed class LogSettingsService : IHostedService
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        WriteIndented = false
+        WriteIndented = false,
     };
 
     private readonly ILogSettingsRepository _repository;
@@ -32,7 +32,8 @@ public sealed class LogSettingsService : IHostedService
         ILogSettingsRepository repository,
         ProxyLogRuntimeSettings runtime,
         IOptions<ProxyLogPluginOptions> options,
-        ILogger<LogSettingsService> logger)
+        ILogger<LogSettingsService> logger
+    )
     {
         _repository = repository;
         _runtime = runtime;
@@ -58,7 +59,10 @@ public sealed class LogSettingsService : IHostedService
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Failed to load persisted proxy-log settings; using appsettings defaults.");
+            _logger.LogWarning(
+                ex,
+                "Failed to load persisted proxy-log settings; using appsettings defaults."
+            );
         }
     }
 
@@ -84,7 +88,10 @@ public sealed class LogSettingsService : IHostedService
     }
 
     /// <summary>Applies a partial update, hot-reloads the runtime, and persists the override.</summary>
-    public async Task<LogSettingsResponse> UpdateSettingsAsync(LogSettingsUpdateRequest request, CancellationToken cancellationToken)
+    public async Task<LogSettingsResponse> UpdateSettingsAsync(
+        LogSettingsUpdateRequest request,
+        CancellationToken cancellationToken
+    )
     {
         var current = _runtime.Current;
 
@@ -93,21 +100,28 @@ public sealed class LogSettingsService : IHostedService
             PersistenceEnabled = request.PersistenceEnabled ?? current.PersistenceEnabled,
             MetaRetentionDays = request.MetaRetentionDays ?? current.MetaRetentionDays,
             BodyRetentionDays = request.BodyRetentionDays ?? current.BodyRetentionDays,
-            RequestBodyCaptureEnabled = request.RequestBodyCaptureEnabled ?? current.RequestBodyCaptureEnabled,
-            ResponseBodyCaptureEnabled = request.ResponseBodyCaptureEnabled ?? current.ResponseBodyCaptureEnabled,
+            RequestBodyCaptureEnabled = request.RequestBodyCaptureEnabled
+                ?? current.RequestBodyCaptureEnabled,
+            ResponseBodyCaptureEnabled = request.ResponseBodyCaptureEnabled
+                ?? current.ResponseBodyCaptureEnabled,
             MaxBodyLength = request.MaxBodyLength ?? current.MaxBodyLength,
             MaxBodyBufferBytes = request.MaxBodyBufferBytes ?? current.MaxBodyBufferBytes,
             SamplingEnabled = request.SamplingEnabled ?? current.SamplingEnabled,
             SamplingRate = request.SamplingRate ?? current.SamplingRate,
             ErrorsOnly = request.ErrorsOnly ?? current.ErrorsOnly,
-            MinLogLevel = NormalizeLevelName(request.MinLogLevel) ?? ToLevelName(current.MinLogLevelNumeric),
-            IsCustomized = true
+            MinLogLevel = NormalizeLevelName(request.MinLogLevel)
+                ?? ToLevelName(current.MinLogLevelNumeric),
+            IsCustomized = true,
         };
 
         next = Sanitize(next);
         _runtime.Update(ToSnapshot(next));
 
-        await _repository.SaveAsync(SnapshotKey, JsonSerializer.Serialize(next, JsonOptions), cancellationToken);
+        await _repository.SaveAsync(
+            SnapshotKey,
+            JsonSerializer.Serialize(next, JsonOptions),
+            cancellationToken
+        );
         _logger.LogInformation("Proxy-log settings updated and persisted.");
 
         return next;
@@ -135,51 +149,56 @@ public sealed class LogSettingsService : IHostedService
             SamplingRate = defaults.SamplingRate,
             ErrorsOnly = defaults.ErrorsOnly,
             MinLogLevel = ToLevelName(defaults.MinLogLevelNumeric),
-            IsCustomized = false
+            IsCustomized = false,
         };
     }
 
     /// <summary>Builds the default snapshot from <c>ProxyLog</c> options.</summary>
-    private ProxyLogRuntimeSnapshot FromOptions() => new(
-        _options.LogPersistenceEnabled,
-        _options.LogMetaRetentionDays,
-        _options.LogBodyRetentionDays,
-        _options.EnableProxyRequestBodyCapture,
-        _options.EnableProxyResponseBodyCapture,
-        _options.LogMaxBodyLength,
-        _options.LogMaxBodyBufferBytes,
-        _options.EnableLogSampling,
-        _options.LogSamplingRate,
-        _options.LogErrorsOnly,
-        ParseLevel(_options.MinLogLevel));
+    private ProxyLogRuntimeSnapshot FromOptions() =>
+        new(
+            _options.LogPersistenceEnabled,
+            _options.LogMetaRetentionDays,
+            _options.LogBodyRetentionDays,
+            _options.EnableProxyRequestBodyCapture,
+            _options.EnableProxyResponseBodyCapture,
+            _options.LogMaxBodyLength,
+            _options.LogMaxBodyBufferBytes,
+            _options.EnableLogSampling,
+            _options.LogSamplingRate,
+            _options.LogErrorsOnly,
+            ParseLevel(_options.MinLogLevel)
+        );
 
-    private static ProxyLogRuntimeSnapshot ToSnapshot(LogSettingsResponse response) => new(
-        response.PersistenceEnabled,
-        response.MetaRetentionDays,
-        response.BodyRetentionDays,
-        response.RequestBodyCaptureEnabled,
-        response.ResponseBodyCaptureEnabled,
-        response.MaxBodyLength,
-        response.MaxBodyBufferBytes,
-        response.SamplingEnabled,
-        response.SamplingRate,
-        response.ErrorsOnly,
-        ParseLevel(response.MinLogLevel));
+    private static ProxyLogRuntimeSnapshot ToSnapshot(LogSettingsResponse response) =>
+        new(
+            response.PersistenceEnabled,
+            response.MetaRetentionDays,
+            response.BodyRetentionDays,
+            response.RequestBodyCaptureEnabled,
+            response.ResponseBodyCaptureEnabled,
+            response.MaxBodyLength,
+            response.MaxBodyBufferBytes,
+            response.SamplingEnabled,
+            response.SamplingRate,
+            response.ErrorsOnly,
+            ParseLevel(response.MinLogLevel)
+        );
 
-    private static LogSettingsResponse FromSnapshot(ProxyLogRuntimeSnapshot snapshot) => new()
-    {
-        PersistenceEnabled = snapshot.PersistenceEnabled,
-        MetaRetentionDays = snapshot.MetaRetentionDays,
-        BodyRetentionDays = snapshot.BodyRetentionDays,
-        RequestBodyCaptureEnabled = snapshot.RequestBodyCaptureEnabled,
-        ResponseBodyCaptureEnabled = snapshot.ResponseBodyCaptureEnabled,
-        MaxBodyLength = snapshot.MaxBodyLength,
-        MaxBodyBufferBytes = snapshot.MaxBodyBufferBytes,
-        SamplingEnabled = snapshot.SamplingEnabled,
-        SamplingRate = snapshot.SamplingRate,
-        ErrorsOnly = snapshot.ErrorsOnly,
-        MinLogLevel = ToLevelName(snapshot.MinLogLevelNumeric)
-    };
+    private static LogSettingsResponse FromSnapshot(ProxyLogRuntimeSnapshot snapshot) =>
+        new()
+        {
+            PersistenceEnabled = snapshot.PersistenceEnabled,
+            MetaRetentionDays = snapshot.MetaRetentionDays,
+            BodyRetentionDays = snapshot.BodyRetentionDays,
+            RequestBodyCaptureEnabled = snapshot.RequestBodyCaptureEnabled,
+            ResponseBodyCaptureEnabled = snapshot.ResponseBodyCaptureEnabled,
+            MaxBodyLength = snapshot.MaxBodyLength,
+            MaxBodyBufferBytes = snapshot.MaxBodyBufferBytes,
+            SamplingEnabled = snapshot.SamplingEnabled,
+            SamplingRate = snapshot.SamplingRate,
+            ErrorsOnly = snapshot.ErrorsOnly,
+            MinLogLevel = ToLevelName(snapshot.MinLogLevelNumeric),
+        };
 
     private static LogSettingsResponse Sanitize(LogSettingsResponse value)
     {
@@ -192,31 +211,34 @@ public sealed class LogSettingsService : IHostedService
         return value;
     }
 
-    private static string? NormalizeLevelName(string? level) => level?.Trim() switch
-    {
-        "Trace" => "Trace",
-        "Information" or "Info" => "Information",
-        "Warning" or "Warn" => "Warning",
-        "Error" => "Error",
-        "Critical" or "Fatal" => "Critical",
-        _ => null
-    };
+    private static string? NormalizeLevelName(string? level) =>
+        level?.Trim() switch
+        {
+            "Trace" => "Trace",
+            "Information" or "Info" => "Information",
+            "Warning" or "Warn" => "Warning",
+            "Error" => "Error",
+            "Critical" or "Fatal" => "Critical",
+            _ => null,
+        };
 
-    private static string ToLevelName(int numeric) => numeric switch
-    {
-        4 => "Critical",
-        3 => "Error",
-        2 => "Warning",
-        1 => "Information",
-        _ => "Trace"
-    };
+    private static string ToLevelName(int numeric) =>
+        numeric switch
+        {
+            4 => "Critical",
+            3 => "Error",
+            2 => "Warning",
+            1 => "Information",
+            _ => "Trace",
+        };
 
-    private static int ParseLevel(string? level) => level?.Trim() switch
-    {
-        "Critical" => 4,
-        "Error" => 3,
-        "Warning" => 2,
-        "Information" => 1,
-        _ => 0
-    };
+    private static int ParseLevel(string? level) =>
+        level?.Trim() switch
+        {
+            "Critical" => 4,
+            "Error" => 3,
+            "Warning" => 2,
+            "Information" => 1,
+            _ => 0,
+        };
 }

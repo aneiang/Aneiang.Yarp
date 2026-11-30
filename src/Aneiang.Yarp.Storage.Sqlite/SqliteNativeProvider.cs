@@ -36,11 +36,13 @@ internal static class SqliteNativeProvider
     /// <summary>Installs the provider if that has not happened yet. Safe to call repeatedly.</summary>
     internal static void EnsureInitialized()
     {
-        if (_initialized) return;
+        if (_initialized)
+            return;
 
         lock (InitLock)
         {
-            if (_initialized) return;
+            if (_initialized)
+                return;
             SQLitePCL.Batteries_V2.Init();
             _initialized = true;
         }
@@ -60,16 +62,22 @@ internal static class SqliteNativeProvider
     {
         get
         {
-            if (_supportsEncryption is { } known) return known;
+            if (_supportsEncryption is { } known)
+                return known;
 
             EnsureInitialized();
 
             lock (InitLock)
             {
-                if (_supportsEncryption is { } raced) return raced;
+                if (_supportsEncryption is { } raced)
+                    return raced;
 
                 bool supported;
-                using (var connection = new Microsoft.Data.Sqlite.SqliteConnection("Data Source=:memory:"))
+                using (
+                    var connection = new Microsoft.Data.Sqlite.SqliteConnection(
+                        "Data Source=:memory:"
+                    )
+                )
                 {
                     connection.Open();
                     using var command = connection.CreateCommand();

@@ -44,7 +44,8 @@ internal sealed class DashboardRouteQueryService : IDashboardRouteQueryService
         DynamicYarpConfigService dynamicConfig,
         IMemoryCache memoryCache,
         IStorageEnvironmentResolver environments,
-        ILogger<DashboardRouteQueryService> logger)
+        ILogger<DashboardRouteQueryService> logger
+    )
     {
         _dynamicConfig = dynamicConfig;
         _memoryCache = memoryCache;
@@ -66,7 +67,10 @@ internal sealed class DashboardRouteQueryService : IDashboardRouteQueryService
         var cacheKey = CacheKey;
 
         // Use IMemoryCache for unified caching with configurable TTL
-        if (_memoryCache.TryGetValue(cacheKey, out IReadOnlyList<DashboardRouteResponse>? cached) && cached is not null)
+        if (
+            _memoryCache.TryGetValue(cacheKey, out IReadOnlyList<DashboardRouteResponse>? cached)
+            && cached is not null
+        )
         {
             return cached;
         }
@@ -86,12 +90,16 @@ internal sealed class DashboardRouteQueryService : IDashboardRouteQueryService
     {
         var routes = _dynamicConfig.GetRoutes();
 
-        var clusterDest = _dynamicConfig.GetClusters()
+        var clusterDest = _dynamicConfig
+            .GetClusters()
             .ToDictionary(
                 c => c.ClusterId,
-                c => c.Destinations?.Select(d => new DestinationInfoEntry(d.Key, d.Value.Address)).ToList()
+                c =>
+                    c.Destinations?.Select(d => new DestinationInfoEntry(d.Key, d.Value.Address))
+                        .ToList()
                     ?? new List<DestinationInfoEntry>(),
-                StringComparer.OrdinalIgnoreCase);
+                StringComparer.OrdinalIgnoreCase
+            );
 
         Dictionary<string, List<Dictionary<string, string>>>? configTransforms = null;
         Dictionary<string, string>? routeSources = null;
@@ -102,24 +110,37 @@ internal sealed class DashboardRouteQueryService : IDashboardRouteQueryService
         {
             if (routes?.Count > 0)
             {
-                configTransforms = new Dictionary<string, List<Dictionary<string, string>>>(StringComparer.OrdinalIgnoreCase);
+                configTransforms = new Dictionary<string, List<Dictionary<string, string>>>(
+                    StringComparer.OrdinalIgnoreCase
+                );
                 routeSources = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
                 var dynConfig = _dynamicConfig.GetDynamicConfig();
-                dynamicRoutes = dynConfig?.Routes.ToDictionary(r => r.Config.RouteId ?? string.Empty, StringComparer.OrdinalIgnoreCase);
-                dynamicClusters = dynConfig?.Clusters.ToDictionary(c => c.Config.ClusterId ?? string.Empty, StringComparer.OrdinalIgnoreCase);
+                dynamicRoutes = dynConfig?.Routes.ToDictionary(
+                    r => r.Config.RouteId ?? string.Empty,
+                    StringComparer.OrdinalIgnoreCase
+                );
+                dynamicClusters = dynConfig?.Clusters.ToDictionary(
+                    c => c.Config.ClusterId ?? string.Empty,
+                    StringComparer.OrdinalIgnoreCase
+                );
 
                 foreach (var r in routes)
                 {
                     if (r.Transforms?.Count > 0)
                     {
-                        configTransforms[r.RouteId] = r.Transforms
-                            .Select(t => new Dictionary<string, string>(t))
+                        configTransforms[r.RouteId] = r
+                            .Transforms.Select(t => new Dictionary<string, string>(t))
                             .ToList();
                     }
 
                     var dynRoute = dynConfig?.Routes.FirstOrDefault(dr =>
-                        string.Equals(dr.Config.RouteId, r.RouteId, StringComparison.OrdinalIgnoreCase));
+                        string.Equals(
+                            dr.Config.RouteId,
+                            r.RouteId,
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                    );
                     if (dynRoute != null)
                     {
                         routeSources[r.RouteId] = dynRoute.Source;
@@ -129,18 +150,25 @@ internal sealed class DashboardRouteQueryService : IDashboardRouteQueryService
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Transform extraction failed, continuing route rendering without transform info");
+            _logger.LogWarning(
+                ex,
+                "Transform extraction failed, continuing route rendering without transform info"
+            );
         }
 
-        return routes?
-            .Select(route => DashboardRouteMapper.MapToResponse(
-                route,
-                clusterDest,
-                configTransforms,
-                routeSources,
-                dynamicRoutes,
-                dynamicClusters))
+        return routes
+            ?.Select(route =>
+                DashboardRouteMapper.MapToResponse(
+                    route,
+                    clusterDest,
+                    configTransforms,
+                    routeSources,
+                    dynamicRoutes,
+                    dynamicClusters
+                )
+            )
             .OrderBy(r => r.Order)
-            .ToList() ?? new List<DashboardRouteResponse>();
+            .ToList()
+            ?? new List<DashboardRouteResponse>();
     }
 }

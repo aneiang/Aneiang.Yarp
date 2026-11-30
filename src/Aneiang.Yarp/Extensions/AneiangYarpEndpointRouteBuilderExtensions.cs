@@ -3,10 +3,10 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 
 namespace Aneiang.Yarp.Extensions;
+
 /// <summary>
 /// The aneiang yarp endpoint route builder extensions.
 /// </summary>
-
 public static class AneiangYarpEndpointRouteBuilderExtensions
 {
     /// <summary>

@@ -19,14 +19,18 @@ public class HealthCheckMiddleware
     private readonly DeploymentOptions _options;
     private readonly IDynamicYarpConfigService _configService;
     private readonly ILogger<HealthCheckMiddleware> _logger;
-    private readonly DateTime _processStart = Process.GetCurrentProcess().StartTime.ToUniversalTime();
-    private readonly string _version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "1.0.0";
+    private readonly DateTime _processStart = Process
+        .GetCurrentProcess()
+        .StartTime.ToUniversalTime();
+    private readonly string _version = Assembly.GetExecutingAssembly().GetName().Version?.ToString()
+        ?? "1.0.0";
 
     public HealthCheckMiddleware(
         RequestDelegate next,
         IOptions<DeploymentOptions> options,
         IDynamicYarpConfigService configService,
-        ILogger<HealthCheckMiddleware> logger)
+        ILogger<HealthCheckMiddleware> logger
+    )
     {
         _next = next;
         _options = options.Value;
@@ -73,12 +77,16 @@ public class HealthCheckMiddleware
 
         if (path.Equals(_options.HealthCheck.LivePath, StringComparison.OrdinalIgnoreCase))
         {
-            await WriteJson(context, 200, new
-            {
-                status = "alive",
-                timestamp = DateTime.Now,
-                uptime = (DateTime.Now - _processStart).TotalSeconds
-            });
+            await WriteJson(
+                context,
+                200,
+                new
+                {
+                    status = "alive",
+                    timestamp = DateTime.Now,
+                    uptime = (DateTime.Now - _processStart).TotalSeconds,
+                }
+            );
             return;
         }
 
@@ -86,31 +94,35 @@ public class HealthCheckMiddleware
 
         if (path.Equals(_options.HealthCheck.ReadyPath, StringComparison.OrdinalIgnoreCase))
         {
-            await WriteJson(context, isReady ? 200 : 503, new
-            {
-                status = isReady ? "ready" : "not-ready",
-                checks
-            });
+            await WriteJson(
+                context,
+                isReady ? 200 : 503,
+                new { status = isReady ? "ready" : "not-ready", checks }
+            );
             return;
         }
 
         if (path.Equals(_options.HealthCheck.Path, StringComparison.OrdinalIgnoreCase))
         {
-            await WriteJson(context, isReady ? 200 : 503, new
-            {
-                status = isReady ? "healthy" : "degraded",
-                timestamp = DateTime.Now,
-                version = _version,
-                endpoints = _options.ResolvedEndpoints.Select(e => new
+            await WriteJson(
+                context,
+                isReady ? 200 : 503,
+                new
                 {
-                    name = e.EndpointName,
-                    port = e.Port,
-                    role = e.Role,
-                    @public = e.IsPubliclyBound
-                }),
-                uptime = (DateTime.Now - _processStart).TotalSeconds,
-                checks
-            });
+                    status = isReady ? "healthy" : "degraded",
+                    timestamp = DateTime.Now,
+                    version = _version,
+                    endpoints = _options.ResolvedEndpoints.Select(e => new
+                    {
+                        name = e.EndpointName,
+                        port = e.Port,
+                        role = e.Role,
+                        @public = e.IsPubliclyBound,
+                    }),
+                    uptime = (DateTime.Now - _processStart).TotalSeconds,
+                    checks,
+                }
+            );
         }
     }
 
@@ -125,7 +137,11 @@ public class HealthCheckMiddleware
             {
                 var routes = _configService.GetRoutes();
                 var loaded = routes != null;
-                checks["config"] = new { status = loaded ? "ok" : "not-ready", routeCount = routes?.Count ?? 0 };
+                checks["config"] = new
+                {
+                    status = loaded ? "ok" : "not-ready",
+                    routeCount = routes?.Count ?? 0,
+                };
                 isReady &= loaded;
             }
             catch (Exception ex)
@@ -139,9 +155,9 @@ public class HealthCheckMiddleware
     }
 
     private bool IsHealthPath(string path) =>
-        path.Equals(_options.HealthCheck.Path, StringComparison.OrdinalIgnoreCase) ||
-        path.Equals(_options.HealthCheck.ReadyPath, StringComparison.OrdinalIgnoreCase) ||
-        path.Equals(_options.HealthCheck.LivePath, StringComparison.OrdinalIgnoreCase);
+        path.Equals(_options.HealthCheck.Path, StringComparison.OrdinalIgnoreCase)
+        || path.Equals(_options.HealthCheck.ReadyPath, StringComparison.OrdinalIgnoreCase)
+        || path.Equals(_options.HealthCheck.LivePath, StringComparison.OrdinalIgnoreCase);
 
     private static async Task WriteJson(HttpContext context, int status, object payload)
     {

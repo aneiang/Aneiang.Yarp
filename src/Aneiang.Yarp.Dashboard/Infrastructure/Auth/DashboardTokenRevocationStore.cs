@@ -20,11 +20,14 @@ namespace Aneiang.Yarp.Dashboard.Infrastructure.Auth;
 /// </remarks>
 public sealed class DashboardTokenRevocationStore
 {
-    private readonly ConcurrentDictionary<string, DateTimeOffset> _revoked = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, DateTimeOffset> _revoked = new(
+        StringComparer.Ordinal
+    );
     private readonly TimeProvider _time;
     private int _lastPruneCount;
 
-    public DashboardTokenRevocationStore() : this(TimeProvider.System) { }
+    public DashboardTokenRevocationStore()
+        : this(TimeProvider.System) { }
 
     /// <summary>Test seam: the expiry prune is not observable without controlling the clock.</summary>
     internal DashboardTokenRevocationStore(TimeProvider time) => _time = time;
@@ -42,7 +45,8 @@ public sealed class DashboardTokenRevocationStore
     /// <summary>Revokes a token id until its own expiry — after that the token is dead anyway.</summary>
     public void Revoke(string? tokenId, DateTimeOffset expiresAt)
     {
-        if (string.IsNullOrEmpty(tokenId)) return;
+        if (string.IsNullOrEmpty(tokenId))
+            return;
 
         _revoked[tokenId] = expiresAt;
         Prune();
@@ -51,8 +55,10 @@ public sealed class DashboardTokenRevocationStore
     /// <summary>True when this token id was explicitly logged out.</summary>
     public bool IsRevoked(string? tokenId)
     {
-        if (string.IsNullOrEmpty(tokenId)) return false;
-        if (!_revoked.TryGetValue(tokenId, out var expiresAt)) return false;
+        if (string.IsNullOrEmpty(tokenId))
+            return false;
+        if (!_revoked.TryGetValue(tokenId, out var expiresAt))
+            return false;
 
         if (expiresAt <= _time.GetUtcNow())
         {
@@ -66,12 +72,14 @@ public sealed class DashboardTokenRevocationStore
     private void Prune()
     {
         // Cheap guard: pruning walks the dictionary, so only do it when it has grown.
-        if (_revoked.Count < _lastPruneCount + 64) return;
+        if (_revoked.Count < _lastPruneCount + 64)
+            return;
 
         var now = _time.GetUtcNow();
         foreach (var (id, expiresAt) in _revoked)
         {
-            if (expiresAt <= now) _revoked.TryRemove(id, out _);
+            if (expiresAt <= now)
+                _revoked.TryRemove(id, out _);
         }
 
         _lastPruneCount = _revoked.Count;

@@ -17,4 +17,5 @@ public sealed record EnvironmentSwitchResult(
     string RuntimeEnvironment,
     bool Published,
     int RouteCount,
-    int ClusterCount);
+    int ClusterCount
+);

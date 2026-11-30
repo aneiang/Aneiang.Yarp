@@ -26,8 +26,11 @@ public sealed class CompressionMiddleware
     public async Task InvokeAsync(HttpContext context)
     {
         var routeId = context.Features.Get<IReverseProxyFeature>()?.Route?.Config?.RouteId;
-        if (string.IsNullOrWhiteSpace(routeId) ||
-            !_plans.Current.CompressionByRoute.TryGetValue(routeId, out var config) || !config.Enabled)
+        if (
+            string.IsNullOrWhiteSpace(routeId)
+            || !_plans.Current.CompressionByRoute.TryGetValue(routeId, out var config)
+            || !config.Enabled
+        )
         {
             await _next(context);
             return;
@@ -36,7 +39,11 @@ public sealed class CompressionMiddleware
         // Negotiate the strongest accepted encoding: Brotli is preferred over Gzip.
         var acceptEncoding = context.Request.Headers.AcceptEncoding.ToString();
         var useBrotli = AcceptsEncoding(acceptEncoding, "br");
-        var useGzip = !useBrotli && (AcceptsEncoding(acceptEncoding, "gzip") || AcceptsEncoding(acceptEncoding, "x-gzip"));
+        var useGzip =
+            !useBrotli
+            && (
+                AcceptsEncoding(acceptEncoding, "gzip") || AcceptsEncoding(acceptEncoding, "x-gzip")
+            );
         if (!useBrotli && !useGzip)
         {
             await _next(context);
@@ -56,14 +63,26 @@ public sealed class CompressionMiddleware
                 await using var compressed = new MemoryStream();
                 if (useBrotli)
                 {
-                    await using (var brotli = new BrotliStream(compressed, ParseLevel(config.CompressionLevel), leaveOpen: true))
+                    await using (
+                        var brotli = new BrotliStream(
+                            compressed,
+                            ParseLevel(config.CompressionLevel),
+                            leaveOpen: true
+                        )
+                    )
                     {
                         await brotli.WriteAsync(body, context.RequestAborted);
                     }
                 }
                 else
                 {
-                    await using (var gzip = new GZipStream(compressed, ParseLevel(config.CompressionLevel), leaveOpen: true))
+                    await using (
+                        var gzip = new GZipStream(
+                            compressed,
+                            ParseLevel(config.CompressionLevel),
+                            leaveOpen: true
+                        )
+                    )
                     {
                         await gzip.WriteAsync(body, context.RequestAborted);
                     }
@@ -92,46 +111,67 @@ public sealed class CompressionMiddleware
         }
     }
 
-    private static bool CanCompress(HttpContext context, CompressionExecutionConfig config, int bodyLength) =>
-        context.Response.StatusCode is >= 200 and <= 299 &&
-        bodyLength >= config.MinResponseSize &&
-        bodyLength > 0 &&
-        string.IsNullOrEmpty(context.Response.Headers.ContentEncoding) &&
-        !context.Request.Headers.ContainsKey("Range") &&
-        MediaTypesMatch(context.Response.ContentType, config.MimeTypes);
+    private static bool CanCompress(
+        HttpContext context,
+        CompressionExecutionConfig config,
+        int bodyLength
+    ) =>
+        context.Response.StatusCode is >= 200 and <= 299
+        && bodyLength >= config.MinResponseSize
+        && bodyLength > 0
+        && string.IsNullOrEmpty(context.Response.Headers.ContentEncoding)
+        && !context.Request.Headers.ContainsKey("Range")
+        && MediaTypesMatch(context.Response.ContentType, config.MimeTypes);
 
     private static bool MediaTypesMatch(string? contentType, string[] configuredTypes)
     {
-        if (string.IsNullOrEmpty(contentType) || configuredTypes.Length == 0) return false;
-        var mediaType = contentType.AsSpan(0, contentType.IndexOf(';') is var end && end >= 0 ? end : contentType.Length).Trim().ToString();
-        if (mediaType.Length == 0) return false;
+        if (string.IsNullOrEmpty(contentType) || configuredTypes.Length == 0)
+            return false;
+        var mediaType = contentType
+            .AsSpan(0, contentType.IndexOf(';') is var end && end >= 0 ? end : contentType.Length)
+            .Trim()
+            .ToString();
+        if (mediaType.Length == 0)
+            return false;
         foreach (var candidate in configuredTypes)
         {
-            if (string.Equals(candidate, mediaType, StringComparison.OrdinalIgnoreCase)) return true;
+            if (string.Equals(candidate, mediaType, StringComparison.OrdinalIgnoreCase))
+                return true;
         }
         return false;
     }
 
-    private static CompressionLevel ParseLevel(string? level) => level switch
-    {
-        "Fastest" => CompressionLevel.Fastest,
-        "NoCompression" => CompressionLevel.NoCompression,
-        _ => CompressionLevel.Optimal
-    };
+    private static CompressionLevel ParseLevel(string? level) =>
+        level switch
+        {
+            "Fastest" => CompressionLevel.Fastest,
+            "NoCompression" => CompressionLevel.NoCompression,
+            _ => CompressionLevel.Optimal,
+        };
 
     private static bool AcceptsEncoding(string headerValue, string encoding)
     {
         foreach (var part in headerValue.Split(','))
         {
             var segment = part.AsSpan().Trim();
-            if (!segment.StartsWith(encoding, StringComparison.OrdinalIgnoreCase)) continue;
+            if (!segment.StartsWith(encoding, StringComparison.OrdinalIgnoreCase))
+                continue;
             var rest = segment[encoding.Length..].TrimStart();
             if (rest.StartsWith(";q=", StringComparison.OrdinalIgnoreCase))
             {
                 var quality = rest[3..];
                 var terminator = quality.IndexOf(';');
-                if (terminator >= 0) quality = quality[..terminator];
-                if (double.TryParse(quality.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var value) && value <= 0)
+                if (terminator >= 0)
+                    quality = quality[..terminator];
+                if (
+                    double.TryParse(
+                        quality.Trim(),
+                        NumberStyles.Float,
+                        CultureInfo.InvariantCulture,
+                        out var value
+                    )
+                    && value <= 0
+                )
                 {
                     return false;
                 }
@@ -146,7 +186,9 @@ public sealed class CompressionMiddleware
         var vary = headers.Vary.ToString();
         if (!vary.Contains("Accept-Encoding", StringComparison.OrdinalIgnoreCase))
         {
-            headers.Vary = string.IsNullOrEmpty(vary) ? "Accept-Encoding" : vary + ", Accept-Encoding";
+            headers.Vary = string.IsNullOrEmpty(vary)
+                ? "Accept-Encoding"
+                : vary + ", Accept-Encoding";
         }
     }
 }

@@ -6,4 +6,5 @@ public sealed record ConfigSnapshotMetrics(
     long EnqueuedCount,
     long ProcessedCount,
     long FailedCount,
-    long DroppedCount);
+    long DroppedCount
+);

@@ -22,7 +22,8 @@ public class AIController : Controller
         AIService aiService,
         AIConfigStore configStore,
         IAIConversationRepository conversationRepo,
-        AIFunctionService functionService)
+        AIFunctionService functionService
+    )
     {
         _aiService = aiService;
         _configStore = configStore;
@@ -36,36 +37,37 @@ public class AIController : Controller
     {
         var opts = _configStore.Current;
         // Mask the API key for security
-        var maskedKey = string.IsNullOrEmpty(opts.ApiKey)
-            ? ""
-            : opts.ApiKey.Length <= 8
-                ? new string('*', opts.ApiKey.Length)
-                : opts.ApiKey[..4] + "****" + opts.ApiKey[^4..];
-        return Json(new
-        {
-            enabled = opts.Enabled,
-            provider = opts.Provider,
-            apiKey = maskedKey,
-            hasApiKey = !string.IsNullOrWhiteSpace(opts.ApiKey),
-            baseUrl = opts.BaseUrl,
-            chatModel = opts.ChatModel,
-            maxTokens = opts.MaxTokens,
-            temperature = opts.Temperature,
-            maxHistory = opts.MaxHistory,
-            reasoningEffort = opts.ReasoningEffort,
-            useCache = opts.UseCache,
-            enhanceNotif = opts.EnhanceNotif,
-            fallback = new
+        var maskedKey =
+            string.IsNullOrEmpty(opts.ApiKey) ? ""
+            : opts.ApiKey.Length <= 8 ? new string('*', opts.ApiKey.Length)
+            : opts.ApiKey[..4] + "****" + opts.ApiKey[^4..];
+        return Json(
+            new
             {
-                enabled = opts.Fallback.Enabled,
-                provider = opts.Fallback.Provider,
-                hasApiKey = !string.IsNullOrWhiteSpace(opts.Fallback.ApiKey),
-                baseUrl = opts.Fallback.BaseUrl,
-                model = opts.Fallback.Model
-            },
-            mcpServer = new { enabled = opts.McpServer.Enabled, port = opts.McpServer.Port },
-            isConfigured = opts.IsConfigured
-        });
+                enabled = opts.Enabled,
+                provider = opts.Provider,
+                apiKey = maskedKey,
+                hasApiKey = !string.IsNullOrWhiteSpace(opts.ApiKey),
+                baseUrl = opts.BaseUrl,
+                chatModel = opts.ChatModel,
+                maxTokens = opts.MaxTokens,
+                temperature = opts.Temperature,
+                maxHistory = opts.MaxHistory,
+                reasoningEffort = opts.ReasoningEffort,
+                useCache = opts.UseCache,
+                enhanceNotif = opts.EnhanceNotif,
+                fallback = new
+                {
+                    enabled = opts.Fallback.Enabled,
+                    provider = opts.Fallback.Provider,
+                    hasApiKey = !string.IsNullOrWhiteSpace(opts.Fallback.ApiKey),
+                    baseUrl = opts.Fallback.BaseUrl,
+                    model = opts.Fallback.Model,
+                },
+                mcpServer = new { enabled = opts.McpServer.Enabled, port = opts.McpServer.Port },
+                isConfigured = opts.IsConfigured,
+            }
+        );
     }
 
     /// <summary>Save AI configuration.</summary>
@@ -90,15 +92,17 @@ public class AIController : Controller
             {
                 Enabled = request.Fallback?.Enabled ?? current.Fallback.Enabled,
                 Provider = request.Fallback?.Provider ?? current.Fallback.Provider,
-                ApiKey = string.IsNullOrEmpty(request.Fallback?.ApiKey) ? current.Fallback.ApiKey : request.Fallback.ApiKey,
+                ApiKey = string.IsNullOrEmpty(request.Fallback?.ApiKey)
+                    ? current.Fallback.ApiKey
+                    : request.Fallback.ApiKey,
                 BaseUrl = request.Fallback?.BaseUrl ?? current.Fallback.BaseUrl,
-                Model = request.Fallback?.Model ?? current.Fallback.Model
+                Model = request.Fallback?.Model ?? current.Fallback.Model,
             },
             McpServer = new McpServerOptions
             {
                 Enabled = request.McpServer?.Enabled ?? current.McpServer.Enabled,
-                Port = request.McpServer?.Port ?? current.McpServer.Port
-            }
+                Port = request.McpServer?.Port ?? current.McpServer.Port,
+            },
         };
         _configStore.Save(updated);
         return Json(new { code = 200, message = "AI configuration saved" });
@@ -109,7 +113,9 @@ public class AIController : Controller
     public async Task<IActionResult> TestConnection()
     {
         if (!_configStore.IsConfigured)
-            return Json(new { ok = false, message = "AI is not configured. Please set API Key and model." });
+            return Json(
+                new { ok = false, message = "AI is not configured. Please set API Key and model." }
+            );
         var (ok, message) = await _aiService.TestConnectionAsync();
         return Json(new { ok, message });
     }
@@ -121,10 +127,14 @@ public class AIController : Controller
         Response.ContentType = "text/event-stream";
         Response.Headers["Cache-Control"] = "no-cache";
         Response.Headers["X-Accel-Buffering"] = "no";
-        HttpContext.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpResponseBodyFeature>()?.DisableBuffering();
+        HttpContext
+            .Features.Get<Microsoft.AspNetCore.Http.Features.IHttpResponseBodyFeature>()
+            ?.DisableBuffering();
 
         var ct = HttpContext.RequestAborted;
-        var sessionId = string.IsNullOrEmpty(request.SessionId) ? Guid.NewGuid().ToString("N") : request.SessionId;
+        var sessionId = string.IsNullOrEmpty(request.SessionId)
+            ? Guid.NewGuid().ToString("N")
+            : request.SessionId;
         var message = request.Message ?? "";
 
         if (string.IsNullOrWhiteSpace(message))
@@ -144,7 +154,9 @@ public class AIController : Controller
                 await WriteSSEAsync(evt);
             }
         }
-        catch (OperationCanceledException) { /* client disconnected */ }
+        catch (OperationCanceledException)
+        { /* client disconnected */
+        }
         catch (Exception ex)
         {
             await WriteSSEAsync(new { type = "error", error = ex.Message });
@@ -192,7 +204,7 @@ public class AIController : Controller
     private static readonly JsonSerializerOptions SSEJsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
+        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
     };
 
     private async Task WriteSSEAsync(object data)

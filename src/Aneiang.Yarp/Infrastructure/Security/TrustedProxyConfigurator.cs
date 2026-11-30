@@ -44,7 +44,7 @@ public static class TrustedProxyConfigurator
             // X-Forwarded-Host is deliberately absent: the dashboard's origin does not depend on it,
             // and honouring it turns a header into a redirect target.
             ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
-            ForwardLimit = 1
+            ForwardLimit = 1,
         };
 
         // The framework trusts loopback out of the box. Starting from an empty list keeps the rule
@@ -56,11 +56,15 @@ public static class TrustedProxyConfigurator
 
         foreach (var entry in options.TrustedProxies)
         {
-            if (string.IsNullOrWhiteSpace(entry)) continue;
+            if (string.IsNullOrWhiteSpace(entry))
+                continue;
 
             // An entry with a slash belongs in the other list; silently accepting it here would
             // look like a working configuration that trusts nothing.
-            if (entry.Contains('/', StringComparison.Ordinal) || !IPAddress.TryParse(entry.Trim(), out var address))
+            if (
+                entry.Contains('/', StringComparison.Ordinal)
+                || !IPAddress.TryParse(entry.Trim(), out var address)
+            )
             {
                 rejected.Add(entry);
                 continue;
@@ -71,7 +75,8 @@ public static class TrustedProxyConfigurator
 
         foreach (var entry in options.TrustedNetworks)
         {
-            if (string.IsNullOrWhiteSpace(entry)) continue;
+            if (string.IsNullOrWhiteSpace(entry))
+                continue;
 
             if (!TryParseNetwork(entry.Trim(), out var prefix, out var length))
             {
@@ -83,7 +88,8 @@ public static class TrustedProxyConfigurator
         }
 
         if (rejected.Count > 0)
-            warning = $"Ignored {rejected.Count} unparsable trusted proxy entr{(rejected.Count == 1 ? "y" : "ies")}: {string.Join(", ", rejected)}.";
+            warning =
+                $"Ignored {rejected.Count} unparsable trusted proxy entr{(rejected.Count == 1 ? "y" : "ies")}: {string.Join(", ", rejected)}.";
 
         if (forwarded.KnownProxies.Count == 0 && NetworkCount(forwarded) == 0)
             return null;
@@ -94,9 +100,11 @@ public static class TrustedProxyConfigurator
     /// <summary>Number of trusted networks on either framework generation.</summary>
     internal static int NetworkCount(ForwardedHeadersOptions options)
 #if NET10_0_OR_GREATER
-        => options.KnownIPNetworks.Count;
+        =>
+        options.KnownIPNetworks.Count;
 #else
-        => options.KnownNetworks.Count;
+        =>
+        options.KnownNetworks.Count;
 #endif
 
     /// <remarks>
@@ -129,13 +137,18 @@ public static class TrustedProxyConfigurator
         length = 0;
 
         var slash = value.IndexOf('/', StringComparison.Ordinal);
-        if (slash <= 0 || slash == value.Length - 1) return false;
+        if (slash <= 0 || slash == value.Length - 1)
+            return false;
 
-        if (!IPAddress.TryParse(value[..slash], out var address)) return false;
-        if (!int.TryParse(value[(slash + 1)..], out var parsedLength)) return false;
+        if (!IPAddress.TryParse(value[..slash], out var address))
+            return false;
+        if (!int.TryParse(value[(slash + 1)..], out var parsedLength))
+            return false;
 
-        var maxLength = address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork ? 32 : 128;
-        if (parsedLength < 0 || parsedLength > maxLength) return false;
+        var maxLength =
+            address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork ? 32 : 128;
+        if (parsedLength < 0 || parsedLength > maxLength)
+            return false;
 
         prefix = address;
         length = parsedLength;

@@ -31,17 +31,20 @@ public sealed class ConfigSnapshotScheduler : BackgroundService, IConfigSnapshot
     public ConfigSnapshotScheduler(
         IConfigPersistenceService persistenceService,
         IOptions<ConfigHistoryOptions> options,
-        ILogger<ConfigSnapshotScheduler> logger)
+        ILogger<ConfigSnapshotScheduler> logger
+    )
     {
         _persistenceService = persistenceService;
         _logger = logger;
         var capacity = Math.Max(1, options.Value.SnapshotQueueCapacity);
-        _queue = Channel.CreateBounded<SnapshotJob>(new BoundedChannelOptions(capacity)
-        {
-            SingleReader = true,
-            SingleWriter = false,
-            FullMode = BoundedChannelFullMode.DropWrite
-        });
+        _queue = Channel.CreateBounded<SnapshotJob>(
+            new BoundedChannelOptions(capacity)
+            {
+                SingleReader = true,
+                SingleWriter = false,
+                FullMode = BoundedChannelFullMode.DropWrite,
+            }
+        );
     }
 
     public bool QueueSnapshot(string description, string? clientIp = null)
@@ -49,7 +52,10 @@ public sealed class ConfigSnapshotScheduler : BackgroundService, IConfigSnapshot
         if (!_queue.Writer.TryWrite(new SnapshotJob(description, clientIp)))
         {
             Interlocked.Increment(ref _droppedCount);
-            _logger.LogWarning("Config snapshot queue is full; dropped snapshot request: {Description}", description);
+            _logger.LogWarning(
+                "Config snapshot queue is full; dropped snapshot request: {Description}",
+                description
+            );
             return false;
         }
 
@@ -58,12 +64,14 @@ public sealed class ConfigSnapshotScheduler : BackgroundService, IConfigSnapshot
         return true;
     }
 
-    public ConfigSnapshotMetrics GetMetrics() => new(
-        Math.Max(0, Volatile.Read(ref _queueLength)),
-        Interlocked.Read(ref _enqueuedCount),
-        Interlocked.Read(ref _processedCount),
-        Interlocked.Read(ref _failedCount),
-        Interlocked.Read(ref _droppedCount));
+    public ConfigSnapshotMetrics GetMetrics() =>
+        new(
+            Math.Max(0, Volatile.Read(ref _queueLength)),
+            Interlocked.Read(ref _enqueuedCount),
+            Interlocked.Read(ref _processedCount),
+            Interlocked.Read(ref _failedCount),
+            Interlocked.Read(ref _droppedCount)
+        );
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -82,7 +90,11 @@ public sealed class ConfigSnapshotScheduler : BackgroundService, IConfigSnapshot
             catch (Exception ex)
             {
                 Interlocked.Increment(ref _failedCount);
-                _logger.LogWarning(ex, "Failed to save queued config snapshot: {Description}", job.Description);
+                _logger.LogWarning(
+                    ex,
+                    "Failed to save queued config snapshot: {Description}",
+                    job.Description
+                );
             }
         }
     }

@@ -54,7 +54,9 @@ public sealed class MetricAlertService : IMetricAlertService
     /// Concurrent because reads (list, detail, validation) happen outside the write semaphore and
     /// must never observe a dictionary mid-mutation.
     /// </summary>
-    private readonly ConcurrentDictionary<string, MetricAlertRule> _rules = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, MetricAlertRule> _rules = new(
+        StringComparer.Ordinal
+    );
 
     private readonly List<MetricAlertIncident> _incidents = new();
 
@@ -68,7 +70,8 @@ public sealed class MetricAlertService : IMetricAlertService
         IGatewayAlertService alerts,
         IOptions<MetricAlertOptions> options,
         ILogger<MetricAlertService> logger,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null
+    )
     {
         _metrics = metrics;
         _circuits = circuits;
@@ -106,7 +109,7 @@ public sealed class MetricAlertService : IMetricAlertService
             {
                 State = AlertIncidentState.Resolved,
                 ResolvedAt = restartAt,
-                ResolveReason = "gatewayRestarted"
+                ResolveReason = "gatewayRestarted",
             };
             repaired = true;
         }
@@ -119,7 +122,10 @@ public sealed class MetricAlertService : IMetricAlertService
     public IReadOnlyList<MetricAlertRule> GetRules()
     {
         // Creation order, not dictionary order: the table must not reshuffle when a rule is edited.
-        return _rules.Values.OrderBy(r => r.CreatedAt).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();
+        return _rules
+            .Values.OrderBy(r => r.CreatedAt)
+            .ThenBy(r => r.Id, StringComparer.Ordinal)
+            .ToList();
     }
 
     /// <inheritdoc />
@@ -137,11 +143,15 @@ public sealed class MetricAlertService : IMetricAlertService
     }
 
     /// <inheritdoc />
-    public MetricAlertRule? GetRule(string id)
-        => _rules.TryGetValue(id, out var rule) ? rule : null;
+    public MetricAlertRule? GetRule(string id) =>
+        _rules.TryGetValue(id, out var rule) ? rule : null;
 
     /// <inheritdoc />
-    public async Task<MetricAlertResult> SaveRuleAsync(MetricAlertRule rule, string actor, CancellationToken ct = default)
+    public async Task<MetricAlertResult> SaveRuleAsync(
+        MetricAlertRule rule,
+        string actor,
+        CancellationToken ct = default
+    )
     {
         rule = Normalize(rule, actor);
 
@@ -156,9 +166,14 @@ public sealed class MetricAlertService : IMetricAlertService
 
             // A rule that changed metric or scope has nothing to hold over from its old incident.
             var activeIndex = _incidents.FindIndex(i =>
-                i.RuleId == rule.Id && i.IsActive &&
-                (i.Kind != rule.Kind || i.ScopeKind != rule.ScopeKind ||
-                 !string.Equals(i.Scope, rule.Scope, StringComparison.OrdinalIgnoreCase)));
+                i.RuleId == rule.Id
+                && i.IsActive
+                && (
+                    i.Kind != rule.Kind
+                    || i.ScopeKind != rule.ScopeKind
+                    || !string.Equals(i.Scope, rule.Scope, StringComparison.OrdinalIgnoreCase)
+                )
+            );
 
             if (activeIndex >= 0)
             {
@@ -169,7 +184,7 @@ public sealed class MetricAlertService : IMetricAlertService
                     ResolvedAt = now,
                     ResolveReason = "ruleChanged",
                     LastCode = "ruleChanged",
-                    LastReason = "rule now watches a different metric or scope"
+                    LastReason = "rule now watches a different metric or scope",
                 };
             }
 
@@ -178,7 +193,12 @@ public sealed class MetricAlertService : IMetricAlertService
             ResetHistory();
 
             Persist();
-            _logger.LogInformation("Alert rule {RuleId} '{Name}' saved by {Actor}", rule.Id, rule.Name, actor);
+            _logger.LogInformation(
+                "Alert rule {RuleId} '{Name}' saved by {Actor}",
+                rule.Id,
+                rule.Name,
+                actor
+            );
             return new MetricAlertResult(true, $"Rule '{rule.Name}' saved", rule);
         }
         finally
@@ -188,7 +208,11 @@ public sealed class MetricAlertService : IMetricAlertService
     }
 
     /// <inheritdoc />
-    public async Task<MetricAlertResult> DeleteRuleAsync(string id, string actor, CancellationToken ct = default)
+    public async Task<MetricAlertResult> DeleteRuleAsync(
+        string id,
+        string actor,
+        CancellationToken ct = default
+    )
     {
         await _gate.WaitAsync(ct).ConfigureAwait(false);
         try
@@ -208,13 +232,18 @@ public sealed class MetricAlertService : IMetricAlertService
                     ResolvedAt = now,
                     ResolveReason = "ruleDeleted",
                     LastCode = "ruleDeleted",
-                    LastReason = "the rule was deleted"
+                    LastReason = "the rule was deleted",
                 };
             }
 
             Trim();
             Persist();
-            _logger.LogInformation("Alert rule {RuleId} '{Name}' deleted by {Actor}", id, rule.Name, actor);
+            _logger.LogInformation(
+                "Alert rule {RuleId} '{Name}' deleted by {Actor}",
+                id,
+                rule.Name,
+                actor
+            );
             return new MetricAlertResult(true, $"Rule '{rule.Name}' deleted", rule);
         }
         finally
@@ -224,12 +253,19 @@ public sealed class MetricAlertService : IMetricAlertService
     }
 
     /// <inheritdoc />
-    public async Task<MetricAlertResult> MuteAsync(string incidentId, int minutes, string actor, CancellationToken ct = default)
+    public async Task<MetricAlertResult> MuteAsync(
+        string incidentId,
+        int minutes,
+        string actor,
+        CancellationToken ct = default
+    )
     {
         await _gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            var index = _incidents.FindIndex(i => string.Equals(i.Id, incidentId, StringComparison.Ordinal));
+            var index = _incidents.FindIndex(i =>
+                string.Equals(i.Id, incidentId, StringComparison.Ordinal)
+            );
             if (index < 0)
                 return new MetricAlertResult(false, $"Incident '{incidentId}' not found");
 
@@ -242,8 +278,16 @@ public sealed class MetricAlertService : IMetricAlertService
 
             Persist();
             _logger.LogInformation(
-                "Alert incident {IncidentId} muted for {Minutes}m by {Actor}", incidentId, clamped, actor);
-            return new MetricAlertResult(true, $"Muted for {clamped} minutes", Incident: _incidents[index]);
+                "Alert incident {IncidentId} muted for {Minutes}m by {Actor}",
+                incidentId,
+                clamped,
+                actor
+            );
+            return new MetricAlertResult(
+                true,
+                $"Muted for {clamped} minutes",
+                Incident: _incidents[index]
+            );
         }
         finally
         {
@@ -252,7 +296,11 @@ public sealed class MetricAlertService : IMetricAlertService
     }
 
     /// <inheritdoc />
-    public async Task<MetricAlertResult> TestAsync(string ruleId, string actor, CancellationToken ct = default)
+    public async Task<MetricAlertResult> TestAsync(
+        string ruleId,
+        string actor,
+        CancellationToken ct = default
+    )
     {
         await _gate.WaitAsync(ct).ConfigureAwait(false);
         try
@@ -264,14 +312,19 @@ public sealed class MetricAlertService : IMetricAlertService
             _alerts.AlertCustom(
                 NotificationEventType,
                 ScopeLabel(rule.ScopeKind, rule.Scope),
-                $"[TEST] Rule '{rule.Name}' would report {MetricAlertEvaluator.DescribeKind(rule.Kind)} " +
-                $"{MetricAlertEvaluator.Format(rule.Kind, sample.Value)} " +
-                $"against a threshold of {MetricAlertEvaluator.Format(rule.Kind, rule.Threshold)} " +
-                $"({sample.Samples} samples over {sample.ObservedSeconds}s). " +
-                "No incident was opened; this only verifies the notification channel.",
-                MapSeverity(rule.Severity));
+                $"[TEST] Rule '{rule.Name}' would report {MetricAlertEvaluator.DescribeKind(rule.Kind)} "
+                    + $"{MetricAlertEvaluator.Format(rule.Kind, sample.Value)} "
+                    + $"against a threshold of {MetricAlertEvaluator.Format(rule.Kind, rule.Threshold)} "
+                    + $"({sample.Samples} samples over {sample.ObservedSeconds}s). "
+                    + "No incident was opened; this only verifies the notification channel.",
+                MapSeverity(rule.Severity)
+            );
 
-            _logger.LogInformation("Test notification sent for alert rule {RuleId} by {Actor}", ruleId, actor);
+            _logger.LogInformation(
+                "Test notification sent for alert rule {RuleId} by {Actor}",
+                ruleId,
+                actor
+            );
             return new MetricAlertResult(true, "Test notification queued", rule);
         }
         finally
@@ -294,7 +347,12 @@ public sealed class MetricAlertService : IMetricAlertService
             {
                 if (!rule.Enabled)
                 {
-                    changed |= CloseActiveIncident(rule, now, "ruleDisabled", "the rule is disabled");
+                    changed |= CloseActiveIncident(
+                        rule,
+                        now,
+                        "ruleDisabled",
+                        "the rule is disabled"
+                    );
                     continue;
                 }
 
@@ -318,9 +376,8 @@ public sealed class MetricAlertService : IMetricAlertService
     #region Measurement
 
     /// <summary>
-    /// One counter snapshot per tick, shared by every rule so their windows stay consistent with
-    /// each other. Taken once here rather than per rule: three rules must not disagree about what
-    /// "now" means.
+    /// Records one counter snapshot per tick, shared by every rule so their windows use the same
+    /// clock.
     /// </summary>
     private void RecordHistory(DateTimeOffset now)
     {
@@ -384,7 +441,8 @@ public sealed class MetricAlertService : IMetricAlertService
         IReadOnlyList<RouteCounterSnapshot> baseline,
         IReadOnlyList<RouteCounterSnapshot> current,
         MetricAlertRule rule,
-        int observedSeconds)
+        int observedSeconds
+    )
     {
         var previous = new Dictionary<string, RouteCounterSnapshot>(StringComparer.Ordinal);
         foreach (var snapshot in baseline)
@@ -408,9 +466,12 @@ public sealed class MetricAlertService : IMetricAlertService
             var deltaFailures = series.Failures - before.Failures;
             var deltaCount = series.Count - before.Count;
 
-            if (deltaRequests < 0) deltaRequests = 0;
-            if (deltaFailures < 0) deltaFailures = 0;
-            if (deltaCount < 0) deltaCount = 0;
+            if (deltaRequests < 0)
+                deltaRequests = 0;
+            if (deltaFailures < 0)
+                deltaFailures = 0;
+            if (deltaCount < 0)
+                deltaCount = 0;
 
             requests += deltaRequests;
             failures += deltaFailures;
@@ -419,7 +480,10 @@ public sealed class MetricAlertService : IMetricAlertService
             var baselineBuckets = before.BucketsCumulative;
             for (var i = 0; i < buckets.Length; i++)
             {
-                var prior = baselineBuckets is not null && i < baselineBuckets.Length ? baselineBuckets[i] : 0;
+                var prior =
+                    baselineBuckets is not null && i < baselineBuckets.Length
+                        ? baselineBuckets[i]
+                        : 0;
                 var delta = series.BucketsCumulative[i] - prior;
                 buckets[i] += delta > 0 ? delta : 0;
             }
@@ -428,8 +492,12 @@ public sealed class MetricAlertService : IMetricAlertService
         var value = rule.Kind switch
         {
             MetricAlertKind.ErrorRate => requests == 0 ? 0 : (double)failures / requests,
-            MetricAlertKind.LatencyP99 => GatewayMetricsCollector.PercentileFromBuckets(buckets, count, 0.99),
-            _ => 0
+            MetricAlertKind.LatencyP99 => GatewayMetricsCollector.PercentileFromBuckets(
+                buckets,
+                count,
+                0.99
+            ),
+            _ => 0,
         };
 
         // Latency is a distribution, so its sample count is observations; a rate's is the requests
@@ -454,7 +522,7 @@ public sealed class MetricAlertService : IMetricAlertService
             {
                 AlertScopeKind.Global => true,
                 AlertScopeKind.Cluster => ClusterMatches(state, rule.Scope),
-                _ => false
+                _ => false,
             };
 
             if (!inScope)
@@ -476,16 +544,25 @@ public sealed class MetricAlertService : IMetricAlertService
             return false;
 
         return string.Equals(state.ClusterKeySnapshot, scope, StringComparison.OrdinalIgnoreCase)
-               || string.Equals(state.ClusterUid, scope, StringComparison.OrdinalIgnoreCase);
+            || string.Equals(state.ClusterUid, scope, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static bool MatchesScope(string route, string cluster, MetricAlertRule rule) => rule.ScopeKind switch
-    {
-        AlertScopeKind.Global => true,
-        AlertScopeKind.Cluster => string.Equals(cluster, rule.Scope, StringComparison.OrdinalIgnoreCase),
-        AlertScopeKind.Route => string.Equals(route, rule.Scope, StringComparison.OrdinalIgnoreCase),
-        _ => false
-    };
+    private static bool MatchesScope(string route, string cluster, MetricAlertRule rule) =>
+        rule.ScopeKind switch
+        {
+            AlertScopeKind.Global => true,
+            AlertScopeKind.Cluster => string.Equals(
+                cluster,
+                rule.Scope,
+                StringComparison.OrdinalIgnoreCase
+            ),
+            AlertScopeKind.Route => string.Equals(
+                route,
+                rule.Scope,
+                StringComparison.OrdinalIgnoreCase
+            ),
+            _ => false,
+        };
 
     private static string SeriesKey(string route, string cluster) => route + "\u0001" + cluster;
 
@@ -497,7 +574,12 @@ public sealed class MetricAlertService : IMetricAlertService
     /// Applies one signal to the rule's active incident. Returns true when the incident list changed
     /// in a way worth persisting.
     /// </summary>
-    private bool Apply(MetricAlertRule rule, AlertSignal signal, AlertSample sample, DateTimeOffset now)
+    private bool Apply(
+        MetricAlertRule rule,
+        AlertSignal signal,
+        AlertSample sample,
+        DateTimeOffset now
+    )
     {
         var index = _incidents.FindIndex(i => i.RuleId == rule.Id && i.IsActive);
 
@@ -516,7 +598,7 @@ public sealed class MetricAlertService : IMetricAlertService
             {
                 LastCode = signal.Code,
                 LastReason = signal.Reason,
-                LastCheckedAt = now
+                LastCheckedAt = now,
             };
             return true;
         }
@@ -542,7 +624,7 @@ public sealed class MetricAlertService : IMetricAlertService
                 StartedAt = now,
                 LastCode = signal.Code,
                 LastReason = signal.Reason,
-                LastCheckedAt = now
+                LastCheckedAt = now,
             };
 
             if (rule.ForSeconds <= 0)
@@ -568,7 +650,7 @@ public sealed class MetricAlertService : IMetricAlertService
             ObservedSeconds = sample.ObservedSeconds,
             LastCode = signal.Code,
             LastReason = signal.Reason,
-            LastCheckedAt = now
+            LastCheckedAt = now,
         };
 
         if (active.State == AlertIncidentState.Pending)
@@ -595,15 +677,20 @@ public sealed class MetricAlertService : IMetricAlertService
         return true;
     }
 
-    private static MetricAlertIncident Promote(MetricAlertIncident incident, DateTimeOffset now)
-        => incident with { State = AlertIncidentState.Firing, FiringAt = now };
+    private static MetricAlertIncident Promote(MetricAlertIncident incident, DateTimeOffset now) =>
+        incident with
+        {
+            State = AlertIncidentState.Firing,
+            FiringAt = now,
+        };
 
     private bool Resolve(
         MetricAlertRule rule,
         int index,
         AlertSample sample,
         DateTimeOffset now,
-        string reason)
+        string reason
+    )
     {
         var previous = _incidents[index];
         var resolved = previous with
@@ -616,7 +703,7 @@ public sealed class MetricAlertService : IMetricAlertService
             ObservedSeconds = sample.ObservedSeconds,
             LastCode = "resolved",
             LastReason = "back within threshold",
-            LastCheckedAt = now
+            LastCheckedAt = now,
         };
 
         _incidents[index] = resolved;
@@ -629,7 +716,12 @@ public sealed class MetricAlertService : IMetricAlertService
         return true;
     }
 
-    private bool CloseActiveIncident(MetricAlertRule rule, DateTimeOffset now, string code, string reason)
+    private bool CloseActiveIncident(
+        MetricAlertRule rule,
+        DateTimeOffset now,
+        string code,
+        string reason
+    )
     {
         var index = _incidents.FindIndex(i => i.RuleId == rule.Id && i.IsActive);
         if (index < 0)
@@ -642,13 +734,17 @@ public sealed class MetricAlertService : IMetricAlertService
             ResolveReason = code,
             LastCode = code,
             LastReason = reason,
-            LastCheckedAt = now
+            LastCheckedAt = now,
         };
 
         return true;
     }
 
-    private bool ShouldNotifyAgain(MetricAlertRule rule, MetricAlertIncident incident, DateTimeOffset now)
+    private bool ShouldNotifyAgain(
+        MetricAlertRule rule,
+        MetricAlertIncident incident,
+        DateTimeOffset now
+    )
     {
         if (incident.IsMutedAt(now))
             return false;
@@ -662,7 +758,7 @@ public sealed class MetricAlertService : IMetricAlertService
             return true;
 
         return rule.RenotifyMinutes > 0
-               && now - incident.LastNotifiedAt.Value >= TimeSpan.FromMinutes(rule.RenotifyMinutes);
+            && now - incident.LastNotifiedAt.Value >= TimeSpan.FromMinutes(rule.RenotifyMinutes);
     }
 
     #endregion
@@ -688,21 +784,24 @@ public sealed class MetricAlertService : IMetricAlertService
             var peak = MetricAlertEvaluator.Format(rule.Kind, incident.PeakValue);
             message = string.Create(
                 CultureInfo.InvariantCulture,
-                $"Rule '{rule.Name}' recovered after {duration}. {kind} is now {current} (threshold {threshold}), {incident.LastSamples} samples over {incident.ObservedSeconds}s, peak was {peak}. Scope: {scope}.");
+                $"Rule '{rule.Name}' recovered after {duration}. {kind} is now {current} (threshold {threshold}), {incident.LastSamples} samples over {incident.ObservedSeconds}s, peak was {peak}. Scope: {scope}."
+            );
         }
         else
         {
             var sustained = incident.FiringAt is { } firedAt
                 ? (long)((_time.GetUtcNow() - firedAt).TotalSeconds)
                 : 0;
-            var sustainedText = sustained > 0
-                ? ", sustained " + Describe(TimeSpan.FromSeconds(sustained))
-                : string.Empty;
+            var sustainedText =
+                sustained > 0
+                    ? ", sustained " + Describe(TimeSpan.FromSeconds(sustained))
+                    : string.Empty;
             var peak = MetricAlertEvaluator.Format(rule.Kind, incident.PeakValue);
 
             message = string.Create(
                 CultureInfo.InvariantCulture,
-                $"Rule '{rule.Name}' breached: {kind} {current} past {threshold}, {incident.LastSamples} samples over {incident.ObservedSeconds}s{sustainedText}. Scope: {scope}. Peak {peak}. Incident {incident.Id}.");
+                $"Rule '{rule.Name}' breached: {kind} {current} past {threshold}, {incident.LastSamples} samples over {incident.ObservedSeconds}s{sustainedText}. Scope: {scope}. Peak {peak}. Incident {incident.Id}."
+            );
         }
 
         var severity = resolved ? "Info" : MapSeverity(rule.Severity);
@@ -714,32 +813,42 @@ public sealed class MetricAlertService : IMetricAlertService
         catch (Exception ex)
         {
             // A broken notification channel must never take the evaluation loop down with it.
-            _logger.LogWarning(ex, "Failed to dispatch alert notification for rule {RuleId}", rule.Id);
+            _logger.LogWarning(
+                ex,
+                "Failed to dispatch alert notification for rule {RuleId}",
+                rule.Id
+            );
         }
 
         // The log is the fallback channel: if no platform is subscribed to MetricAlert, this line
         // is the only place the alert exists, and staying silent about it would be dishonest.
         _logger.Log(
             resolved ? LogLevel.Information : ToLogLevel(rule.Severity),
-            "Metric alert {State}: {Message}", resolved ? "resolved" : "firing", message);
+            "Metric alert {State}: {Message}",
+            resolved ? "resolved" : "firing",
+            message
+        );
 
-        var index = _incidents.FindIndex(i => string.Equals(i.Id, incident.Id, StringComparison.Ordinal));
+        var index = _incidents.FindIndex(i =>
+            string.Equals(i.Id, incident.Id, StringComparison.Ordinal)
+        );
         if (index >= 0)
         {
             _incidents[index] = _incidents[index] with
             {
                 LastNotifiedAt = _time.GetUtcNow(),
-                Notifications = _incidents[index].Notifications + (resolved ? 0 : 1)
+                Notifications = _incidents[index].Notifications + (resolved ? 0 : 1),
             };
         }
     }
 
-    private static string ScopeLabel(AlertScopeKind kind, string? scope) => kind switch
-    {
-        AlertScopeKind.Cluster => "cluster:" + scope,
-        AlertScopeKind.Route => "route:" + scope,
-        _ => "gateway"
-    };
+    private static string ScopeLabel(AlertScopeKind kind, string? scope) =>
+        kind switch
+        {
+            AlertScopeKind.Cluster => "cluster:" + scope,
+            AlertScopeKind.Route => "route:" + scope,
+            _ => "gateway",
+        };
 
     /// <summary>
     /// Folds three severities onto the three tiers the webhook channels actually render.
@@ -749,27 +858,35 @@ public sealed class MetricAlertService : IMetricAlertService
     /// the literal strings "Error" and "Warning" and fall through to a green checkmark for anything
     /// else, so an unknown word would paint a page-worthy alert as good news.
     /// </remarks>
-    private static string MapSeverity(AlertSeverity severity) => severity switch
-    {
-        AlertSeverity.Critical => "Error",
-        AlertSeverity.Warning => "Warning",
-        _ => "Info"
-    };
+    private static string MapSeverity(AlertSeverity severity) =>
+        severity switch
+        {
+            AlertSeverity.Critical => "Error",
+            AlertSeverity.Warning => "Warning",
+            _ => "Info",
+        };
 
-    private static LogLevel ToLogLevel(AlertSeverity severity) => severity switch
-    {
-        AlertSeverity.Critical => LogLevel.Error,
-        AlertSeverity.Warning => LogLevel.Warning,
-        _ => LogLevel.Information
-    };
+    private static LogLevel ToLogLevel(AlertSeverity severity) =>
+        severity switch
+        {
+            AlertSeverity.Critical => LogLevel.Error,
+            AlertSeverity.Warning => LogLevel.Warning,
+            _ => LogLevel.Information,
+        };
 
     private static string Describe(TimeSpan span)
     {
         if (span.TotalSeconds < 60)
             return string.Create(CultureInfo.InvariantCulture, $"{(int)span.TotalSeconds}s");
         if (span.TotalMinutes < 60)
-            return string.Create(CultureInfo.InvariantCulture, $"{(int)span.TotalMinutes}m {span.Seconds}s");
-        return string.Create(CultureInfo.InvariantCulture, $"{(int)span.TotalHours}h {span.Minutes}m");
+            return string.Create(
+                CultureInfo.InvariantCulture,
+                $"{(int)span.TotalMinutes}m {span.Seconds}s"
+            );
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $"{(int)span.TotalHours}h {span.Minutes}m"
+        );
     }
 
     #endregion
@@ -788,7 +905,7 @@ public sealed class MetricAlertService : IMetricAlertService
             Name = rule.Name?.Trim() ?? string.Empty,
             Scope = string.IsNullOrEmpty(scope) ? null : scope,
             CreatedAt = isNew || rule.CreatedAt == default ? now : rule.CreatedAt,
-            CreatedBy = isNew || string.IsNullOrEmpty(rule.CreatedBy) ? actor : rule.CreatedBy
+            CreatedBy = isNew || string.IsNullOrEmpty(rule.CreatedBy) ? actor : rule.CreatedBy,
         };
     }
 
@@ -814,14 +931,19 @@ public sealed class MetricAlertService : IMetricAlertService
         }
     }
 
-    private void Persist()
-        => _store.Save(new MetricAlertDocument
-        {
-            Rules = _rules.Values.ToList(),
-            Incidents = _incidents.ToList()
-        });
+    private void Persist() =>
+        _store.Save(
+            new MetricAlertDocument
+            {
+                Rules = _rules.Values.ToList(),
+                Incidents = _incidents.ToList(),
+            }
+        );
 
     #endregion
 
-    private sealed record HistoryPoint(DateTimeOffset At, IReadOnlyList<RouteCounterSnapshot> Series);
+    private sealed record HistoryPoint(
+        DateTimeOffset At,
+        IReadOnlyList<RouteCounterSnapshot> Series
+    );
 }

@@ -7,7 +7,7 @@ namespace Aneiang.Yarp.Plugin.Waf.Helpers;
 /// <summary>
 /// Zero-allocation IP matching utilities (exact, CIDR, wildcard).
 /// Extracted from <see cref="WafMiddleware"/> for reuse.
-/// 
+///
 /// Memory optimization (v2.4): WildcardRegexCache Clear() method added
 /// to allow rebuilding the cache when WAF IP rules change, preventing
 /// stale Regex objects from accumulating indefinitely.
@@ -40,11 +40,11 @@ public static class IpMatcher
 
         if (pattern.Contains('*'))
         {
-            var cachedRegex = WildcardRegexCache.GetOrAdd(pattern, p =>
-                new Regex(
-                    "^" + Regex.Escape(p).Replace("\\*", ".*") + "$",
-                    RegexOptions.IgnoreCase,
-                    RegexTimeout));
+            var cachedRegex = WildcardRegexCache.GetOrAdd(pattern, p => new Regex(
+                "^" + Regex.Escape(p).Replace("\\*", ".*") + "$",
+                RegexOptions.IgnoreCase,
+                RegexTimeout
+            ));
             return cachedRegex.IsMatch(clientIp);
         }
 
@@ -58,7 +58,8 @@ public static class IpMatcher
     public static bool IsInCidrRange(string cidr, string clientIp)
     {
         var slashIdx = cidr.IndexOf('/');
-        if (slashIdx < 0) return false;
+        if (slashIdx < 0)
+            return false;
 
         if (!IPAddress.TryParse(cidr.AsSpan(0, slashIdx), out var baseIp))
             return false;
@@ -76,8 +77,16 @@ public static class IpMatcher
         if (baseBytes.Length == 4)
         {
             // IPv4: zero-allocation bit mask using inline bit operations
-            uint baseUint = ((uint)baseBytes[0] << 24) | ((uint)baseBytes[1] << 16) | ((uint)baseBytes[2] << 8) | baseBytes[3];
-            uint clientUint = ((uint)clientBytes[0] << 24) | ((uint)clientBytes[1] << 16) | ((uint)clientBytes[2] << 8) | clientBytes[3];
+            uint baseUint =
+                ((uint)baseBytes[0] << 24)
+                | ((uint)baseBytes[1] << 16)
+                | ((uint)baseBytes[2] << 8)
+                | baseBytes[3];
+            uint clientUint =
+                ((uint)clientBytes[0] << 24)
+                | ((uint)clientBytes[1] << 16)
+                | ((uint)clientBytes[2] << 8)
+                | clientBytes[3];
             uint mask = maskBits == 0 ? 0u : (~0u << (32 - maskBits));
             return (baseUint & mask) == (clientUint & mask);
         }
@@ -91,8 +100,11 @@ public static class IpMatcher
                 if (baseBytes[i] != clientBytes[i])
                     return false;
             }
-            if (remainingBits > 0 && (baseBytes[fullBytes] & (0xFF << (8 - remainingBits))) !=
-                (clientBytes[fullBytes] & (0xFF << (8 - remainingBits))))
+            if (
+                remainingBits > 0
+                && (baseBytes[fullBytes] & (0xFF << (8 - remainingBits)))
+                    != (clientBytes[fullBytes] & (0xFF << (8 - remainingBits)))
+            )
                 return false;
             return true;
         }

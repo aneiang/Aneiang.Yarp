@@ -21,7 +21,11 @@ public sealed class TracingController : ControllerBase
     private readonly TracingExportProbe _probe;
 
     /// <summary>Initializes a new instance of the <see cref="TracingController"/> class.</summary>
-    public TracingController(IGatewayTracingService tracing, TracingAuthStore auth, TracingExportProbe probe)
+    public TracingController(
+        IGatewayTracingService tracing,
+        TracingAuthStore auth,
+        TracingExportProbe probe
+    )
     {
         _tracing = tracing;
         _auth = auth;
@@ -31,16 +35,14 @@ public sealed class TracingController : ControllerBase
     /// <summary>Status plus the most recent traces.</summary>
     /// <param name="limit">How many traces to return; clamped to 200.</param>
     [HttpGet]
-    public IActionResult List([FromQuery] int limit = 50)
-        => Ok(new
-        {
-            code = 200,
-            data = new
+    public IActionResult List([FromQuery] int limit = 50) =>
+        Ok(
+            new
             {
-                status = _tracing.GetStatus(),
-                traces = _tracing.GetTraces(limit)
+                code = 200,
+                data = new { status = _tracing.GetStatus(), traces = _tracing.GetTraces(limit) },
             }
-        });
+        );
 
     /// <summary>One trace with its span waterfall.</summary>
     [HttpGet("traces/{traceId}")]
@@ -48,7 +50,13 @@ public sealed class TracingController : ControllerBase
     {
         var trace = _tracing.GetTrace(traceId);
         return trace is null
-            ? NotFound(new { code = 404, message = $"Trace '{traceId}' is not in the buffer. It may have been evicted or never sampled." })
+            ? NotFound(
+                new
+                {
+                    code = 404,
+                    message = $"Trace '{traceId}' is not in the buffer. It may have been evicted or never sampled.",
+                }
+            )
             : Ok(new { code = 200, data = trace });
     }
 
@@ -60,12 +68,14 @@ public sealed class TracingController : ControllerBase
         if (!_tracing.TrySetSamplingRatio(request.Ratio, out var error))
             return BadRequest(new { code = 400, message = error });
 
-        return Ok(new
-        {
-            code = 200,
-            message = "sampling ratio updated",
-            data = _tracing.GetStatus()
-        });
+        return Ok(
+            new
+            {
+                code = 200,
+                message = "sampling ratio updated",
+                data = _tracing.GetStatus(),
+            }
+        );
     }
 
     /// <summary>Empties the in-memory trace buffer.</summary>
@@ -95,22 +105,27 @@ public sealed class TracingController : ControllerBase
     public IActionResult SetAuth([FromBody] TracingAuthRequest request)
     {
         var pairs = (request?.Headers ?? [])
-            .Select(h => new KeyValuePair<string, string>(h.Name ?? string.Empty, h.Value ?? string.Empty))
+            .Select(h => new KeyValuePair<string, string>(
+                h.Name ?? string.Empty,
+                h.Value ?? string.Empty
+            ))
             .ToList();
 
         if (!_auth.TrySave(pairs, out var error))
             return BadRequest(new { code = 400, message = error });
 
-        return Ok(new
-        {
-            code = 200,
-            message = "export headers saved",
-            // The tracer provider is built once at startup, so a saved credential is not in effect
-            // until the process restarts. Saying so here is more useful than letting the page show
-            // the new value while the exporter still sends the old one.
-            restartRequired = true,
-            data = _tracing.GetStatus()
-        });
+        return Ok(
+            new
+            {
+                code = 200,
+                message = "export headers saved",
+                // The tracer provider is built once at startup, so a saved credential is not in effect
+                // until the process restarts. Saying so here is more useful than letting the page show
+                // the new value while the exporter still sends the old one.
+                restartRequired = true,
+                data = _tracing.GetStatus(),
+            }
+        );
     }
 
     /// <summary>

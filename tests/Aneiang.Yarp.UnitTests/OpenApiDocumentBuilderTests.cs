@@ -4,9 +4,9 @@ using System.Text.Json.Nodes;
 using Aneiang.Yarp.Dashboard.Infrastructure.OpenApi;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Routing;
 using Microsoft.AspNetCore.Mvc.ActionConstraints;
 using Microsoft.AspNetCore.Mvc.Controllers;
+using Microsoft.AspNetCore.Mvc.Routing;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.Routing.Patterns;
 using Microsoft.Extensions.Primitives;
@@ -58,23 +58,25 @@ public class OpenApiDocumentBuilderTests
     private enum RouteMode
     {
         Active,
-        Passive
+        Passive,
     }
 
     private sealed class FakeEndpointSource(params Endpoint[] endpoints) : EndpointDataSource
     {
         public override IReadOnlyList<Endpoint> Endpoints { get; } = endpoints;
 
-        public override IChangeToken GetChangeToken() => new CancellationChangeToken(CancellationToken.None);
+        public override IChangeToken GetChangeToken() =>
+            new CancellationChangeToken(CancellationToken.None);
     }
 
-    private static ControllerActionDescriptor Descriptor(string actionName) => new()
-    {
-        ControllerName = "Sample",
-        ActionName = actionName,
-        ControllerTypeInfo = typeof(SampleController).GetTypeInfo(),
-        MethodInfo = typeof(SampleController).GetMethod(actionName)!
-    };
+    private static ControllerActionDescriptor Descriptor(string actionName) =>
+        new()
+        {
+            ControllerName = "Sample",
+            ActionName = actionName,
+            ControllerTypeInfo = typeof(SampleController).GetTypeInfo(),
+            MethodInfo = typeof(SampleController).GetMethod(actionName)!,
+        };
 
     private static RouteEndpoint Action(string template, string actionName, params string[] methods)
     {
@@ -82,26 +84,30 @@ public class OpenApiDocumentBuilderTests
         // action; the builder reads the descriptor, not the endpoint metadata.
         var descriptor = Descriptor(actionName);
         descriptor.AttributeRouteInfo = new AttributeRouteInfo { Template = template };
-        if (methods.Length > 0) descriptor.ActionConstraints = [new HttpMethodActionConstraint(methods)];
+        if (methods.Length > 0)
+            descriptor.ActionConstraints = [new HttpMethodActionConstraint(methods)];
 
         var metadata = new List<object> { descriptor };
-        if (methods.Length > 0) metadata.Add(new HttpMethodActionConstraint(methods));
+        if (methods.Length > 0)
+            metadata.Add(new HttpMethodActionConstraint(methods));
 
         return new RouteEndpoint(
             _ => Task.CompletedTask,
             RoutePatternFactory.Parse(template),
             0,
             new EndpointMetadataCollection(metadata),
-            $"SampleController.{actionName}");
+            $"SampleController.{actionName}"
+        );
     }
 
-    private static OpenApiBuilderOptions Options(string basePath = BasePath) => new()
-    {
-        BasePath = basePath,
-        ProductVersion = "2.3.0.40",
-        ApiKeyHeaderName = "X-Api-Key",
-        TagDescriptions = { ["Sample"] = "示例控制器" }
-    };
+    private static OpenApiBuilderOptions Options(string basePath = BasePath) =>
+        new()
+        {
+            BasePath = basePath,
+            ProductVersion = "2.3.0.40",
+            ApiKeyHeaderName = "X-Api-Key",
+            TagDescriptions = { ["Sample"] = "示例控制器" },
+        };
 
     private static JsonObject Build(params Endpoint[] endpoints) =>
         new OpenApiDocumentBuilder([new FakeEndpointSource(endpoints)], Options()).Build();
@@ -115,7 +121,9 @@ public class OpenApiDocumentBuilderTests
             : [];
 
     private static JsonObject BodySchema(JsonObject operation) =>
-        operation["requestBody"]!.AsObject()["content"]!.AsObject()["application/json"]!.AsObject()["schema"]!.AsObject();
+        operation["requestBody"]!.AsObject()["content"]!.AsObject()["application/json"]!.AsObject()[
+            "schema"
+        ]!.AsObject();
 
     private static JsonObject BodyProperties(JsonObject operation) =>
         BodySchema(operation)["properties"]!.AsObject();
@@ -130,7 +138,8 @@ public class OpenApiDocumentBuilderTests
     private static string SchemaType(JsonObject schema)
     {
         var node = schema["type"];
-        if (node is JsonValue value) return value.GetValue<string>();
+        if (node is JsonValue value)
+            return value.GetValue<string>();
         return Strings(node).First(name => name != "null");
     }
 
@@ -142,7 +151,8 @@ public class OpenApiDocumentBuilderTests
         var document = Build(
             Action("/apigateway/api/routes", nameof(SampleController.GetRoutes), "GET"),
             Action("/apigateway/routes", nameof(SampleController.Page), "GET"),
-            Action("/otherapi/api/routes", nameof(SampleController.Page), "GET"));
+            Action("/otherapi/api/routes", nameof(SampleController.Page), "GET")
+        );
 
         var paths = document["paths"]!.AsObject();
         Assert.Single(paths);
@@ -154,11 +164,19 @@ public class OpenApiDocumentBuilderTests
     {
         // A trailing slash would produce "//api/", which quietly excludes every endpoint.
         var document = new OpenApiDocumentBuilder(
-            [new FakeEndpointSource(Action("/apigateway/api/routes", nameof(SampleController.GetRoutes), "GET"))],
-            Options("/apigateway/")).Build();
+            [
+                new FakeEndpointSource(
+                    Action("/apigateway/api/routes", nameof(SampleController.GetRoutes), "GET")
+                ),
+            ],
+            Options("/apigateway/")
+        ).Build();
 
         Assert.Single(document["paths"]!.AsObject());
-        Assert.Equal("/apigateway", document["servers"]!.AsArray()[0]!.AsObject()["url"]!.GetValue<string>());
+        Assert.Equal(
+            "/apigateway",
+            document["servers"]!.AsArray()[0]!.AsObject()["url"]!.GetValue<string>()
+        );
     }
 
     [Fact]
@@ -166,7 +184,8 @@ public class OpenApiDocumentBuilderTests
     {
         var document = Build(
             Action("/apigateway/api/routes", nameof(SampleController.GetRoutes), "GET", "HEAD"),
-            Action("/apigateway/api/routes/{routeId}", nameof(SampleController.SaveRoute), "PUT"));
+            Action("/apigateway/api/routes/{routeId}", nameof(SampleController.SaveRoute), "PUT")
+        );
 
         var collection = document["paths"]!.AsObject()["/apigateway/api/routes"]!.AsObject();
         Assert.True(collection.ContainsKey("get"));
@@ -184,7 +203,8 @@ public class OpenApiDocumentBuilderTests
             RoutePatternFactory.Parse("/apigateway/api/ignored"),
             0,
             new EndpointMetadataCollection(Descriptor(nameof(SampleController.GetRoutes))),
-            "ignored");
+            "ignored"
+        );
 
         Assert.Empty(Build(endpoint)["paths"]!.AsObject());
     }
@@ -197,7 +217,8 @@ public class OpenApiDocumentBuilderTests
             RoutePatternFactory.Parse("/apigateway/api/plain"),
             0,
             new EndpointMetadataCollection(Array.Empty<object>()),
-            "plain");
+            "plain"
+        );
 
         Assert.Empty(Build(endpoint)["paths"]!.AsObject());
     }
@@ -208,7 +229,9 @@ public class OpenApiDocumentBuilderTests
     public void Build_FallsBackToHumanizedNameWhenNoXmlDocumentation()
     {
         // DocumentationAssembly is null here, which is the trimmed / single-file deployment case.
-        var document = Build(Action("/apigateway/api/routes", nameof(SampleController.GetRoutes), "GET"));
+        var document = Build(
+            Action("/apigateway/api/routes", nameof(SampleController.GetRoutes), "GET")
+        );
         var operation = Operation(document, "/apigateway/api/routes", "get");
 
         Assert.Equal("Get Routes", operation["summary"]!.GetValue<string>());
@@ -218,7 +241,9 @@ public class OpenApiDocumentBuilderTests
     [Fact]
     public void Build_EmitsSecuritySchemesAndTags()
     {
-        var document = Build(Action("/apigateway/api/routes", nameof(SampleController.GetRoutes), "GET"));
+        var document = Build(
+            Action("/apigateway/api/routes", nameof(SampleController.GetRoutes), "GET")
+        );
 
         Assert.Equal("3.1.0", document["openapi"]!.GetValue<string>());
         Assert.Equal("2.3.0.40", document["info"]!.AsObject()["version"]!.GetValue<string>());
@@ -236,11 +261,21 @@ public class OpenApiDocumentBuilderTests
     public void Build_DocumentsTheRoleRefusalReason()
     {
         var responses = Operation(
-            Build(Action("/apigateway/api/routes/{routeId}", nameof(SampleController.SaveRoute), "PUT")),
+            Build(
+                Action(
+                    "/apigateway/api/routes/{routeId}",
+                    nameof(SampleController.SaveRoute),
+                    "PUT"
+                )
+            ),
             "/apigateway/api/routes/{routeId}",
-            "put")["responses"]!.AsObject();
+            "put"
+        )["responses"]!.AsObject();
 
-        Assert.Contains("admin-required", responses["403"]!.AsObject()["description"]!.GetValue<string>());
+        Assert.Contains(
+            "admin-required",
+            responses["403"]!.AsObject()["description"]!.GetValue<string>()
+        );
     }
 
     // ── parameters ────────────────────────────────────────────────────────────
@@ -248,10 +283,19 @@ public class OpenApiDocumentBuilderTests
     [Fact]
     public void Build_MapsRouteTemplateParametersToPathParameters()
     {
-        var routeId = Parameters(Operation(
-                Build(Action("/apigateway/api/routes/{routeId}", nameof(SampleController.SaveRoute), "PUT")),
-                "/apigateway/api/routes/{routeId}",
-                "put"))
+        var routeId = Parameters(
+                Operation(
+                    Build(
+                        Action(
+                            "/apigateway/api/routes/{routeId}",
+                            nameof(SampleController.SaveRoute),
+                            "PUT"
+                        )
+                    ),
+                    "/apigateway/api/routes/{routeId}",
+                    "put"
+                )
+            )
             .Single(p => p["name"]!.GetValue<string>() == "routeId");
 
         Assert.Equal("path", routeId["in"]!.GetValue<string>());
@@ -261,10 +305,13 @@ public class OpenApiDocumentBuilderTests
     [Fact]
     public void Build_MapsScalarsToQueryParametersWithCorrectRequiredFlag()
     {
-        var parameters = Parameters(Operation(
-            Build(Action("/apigateway/api/routes", nameof(SampleController.ListRoutes), "GET")),
-            "/apigateway/api/routes",
-            "get"));
+        var parameters = Parameters(
+            Operation(
+                Build(Action("/apigateway/api/routes", nameof(SampleController.ListRoutes), "GET")),
+                "/apigateway/api/routes",
+                "get"
+            )
+        );
 
         var clusterId = parameters.Single(p => p["name"]!.GetValue<string>() == "clusterId");
         Assert.Equal("query", clusterId["in"]!.GetValue<string>());
@@ -282,7 +329,8 @@ public class OpenApiDocumentBuilderTests
         var operation = Operation(
             Build(Action("/apigateway/api/routes", nameof(SampleController.ListRoutes), "GET")),
             "/apigateway/api/routes",
-            "get");
+            "get"
+        );
 
         var names = Parameters(operation).Select(p => p["name"]!.GetValue<string>()).ToArray();
         Assert.Contains("clusterId", names);
@@ -297,7 +345,8 @@ public class OpenApiDocumentBuilderTests
         var operation = Operation(
             Build(Action("/apigateway/api/routes", nameof(SampleController.ListAll), "GET")),
             "/apigateway/api/routes",
-            "get");
+            "get"
+        );
 
         Assert.False(operation.ContainsKey("parameters"));
         Assert.False(operation.ContainsKey("requestBody"));
@@ -309,9 +358,16 @@ public class OpenApiDocumentBuilderTests
     public void Build_DescribesBodyFromClrType()
     {
         var operation = Operation(
-            Build(Action("/apigateway/api/routes/{routeId}", nameof(SampleController.SaveRoute), "PUT")),
+            Build(
+                Action(
+                    "/apigateway/api/routes/{routeId}",
+                    nameof(SampleController.SaveRoute),
+                    "PUT"
+                )
+            ),
             "/apigateway/api/routes/{routeId}",
-            "put");
+            "put"
+        );
 
         Assert.True(operation["requestBody"]!.AsObject()["required"]!.GetValue<bool>());
         Assert.Equal("object", SchemaType(BodySchema(operation)));
@@ -334,16 +390,28 @@ public class OpenApiDocumentBuilderTests
     [Fact]
     public void Build_MapsCollectionsAndDictionaries()
     {
-        var properties = BodyProperties(Operation(
-            Build(Action("/apigateway/api/routes/{routeId}", nameof(SampleController.SaveRoute), "PUT")),
-            "/apigateway/api/routes/{routeId}",
-            "put"));
+        var properties = BodyProperties(
+            Operation(
+                Build(
+                    Action(
+                        "/apigateway/api/routes/{routeId}",
+                        nameof(SampleController.SaveRoute),
+                        "PUT"
+                    )
+                ),
+                "/apigateway/api/routes/{routeId}",
+                "put"
+            )
+        );
 
         Assert.Equal("array", SchemaType(properties["hosts"]!.AsObject()));
         Assert.Equal("string", SchemaType(properties["hosts"]!.AsObject()["items"]!.AsObject()));
 
         Assert.Equal("object", SchemaType(properties["metadata"]!.AsObject()));
-        Assert.Equal("string", SchemaType(properties["metadata"]!.AsObject()["additionalProperties"]!.AsObject()));
+        Assert.Equal(
+            "string",
+            SchemaType(properties["metadata"]!.AsObject()["additionalProperties"]!.AsObject())
+        );
 
         // A nullable property is emitted as ["array","null"] rather than dropped, which is what
         // OpenAPI 3.1 expects for "may be absent or null".
@@ -355,10 +423,19 @@ public class OpenApiDocumentBuilderTests
     {
         // The cycle guard returns an empty schema instead of recursing: "anything" is a better
         // answer than a stack overflow, and the document stays finite.
-        var properties = BodyProperties(Operation(
-            Build(Action("/apigateway/api/routes/{routeId}", nameof(SampleController.SaveRoute), "PUT")),
-            "/apigateway/api/routes/{routeId}",
-            "put"));
+        var properties = BodyProperties(
+            Operation(
+                Build(
+                    Action(
+                        "/apigateway/api/routes/{routeId}",
+                        nameof(SampleController.SaveRoute),
+                        "PUT"
+                    )
+                ),
+                "/apigateway/api/routes/{routeId}",
+                "put"
+            )
+        );
 
         Assert.True(properties.ContainsKey("self"));
         Assert.Empty(properties["self"]!.AsObject());
@@ -370,9 +447,13 @@ public class OpenApiDocumentBuilderTests
         var operation = Operation(
             Build(Action("/apigateway/api/raw", nameof(SampleController.SaveRaw), "POST")),
             "/apigateway/api/raw",
-            "post");
+            "post"
+        );
 
-        Assert.Contains("原生 YARP 配置对象", operation["requestBody"]!.AsObject()["description"]!.GetValue<string>());
+        Assert.Contains(
+            "原生 YARP 配置对象",
+            operation["requestBody"]!.AsObject()["description"]!.GetValue<string>()
+        );
 
         // No "type": the schema is deliberately empty rather than a plausible-looking invention.
         Assert.Empty(BodySchema(operation));
@@ -384,10 +465,15 @@ public class OpenApiDocumentBuilderTests
         // Regression guard: [FromBody] is resolved before the injected-service heuristic. Checking
         // for a service first dropped every body whose model lived in an Aneiang.Yarp.* namespace,
         // which is nearly all of them.
-        var document = Build(Action("/apigateway/api/routes/{routeId}", nameof(SampleController.SaveRoute), "PUT"));
+        var document = Build(
+            Action("/apigateway/api/routes/{routeId}", nameof(SampleController.SaveRoute), "PUT")
+        );
 
         // RouteModel is declared in Aneiang.Yarp.UnitTests — a namespace the heuristic matches.
-        Assert.True(Operation(document, "/apigateway/api/routes/{routeId}", "put").ContainsKey("requestBody"));
+        Assert.True(
+            Operation(document, "/apigateway/api/routes/{routeId}", "put")
+                .ContainsKey("requestBody")
+        );
     }
 
     // ── robustness ────────────────────────────────────────────────────────────
@@ -397,7 +483,8 @@ public class OpenApiDocumentBuilderTests
     {
         var document = Build(
             Action("/apigateway/api/routes", nameof(SampleController.GetRoutes), "GET"),
-            Action("/apigateway/api/routes/{routeId}", nameof(SampleController.SaveRoute), "PUT"));
+            Action("/apigateway/api/routes/{routeId}", nameof(SampleController.SaveRoute), "PUT")
+        );
 
         // The page and every third-party client parse this with a plain JSON parser, so it has to
         // round-trip through one.

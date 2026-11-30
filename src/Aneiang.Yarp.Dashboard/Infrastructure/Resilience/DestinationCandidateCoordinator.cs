@@ -1,16 +1,17 @@
 using Aneiang.Yarp.Dashboard.Infrastructure.Plugin;
 using Aneiang.Yarp.Dashboard.Infrastructure.State;
+using Aneiang.Yarp.Infrastructure.Resilience;
+using Aneiang.Yarp.Infrastructure.State;
+using Aneiang.Yarp.Services;
 using Microsoft.AspNetCore.Http;
 using Yarp.ReverseProxy.Model;
-using Aneiang.Yarp.Infrastructure.State;
-using Aneiang.Yarp.Infrastructure.Resilience;
-using Aneiang.Yarp.Services;
 
 namespace Aneiang.Yarp.Dashboard.Infrastructure.Resilience;
 
 public sealed class DestinationCandidateCoordinator(
     ICircuitStateStore circuitStateStore,
-    GatewayPluginExecutionPlanProvider planProvider) : IDestinationCandidateCoordinator
+    GatewayPluginExecutionPlanProvider planProvider
+) : IDestinationCandidateCoordinator
 {
     private static readonly object InitialCandidatesKey = new();
     private static readonly object AttemptedDestinationsKey = new();
@@ -18,12 +19,15 @@ public sealed class DestinationCandidateCoordinator(
     public ValueTask<IReadOnlyList<DestinationState>> ApplyAsync(
         HttpContext context,
         bool excludeAttempted,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         var proxyFeature = context.Features.Get<IReverseProxyFeature>();
         if (proxyFeature is null)
         {
-            return ValueTask.FromResult<IReadOnlyList<DestinationState>>(Array.Empty<DestinationState>());
+            return ValueTask.FromResult<IReadOnlyList<DestinationState>>(
+                Array.Empty<DestinationState>()
+            );
         }
 
         if (!context.Items.TryGetValue(InitialCandidatesKey, out var initialValue))
@@ -46,8 +50,14 @@ public sealed class DestinationCandidateCoordinator(
                 continue;
             }
 
-            if (circuitConfig is not { Enabled: true } ||
-                circuitStateStore.TryAcquire(clusterId, destination.DestinationId, config: circuitConfig))
+            if (
+                circuitConfig is not { Enabled: true }
+                || circuitStateStore.TryAcquire(
+                    clusterId,
+                    destination.DestinationId,
+                    config: circuitConfig
+                )
+            )
             {
                 candidates.Add(destination);
             }

@@ -11,7 +11,10 @@ namespace Aneiang.Yarp.Plugin.ProxyLog.Services;
 /// </summary>
 internal static class ProxyLogStoreExtensions
 {
-    private static readonly ConcurrentDictionary<IProxyLogStore, Action<LogEntry>[]?> _subscriberMap = new();
+    private static readonly ConcurrentDictionary<
+        IProxyLogStore,
+        Action<LogEntry>[]?
+    > _subscriberMap = new();
 
     /// <summary>
     /// Subscribe to new log entries. Returns an IDisposable to unsubscribe.
@@ -19,7 +22,8 @@ internal static class ProxyLogStoreExtensions
     /// </summary>
     public static IDisposable OnNewEntry(this IProxyLogStore store, Action<LogEntry> callback)
     {
-        _subscriberMap.AddOrUpdate(store,
+        _subscriberMap.AddOrUpdate(
+            store,
             _ => new Action<LogEntry>[] { callback },
             (_, existing) =>
             {
@@ -29,7 +33,8 @@ internal static class ProxyLogStoreExtensions
                 existing.CopyTo(newArr, 0);
                 newArr[existing.Length] = callback;
                 return newArr;
-            });
+            }
+        );
 
         return new Subscription(store, callback);
     }
@@ -70,10 +75,12 @@ internal static class ProxyLogStoreExtensions
 
         public void Dispose()
         {
-            if (_disposed) return;
+            if (_disposed)
+                return;
             _disposed = true;
 
-            _subscriberMap.AddOrUpdate(_store,
+            _subscriberMap.AddOrUpdate(
+                _store,
                 _ => Array.Empty<Action<LogEntry>>(),
                 (_, existing) =>
                 {
@@ -85,7 +92,8 @@ internal static class ProxyLogStoreExtensions
                         if (existing[i] != _callback)
                             newArr[j++] = existing[i];
                     return newArr.Length == 0 ? Array.Empty<Action<LogEntry>>() : newArr;
-                });
+                }
+            );
 
             // Clean up empty subscriber lists to prevent memory leak
             if (_subscriberMap.GetValueOrDefault(_store)?.Length == 0)
@@ -93,4 +101,3 @@ internal static class ProxyLogStoreExtensions
         }
     }
 }
-

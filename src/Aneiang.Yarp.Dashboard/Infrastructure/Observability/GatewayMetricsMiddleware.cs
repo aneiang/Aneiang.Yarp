@@ -48,7 +48,8 @@ public sealed class GatewayMetricsMiddleware
             _collector.OnDestinationEnd(
                 clusterId,
                 feature?.ProxiedDestination?.DestinationId,
-                context.Response.StatusCode);
+                context.Response.StatusCode
+            );
         }
     }
 }

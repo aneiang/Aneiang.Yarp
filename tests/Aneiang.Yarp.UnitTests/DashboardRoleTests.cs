@@ -58,7 +58,12 @@ public class DashboardRoleTests
     [InlineData(DashboardRole.Viewer, "viewer", false, false)]
     [InlineData(DashboardRole.Operator, "operator", true, false)]
     [InlineData(DashboardRole.Admin, "admin", true, true)]
-    public void Capabilities_follow_the_role(DashboardRole role, string claim, bool canWrite, bool canAdminister)
+    public void Capabilities_follow_the_role(
+        DashboardRole role,
+        string claim,
+        bool canWrite,
+        bool canAdminister
+    )
     {
         Assert.Equal(claim, role.ToClaimValue());
         Assert.Equal(canWrite, role.CanWrite());
@@ -75,8 +80,8 @@ public class DashboardRoleTests
     [InlineData("PUT", false)]
     [InlineData("PATCH", false)]
     [InlineData("DELETE", false)]
-    public void Only_safe_methods_count_as_reads(string method, bool readOnly)
-        => Assert.Equal(readOnly, DashboardRoles.IsReadOnlyMethod(method));
+    public void Only_safe_methods_count_as_reads(string method, bool readOnly) =>
+        Assert.Equal(readOnly, DashboardRoles.IsReadOnlyMethod(method));
 
     [Fact]
     public void A_missing_method_is_treated_as_a_write()
@@ -92,16 +97,19 @@ public class DashboardRoleTests
     [Theory]
     [InlineData("GET", "/apigateway/api/config/routes")]
     [InlineData("HEAD", "/apigateway/api/clusters")]
-    public void A_viewer_may_read(string method, string path)
-        => Assert.Null(Policy(DashboardRole.Viewer, method, path));
+    public void A_viewer_may_read(string method, string path) =>
+        Assert.Null(Policy(DashboardRole.Viewer, method, path));
 
     [Theory]
     [InlineData("POST", "/apigateway/api/config/routes")]
     [InlineData("PUT", "/apigateway/api/config/clusters/c1")]
     [InlineData("DELETE", "/apigateway/api/config/routes/r1")]
     [InlineData("POST", "/apigateway/api/environments/promote/apply")]
-    public void A_viewer_may_not_write_anything(string method, string path)
-        => Assert.Equal(DashboardRolePolicy.ReadOnlyDenied, Policy(DashboardRole.Viewer, method, path));
+    public void A_viewer_may_not_write_anything(string method, string path) =>
+        Assert.Equal(
+            DashboardRolePolicy.ReadOnlyDenied,
+            Policy(DashboardRole.Viewer, method, path)
+        );
 
     [Theory]
     [InlineData("POST", "/apigateway/api/config/routes")]
@@ -109,8 +117,8 @@ public class DashboardRoleTests
     [InlineData("DELETE", "/apigateway/api/config/routes/r1")]
     [InlineData("POST", "/apigateway/api/plugin-bindings")]
     [InlineData("POST", "/apigateway/api/environments/promote/apply")]
-    public void An_operator_may_change_the_gateway(string method, string path)
-        => Assert.Null(Policy(DashboardRole.Operator, method, path));
+    public void An_operator_may_change_the_gateway(string method, string path) =>
+        Assert.Null(Policy(DashboardRole.Operator, method, path));
 
     [Theory]
     [InlineData("POST", "/apigateway/api/plugins/install")]
@@ -123,8 +131,11 @@ public class DashboardRoleTests
     // The probe exercises that credential and makes the gateway send a request on the caller's
     // behalf, so it belongs to the same tier rather than to the operator's everyday tools.
     [InlineData("POST", "/apigateway/api/tracing/verify")]
-    public void An_operator_may_not_change_who_can_write(string method, string path)
-        => Assert.Equal(DashboardRolePolicy.AdminRequired, Policy(DashboardRole.Operator, method, path));
+    public void An_operator_may_not_change_who_can_write(string method, string path) =>
+        Assert.Equal(
+            DashboardRolePolicy.AdminRequired,
+            Policy(DashboardRole.Operator, method, path)
+        );
 
     [Theory]
     [InlineData("POST", "/apigateway/api/2fa/setup")]
@@ -132,12 +143,18 @@ public class DashboardRoleTests
     [InlineData("POST", "/apigateway/api/2fa/disable")]
     [InlineData("POST", "/apigateway/api/users")]
     [InlineData("POST", "/apigateway/api/auth/mode")]
-    public void An_operator_may_not_rewrite_the_second_factor_or_the_account_list(string method, string path)
+    public void An_operator_may_not_rewrite_the_second_factor_or_the_account_list(
+        string method,
+        string path
+    )
     {
         // Identity configuration is the one area where allow-by-default is wrong: an operator who
         // can replace the TOTP secret becomes admin on the next login, which is precisely the
         // escalation the three-tier split exists to prevent.
-        Assert.Equal(DashboardRolePolicy.AdminRequired, Policy(DashboardRole.Operator, method, path));
+        Assert.Equal(
+            DashboardRolePolicy.AdminRequired,
+            Policy(DashboardRole.Operator, method, path)
+        );
     }
 
     [Fact]
@@ -153,8 +170,10 @@ public class DashboardRoleTests
     public void Minting_a_2fa_secret_is_a_write_not_a_read()
     {
         // It used to be a GET, which meant a viewer - denied by method - could still call it.
-        Assert.Equal(DashboardRolePolicy.ReadOnlyDenied,
-            Policy(DashboardRole.Viewer, "POST", "/apigateway/api/2fa/setup"));
+        Assert.Equal(
+            DashboardRolePolicy.ReadOnlyDenied,
+            Policy(DashboardRole.Viewer, "POST", "/apigateway/api/2fa/setup")
+        );
     }
 
     [Fact]
@@ -178,8 +197,8 @@ public class DashboardRoleTests
     [InlineData("POST", "/apigateway/api/plugins/install")]
     [InlineData("DELETE", "/apigateway/api/plugins/waf")]
     [InlineData("POST", "/apigateway/api/webhook/settings")]
-    public void An_admin_may_do_everything(string method, string path)
-        => Assert.Null(Policy(DashboardRole.Admin, method, path));
+    public void An_admin_may_do_everything(string method, string path) =>
+        Assert.Null(Policy(DashboardRole.Admin, method, path));
 
     [Fact]
     public void Plugin_management_is_not_confused_with_a_plugin_binding()
@@ -187,13 +206,15 @@ public class DashboardRoleTests
         // "api/plugins/{id}/..." is control-plane, "api/plugin-bindings/..." is per-route config.
         // A prefix check would have conflated them and locked operators out of their daily work.
         Assert.Null(Policy(DashboardRole.Operator, "POST", "/apigateway/api/plugin-bindings"));
-        Assert.Equal(DashboardRolePolicy.AdminRequired,
-            Policy(DashboardRole.Operator, "POST", "/apigateway/api/plugins/install"));
+        Assert.Equal(
+            DashboardRolePolicy.AdminRequired,
+            Policy(DashboardRole.Operator, "POST", "/apigateway/api/plugins/install")
+        );
     }
 
     [Fact]
-    public void A_path_without_an_api_segment_is_never_admin_only()
-        => Assert.False(DashboardRolePolicy.IsAdminOnly("POST", "/apigateway/plugins"));
+    public void A_path_without_an_api_segment_is_never_admin_only() =>
+        Assert.False(DashboardRolePolicy.IsAdminOnly("POST", "/apigateway/plugins"));
 
     // ──────────────── principal resolution ────────────────
 
@@ -252,7 +273,14 @@ public class DashboardRoleTests
         // Tokens live eight hours, so one release has to read a token that carries no role claim.
         // It must fall back to what the account is configured as — not silently to admin.
         var options = JwtOptions();
-        options.Auth.Users.Add(new DashboardUserOptions { Username = "bob", Password = "p", Role = "viewer" });
+        options.Auth.Users.Add(
+            new DashboardUserOptions
+            {
+                Username = "bob",
+                Password = "p",
+                Role = "viewer",
+            }
+        );
 
         var principal = Resolve(options, DashboardJwtHelper.GenerateToken("bob", Secret));
 
@@ -284,7 +312,11 @@ public class DashboardRoleTests
     public void A_forged_token_does_not_become_an_admin()
     {
         var options = JwtOptions();
-        var forged = DashboardJwtHelper.GenerateToken("mallory", "a-different-secret", DashboardRole.Admin);
+        var forged = DashboardJwtHelper.GenerateToken(
+            "mallory",
+            "a-different-secret",
+            DashboardRole.Admin
+        );
 
         var principal = Resolve(options, forged);
 
@@ -314,7 +346,8 @@ public class DashboardRoleTests
         // it would let anyone write their own claims, so the header is checked before the HMAC.
         var header = Base64Url("""{"alg":"none","typ":"JWT"}""");
         var payload = Base64Url(
-            $$"""{"sub":"mallory","iss":"{{DashboardJwtHelper.Issuer}}","role":"admin","exp":4102444800}""");
+            $$"""{"sub":"mallory","iss":"{{DashboardJwtHelper.Issuer}}","role":"admin","exp":4102444800}"""
+        );
 
         var (valid, username) = DashboardJwtHelper.ValidateToken($"{header}.{payload}.", Secret);
 
@@ -334,12 +367,19 @@ public class DashboardRoleTests
 
     // ──────────────── helpers ────────────────
 
-    private static string Base64Url(string json)
-        => Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(json))
-            .TrimEnd('=').Replace('+', '-').Replace('/', '_');
+    private static string Base64Url(string json) =>
+        Convert
+            .ToBase64String(System.Text.Encoding.UTF8.GetBytes(json))
+            .TrimEnd('=')
+            .Replace('+', '-')
+            .Replace('/', '_');
 
-    private static string? Policy(DashboardRole role, string method, string path)
-        => DashboardRolePolicy.Deny(new DashboardPrincipal("someone", role, Implicit: false), method, new PathString(path));
+    private static string? Policy(DashboardRole role, string method, string path) =>
+        DashboardRolePolicy.Deny(
+            new DashboardPrincipal("someone", role, Implicit: false),
+            method,
+            new PathString(path)
+        );
 
     private static DashboardOptions JwtOptions()
     {
@@ -349,15 +389,21 @@ public class DashboardRoleTests
         return options;
     }
 
-    private static string Token(string username, DashboardRole role)
-        => DashboardJwtHelper.GenerateToken(username, Secret, role);
+    private static string Token(string username, DashboardRole role) =>
+        DashboardJwtHelper.GenerateToken(username, Secret, role);
 
-    private static DashboardPrincipal Resolve(DashboardOptions options, string? token = null, DashboardTokenRevocationStore? revoked = null)
+    private static DashboardPrincipal Resolve(
+        DashboardOptions options,
+        string? token = null,
+        DashboardTokenRevocationStore? revoked = null
+    )
     {
         var service = new DashboardAuthorizationService(
-            Options.Create(options), revoked ?? new DashboardTokenRevocationStore(),
+            Options.Create(options),
+            revoked ?? new DashboardTokenRevocationStore(),
             new DashboardCredentialStore(NullLogger<DashboardCredentialStore>.Instance),
-            NullLogger<DashboardAuthorizationService>.Instance);
+            NullLogger<DashboardAuthorizationService>.Instance
+        );
 
         var context = new DefaultHttpContext();
         if (token is not null)

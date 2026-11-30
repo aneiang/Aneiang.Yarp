@@ -13,31 +13,41 @@ public sealed class SqliteGatewayPluginRepository : IGatewayPluginRepository
         _connections = connections;
     }
 
-    public async Task<IReadOnlyList<GatewayPluginEntity>> GetAllAsync(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<GatewayPluginEntity>> GetAllAsync(
+        CancellationToken cancellationToken = default
+    )
     {
         var result = new List<GatewayPluginEntity>();
         await using var conn = await _connections.CreateConnectionAsync(cancellationToken);
         await conn.OpenAsync(cancellationToken);
         await using var cmd = conn.CreateCommand();
-        cmd.CommandText = "SELECT plugin_id, version, enabled, is_built_in, source_path, registration_status, last_error, installed_at, updated_at FROM gateway_plugins ORDER BY plugin_id";
+        cmd.CommandText =
+            "SELECT plugin_id, version, enabled, is_built_in, source_path, registration_status, last_error, installed_at, updated_at FROM gateway_plugins ORDER BY plugin_id";
         await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
         while (await reader.ReadAsync(cancellationToken))
             result.Add(Map(reader));
         return result;
     }
 
-    public async Task<GatewayPluginEntity?> GetAsync(string pluginId, CancellationToken cancellationToken = default)
+    public async Task<GatewayPluginEntity?> GetAsync(
+        string pluginId,
+        CancellationToken cancellationToken = default
+    )
     {
         await using var conn = await _connections.CreateConnectionAsync(cancellationToken);
         await conn.OpenAsync(cancellationToken);
         await using var cmd = conn.CreateCommand();
-        cmd.CommandText = "SELECT plugin_id, version, enabled, is_built_in, source_path, registration_status, last_error, installed_at, updated_at FROM gateway_plugins WHERE plugin_id = @pluginId";
+        cmd.CommandText =
+            "SELECT plugin_id, version, enabled, is_built_in, source_path, registration_status, last_error, installed_at, updated_at FROM gateway_plugins WHERE plugin_id = @pluginId";
         cmd.Parameters.AddWithValue("@pluginId", pluginId);
         await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
         return await reader.ReadAsync(cancellationToken) ? Map(reader) : null;
     }
 
-    public async Task UpsertAsync(GatewayPluginEntity plugin, CancellationToken cancellationToken = default)
+    public async Task UpsertAsync(
+        GatewayPluginEntity plugin,
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(plugin.PluginId);
         ArgumentException.ThrowIfNullOrWhiteSpace(plugin.Version);
@@ -83,16 +93,25 @@ public sealed class SqliteGatewayPluginRepository : IGatewayPluginRepository
         await cmd.ExecuteNonQueryAsync(cancellationToken);
     }
 
-    private static GatewayPluginEntity Map(SqliteDataReader reader) => new()
-    {
-        PluginId = reader.GetString(0),
-        Version = reader.GetString(1),
-        Enabled = reader.GetInt32(2) != 0,
-        IsBuiltIn = reader.GetInt32(3) != 0,
-        SourcePath = reader.IsDBNull(4) ? null : reader.GetString(4),
-        RegistrationStatus = reader.GetString(5),
-        LastError = reader.IsDBNull(6) ? null : reader.GetString(6),
-        InstalledAt = DateTime.Parse(reader.GetString(7), null, System.Globalization.DateTimeStyles.RoundtripKind),
-        UpdatedAt = DateTime.Parse(reader.GetString(8), null, System.Globalization.DateTimeStyles.RoundtripKind)
-    };
+    private static GatewayPluginEntity Map(SqliteDataReader reader) =>
+        new()
+        {
+            PluginId = reader.GetString(0),
+            Version = reader.GetString(1),
+            Enabled = reader.GetInt32(2) != 0,
+            IsBuiltIn = reader.GetInt32(3) != 0,
+            SourcePath = reader.IsDBNull(4) ? null : reader.GetString(4),
+            RegistrationStatus = reader.GetString(5),
+            LastError = reader.IsDBNull(6) ? null : reader.GetString(6),
+            InstalledAt = DateTime.Parse(
+                reader.GetString(7),
+                null,
+                System.Globalization.DateTimeStyles.RoundtripKind
+            ),
+            UpdatedAt = DateTime.Parse(
+                reader.GetString(8),
+                null,
+                System.Globalization.DateTimeStyles.RoundtripKind
+            ),
+        };
 }

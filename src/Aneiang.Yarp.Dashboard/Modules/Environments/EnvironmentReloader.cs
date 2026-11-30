@@ -32,9 +32,21 @@ internal sealed class PromotionAudit : IPromotionAudit
 
     public PromotionAudit(IConfigChangeAuditLog audit) => _audit = audit;
 
-    public void RecordPromoted(string source, string target, string? clientIp, object before, object after) =>
-        _audit.RecordSuccess("PromoteEnvironment", target, "dashboard-user", clientIp,
-            new { source, configuration = before }, new { source, configuration = after });
+    public void RecordPromoted(
+        string source,
+        string target,
+        string? clientIp,
+        object before,
+        object after
+    ) =>
+        _audit.RecordSuccess(
+            "PromoteEnvironment",
+            target,
+            "dashboard-user",
+            clientIp,
+            new { source, configuration = before },
+            new { source, configuration = after }
+        );
 
     public void RecordRefused(string target, string reason) =>
         _audit.RecordFailure("PromoteEnvironment", target, reason);

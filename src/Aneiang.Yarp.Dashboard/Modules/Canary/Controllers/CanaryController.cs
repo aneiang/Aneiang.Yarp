@@ -28,7 +28,8 @@ public sealed class CanaryController : ControllerBase
         ICanaryRolloutService rollouts,
         IDynamicYarpConfigService config,
         CanaryLedgerStore ledger,
-        Microsoft.Extensions.Options.IOptions<CanaryOptions> options)
+        Microsoft.Extensions.Options.IOptions<CanaryOptions> options
+    )
     {
         _rollouts = rollouts;
         _config = config;
@@ -38,23 +39,25 @@ public sealed class CanaryController : ControllerBase
 
     /// <summary>Every retained rollout, newest first, plus the ledger location.</summary>
     [HttpGet("rollouts")]
-    public IActionResult List()
-        => Ok(new
-        {
-            code = 200,
-            data = new
+    public IActionResult List() =>
+        Ok(
+            new
             {
-                rollouts = _rollouts.GetAll().Select(ToDto).ToList(),
-                ledgerPath = _ledger.Path,
-                defaults = new
+                code = 200,
+                data = new
                 {
-                    observationWindowSeconds = _options.ObservationWindowSeconds,
-                    errorRateThreshold = _options.ErrorRateThreshold,
-                    minSamples = _options.MinSamples,
-                    steps = _options.DefaultSteps
-                }
+                    rollouts = _rollouts.GetAll().Select(ToDto).ToList(),
+                    ledgerPath = _ledger.Path,
+                    defaults = new
+                    {
+                        observationWindowSeconds = _options.ObservationWindowSeconds,
+                        errorRateThreshold = _options.ErrorRateThreshold,
+                        minSamples = _options.MinSamples,
+                        steps = _options.DefaultSteps,
+                    },
+                },
             }
-        });
+        );
 
     /// <summary>One rollout by id.</summary>
     [HttpGet("rollouts/{id}")]
@@ -83,69 +86,118 @@ public sealed class CanaryController : ControllerBase
         var destinations = (cluster.Destinations ?? new Dictionary<string, DestinationConfig>())
             .Select(d =>
             {
-                var tag = d.Value.Metadata is { Count: > 0 } md && md.TryGetValue(_options.TagKey, out var t) ? t : null;
+                var tag =
+                    d.Value.Metadata is { Count: > 0 } md
+                    && md.TryGetValue(_options.TagKey, out var t)
+                        ? t
+                        : null;
                 return new
                 {
                     id = d.Key,
                     address = d.Value.Address,
                     tag,
                     weight = CanaryWeightPlanner.ReadWeight(d.Value, weightKey, defaultWeight),
-                    isCanary = string.Equals(tag, _options.CanaryTag, StringComparison.OrdinalIgnoreCase)
+                    isCanary = string.Equals(
+                        tag,
+                        _options.CanaryTag,
+                        StringComparison.OrdinalIgnoreCase
+                    ),
                 };
             })
             .OrderBy(d => d.id, StringComparer.Ordinal)
             .ToList();
 
-        var active = _rollouts.GetAll().FirstOrDefault(r =>
-            r.IsActive && string.Equals(r.ClusterId, clusterId, StringComparison.OrdinalIgnoreCase));
+        var active = _rollouts
+            .GetAll()
+            .FirstOrDefault(r =>
+                r.IsActive
+                && string.Equals(r.ClusterId, clusterId, StringComparison.OrdinalIgnoreCase)
+            );
 
-        return Ok(new
-        {
-            code = 200,
-            data = new
+        return Ok(
+            new
             {
-                clusterId,
-                loadBalancingPolicy = cluster.LoadBalancingPolicy,
-                weightKey,
-                destinations,
-                activeRolloutId = active?.Id,
-                canStart = destinations.Count > 1 && active is null,
-                blockedReason = active is not null
-                    ? $"Rollout {active.Id} is already running on this cluster"
-                    : destinations.Count <= 1 ? "A canary needs at least two destinations" : null
+                code = 200,
+                data = new
+                {
+                    clusterId,
+                    loadBalancingPolicy = cluster.LoadBalancingPolicy,
+                    weightKey,
+                    destinations,
+                    activeRolloutId = active?.Id,
+                    canStart = destinations.Count > 1 && active is null,
+                    blockedReason = active is not null
+                        ? $"Rollout {active.Id} is already running on this cluster"
+                    : destinations.Count <= 1 ? "A canary needs at least two destinations"
+                    : null,
+                },
             }
-        });
+        );
     }
 
     /// <summary>Starts a rollout.</summary>
     [HttpPost("rollouts")]
-    public async Task<IActionResult> Start([FromBody] CanaryStartRequest request, CancellationToken ct)
+    public async Task<IActionResult> Start(
+        [FromBody] CanaryStartRequest request,
+        CancellationToken ct
+    )
     {
         var result = await _rollouts.StartAsync(request, ResolveOperator(), ct);
         return result.Success
-            ? Ok(new { code = 200, message = result.Message, data = ToDto(result.Rollout!) })
-            : BadRequest(new { code = 400, message = result.Message, data = result.Rollout is null ? null : ToDto(result.Rollout) });
+            ? Ok(
+                new
+                {
+                    code = 200,
+                    message = result.Message,
+                    data = ToDto(result.Rollout!),
+                }
+            )
+            : BadRequest(
+                new
+                {
+                    code = 400,
+                    message = result.Message,
+                    data = result.Rollout is null ? null : ToDto(result.Rollout),
+                }
+            );
     }
 
     /// <summary>Forces the next step without waiting for the gate.</summary>
     [HttpPost("rollouts/{id}/promote")]
-    public async Task<IActionResult> Promote(string id, CancellationToken ct)
-        => ToActionResult(await _rollouts.PromoteAsync(id, ResolveOperator(), ct));
+    public async Task<IActionResult> Promote(string id, CancellationToken ct) =>
+        ToActionResult(await _rollouts.PromoteAsync(id, ResolveOperator(), ct));
 
     /// <summary>Re-opens a paused rollout's window.</summary>
     [HttpPost("rollouts/{id}/resume")]
-    public async Task<IActionResult> Resume(string id, CancellationToken ct)
-        => ToActionResult(await _rollouts.ResumeAsync(id, ResolveOperator(), ct));
+    public async Task<IActionResult> Resume(string id, CancellationToken ct) =>
+        ToActionResult(await _rollouts.ResumeAsync(id, ResolveOperator(), ct));
 
     /// <summary>Stops the rollout and restores the previous weights.</summary>
     [HttpPost("rollouts/{id}/abort")]
-    public async Task<IActionResult> Abort(string id, [FromBody] CanaryAbortRequest? body, CancellationToken ct)
-        => ToActionResult(await _rollouts.AbortAsync(id, body?.Reason, ResolveOperator(), ct));
+    public async Task<IActionResult> Abort(
+        string id,
+        [FromBody] CanaryAbortRequest? body,
+        CancellationToken ct
+    ) => ToActionResult(await _rollouts.AbortAsync(id, body?.Reason, ResolveOperator(), ct));
 
-    private IActionResult ToActionResult(CanaryOperationResult result)
-        => result.Success
-            ? Ok(new { code = 200, message = result.Message, data = result.Rollout is null ? null : ToDto(result.Rollout) })
-            : BadRequest(new { code = 400, message = result.Message, data = result.Rollout is null ? null : ToDto(result.Rollout) });
+    private IActionResult ToActionResult(CanaryOperationResult result) =>
+        result.Success
+            ? Ok(
+                new
+                {
+                    code = 200,
+                    message = result.Message,
+                    data = result.Rollout is null ? null : ToDto(result.Rollout),
+                }
+            )
+            : BadRequest(
+                new
+                {
+                    code = 400,
+                    message = result.Message,
+                    data = result.Rollout is null ? null : ToDto(result.Rollout),
+                }
+            );
 
     private string ResolveOperator()
     {
@@ -166,13 +218,20 @@ public sealed class CanaryController : ControllerBase
     /// </summary>
     private object ToDto(CanaryRollout rollout)
     {
-        var secondsRemaining = rollout.Phase == CanaryPhase.Observing
-            ? Math.Max(0, (int)Math.Ceiling((rollout.StepDeadline - DateTimeOffset.UtcNow).TotalSeconds))
-            : 0;
+        var secondsRemaining =
+            rollout.Phase == CanaryPhase.Observing
+                ? Math.Max(
+                    0,
+                    (int)Math.Ceiling((rollout.StepDeadline - DateTimeOffset.UtcNow).TotalSeconds)
+                )
+                : 0;
 
         // The live window is what the operator actually wants to see: the closed-window history
         // only catches up once every observation window, which is too slow to watch a rollout by.
-        var live = rollout.Phase == CanaryPhase.Observing ? _rollouts.GetLiveObservation(rollout.Id) : null;
+        var live =
+            rollout.Phase == CanaryPhase.Observing
+                ? _rollouts.GetLiveObservation(rollout.Id)
+                : null;
 
         return new
         {
@@ -201,34 +260,38 @@ public sealed class CanaryController : ControllerBase
             endedAt = rollout.EndedAt,
             isActive = rollout.IsActive,
             lastVerdict = rollout.LastVerdict?.ToString(),
-            live = live is null ? null : new
-            {
-                canaryRequests = live.Value.CanaryRequests,
-                canaryFailures = live.Value.CanaryFailures,
-                baselineRequests = live.Value.BaselineRequests,
-                baselineFailures = live.Value.BaselineFailures,
-                canaryErrorRate = live.Value.CanaryErrorRate,
-                baselineErrorRate = live.Value.BaselineErrorRate,
-                expectBaselineTraffic = live.Value.ExpectBaselineTraffic
-            },
+            live = live is null
+                ? null
+                : new
+                {
+                    canaryRequests = live.Value.CanaryRequests,
+                    canaryFailures = live.Value.CanaryFailures,
+                    baselineRequests = live.Value.BaselineRequests,
+                    baselineFailures = live.Value.BaselineFailures,
+                    canaryErrorRate = live.Value.CanaryErrorRate,
+                    baselineErrorRate = live.Value.BaselineErrorRate,
+                    expectBaselineTraffic = live.Value.ExpectBaselineTraffic,
+                },
             lastCode = rollout.LastCode,
             lastReason = rollout.LastReason,
-            history = rollout.History.Select(h => new
-            {
-                stepIndex = h.StepIndex,
-                canaryPercent = h.CanaryPercent,
-                observedSeconds = h.ObservedSeconds,
-                canaryRequests = h.CanaryRequests,
-                canaryFailures = h.CanaryFailures,
-                baselineRequests = h.BaselineRequests,
-                baselineFailures = h.BaselineFailures,
-                canaryErrorRate = h.CanaryErrorRate,
-                baselineErrorRate = h.BaselineErrorRate,
-                verdict = h.Verdict.ToString(),
-                code = h.Code,
-                reason = h.Reason,
-                closedAt = h.ClosedAt
-            }).ToList()
+            history = rollout
+                .History.Select(h => new
+                {
+                    stepIndex = h.StepIndex,
+                    canaryPercent = h.CanaryPercent,
+                    observedSeconds = h.ObservedSeconds,
+                    canaryRequests = h.CanaryRequests,
+                    canaryFailures = h.CanaryFailures,
+                    baselineRequests = h.BaselineRequests,
+                    baselineFailures = h.BaselineFailures,
+                    canaryErrorRate = h.CanaryErrorRate,
+                    baselineErrorRate = h.BaselineErrorRate,
+                    verdict = h.Verdict.ToString(),
+                    code = h.Code,
+                    reason = h.Reason,
+                    closedAt = h.ClosedAt,
+                })
+                .ToList(),
         };
     }
 }

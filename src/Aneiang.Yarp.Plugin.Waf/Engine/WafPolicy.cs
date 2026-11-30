@@ -48,21 +48,40 @@ public sealed class WafPreamble
     {
         if (IpCheck && !string.IsNullOrEmpty(view.ClientIp))
         {
-            if (IpWhitelist.Length > 0 && !IpWhitelist.Any(pattern => IpMatcher.Matches(pattern, view.ClientIp)))
-                return new WafPreambleResult(true, "IpBlocked", $"{view.ClientIp} not in whitelist");
+            if (
+                IpWhitelist.Length > 0
+                && !IpWhitelist.Any(pattern => IpMatcher.Matches(pattern, view.ClientIp))
+            )
+                return new WafPreambleResult(
+                    true,
+                    "IpBlocked",
+                    $"{view.ClientIp} not in whitelist"
+                );
 
-            if (IpBlacklist.Length > 0 && IpBlacklist.Any(pattern => IpMatcher.Matches(pattern, view.ClientIp)))
+            if (
+                IpBlacklist.Length > 0
+                && IpBlacklist.Any(pattern => IpMatcher.Matches(pattern, view.ClientIp))
+            )
                 return new WafPreambleResult(true, "IpBlocked", $"{view.ClientIp} in blacklist");
         }
 
-        if (!SizeValidation) return WafPreambleResult.Passed;
+        if (!SizeValidation)
+            return WafPreambleResult.Passed;
 
         if (view.BodySize > MaxRequestBodySize)
-            return new WafPreambleResult(true, "RequestSizeBlocked", $"body {view.BodySize} > {MaxRequestBodySize}");
+            return new WafPreambleResult(
+                true,
+                "RequestSizeBlocked",
+                $"body {view.BodySize} > {MaxRequestBodySize}"
+            );
 
         var headers = view.Context.Request.Headers;
         if (headers.Count > MaxHeaderCount)
-            return new WafPreambleResult(true, "MalformedHeadersBlocked", $"{headers.Count} headers > {MaxHeaderCount}");
+            return new WafPreambleResult(
+                true,
+                "MalformedHeadersBlocked",
+                $"{headers.Count} headers > {MaxHeaderCount}"
+            );
 
         foreach (var header in headers)
         {
@@ -71,12 +90,20 @@ public sealed class WafPreamble
             foreach (var value in header.Value)
             {
                 if (value is { Length: > 0 } && value.Length > MaxHeaderSize)
-                    return new WafPreambleResult(true, "MalformedHeadersBlocked", $"{header.Key} value {value.Length} > {MaxHeaderSize}");
+                    return new WafPreambleResult(
+                        true,
+                        "MalformedHeadersBlocked",
+                        $"{header.Key} value {value.Length} > {MaxHeaderSize}"
+                    );
             }
         }
 
         if ((view.DecodedPath.Length > MaxUrlLength))
-            return new WafPreambleResult(true, "UriTooLongBlocked", $"path {view.DecodedPath.Length} > {MaxUrlLength}");
+            return new WafPreambleResult(
+                true,
+                "UriTooLongBlocked",
+                $"path {view.DecodedPath.Length} > {MaxUrlLength}"
+            );
 
         return WafPreambleResult.Passed;
     }
@@ -105,8 +132,8 @@ public sealed class WafCompiledRule
 
     /// <summary>True when evaluating this rule needs the request body, so the middleware knows whether to read it.</summary>
     public bool RequiresBody =>
-        Builtin is WafBuiltin.SqlInjection or WafBuiltin.Xss ||
-        Conditions.Any(condition => condition.Source is WafSource.Body or WafSource.BodySize);
+        Builtin is WafBuiltin.SqlInjection or WafBuiltin.Xss
+        || Conditions.Any(condition => condition.Source is WafSource.Body or WafSource.BodySize);
 
     /// <summary>
     /// Conditions scope the detector: both must agree. With no built-in detector the conditions
@@ -134,7 +161,7 @@ public sealed class WafCompiledRule
             WafBuiltin.SqlInjection => WafDetectors.ScanSqlInjection(view),
             WafBuiltin.Xss => WafDetectors.ScanXss(view),
             WafBuiltin.PathTraversal => WafDetectors.ScanPathTraversal(view),
-            _ => WafDetection.None
+            _ => WafDetection.None,
         };
 
         eventType = detection.EventType ?? "";
@@ -144,7 +171,8 @@ public sealed class WafCompiledRule
 
     private bool ConditionsSatisfied(WafRequestView view)
     {
-        if (Conditions.Count == 0) return true;
+        if (Conditions.Count == 0)
+            return true;
         return MatchAll
             ? Conditions.All(condition => condition.Matches(view))
             : Conditions.Any(condition => condition.Matches(view));
@@ -164,7 +192,8 @@ public sealed class WafCompiledCondition
     public bool Matches(WafRequestView view)
     {
         var actual = Read(view);
-        if (actual is null) return false;
+        if (actual is null)
+            return false;
 
         var comparison = IgnoreCase ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
@@ -182,10 +211,24 @@ public sealed class WafCompiledCondition
                 return IpMatcher.Matches(Value, actual);
             case WafOperator.GreaterThan:
             case WafOperator.LessThan:
-                if (!double.TryParse(actual, NumberStyles.Float, CultureInfo.InvariantCulture, out var actualNumber) ||
-                    !double.TryParse(Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var expected))
+                if (
+                    !double.TryParse(
+                        actual,
+                        NumberStyles.Float,
+                        CultureInfo.InvariantCulture,
+                        out var actualNumber
+                    )
+                    || !double.TryParse(
+                        Value,
+                        NumberStyles.Float,
+                        CultureInfo.InvariantCulture,
+                        out var expected
+                    )
+                )
                     return false;
-                return Operator == WafOperator.GreaterThan ? actualNumber > expected : actualNumber < expected;
+                return Operator == WafOperator.GreaterThan
+                    ? actualNumber > expected
+                    : actualNumber < expected;
             case WafOperator.Regex:
                 return MatchesRegex(actual);
             default:
@@ -200,7 +243,8 @@ public sealed class WafCompiledCondition
     /// </summary>
     private bool MatchesRegex(string actual)
     {
-        if (Pattern is null) return false;
+        if (Pattern is null)
+            return false;
         try
         {
             return Pattern.IsMatch(actual);
@@ -212,18 +256,19 @@ public sealed class WafCompiledCondition
     }
 
     /// <summary>Returns <c>null</c> when the source cannot be read, which never satisfies a condition.</summary>
-    private string? Read(WafRequestView view) => Source switch
-    {
-        WafSource.Method => view.Method,
-        WafSource.Path => view.DecodedPath,
-        WafSource.Query => view.DecodedQuery,
-        WafSource.Body => view.BodyText,
-        WafSource.Header => string.IsNullOrEmpty(Name) ? null : view.Header(Name),
-        WafSource.Cookie => string.IsNullOrEmpty(Name) ? null : view.Cookie(Name),
-        WafSource.UserAgent => view.Header("User-Agent"),
-        WafSource.Ip => view.ClientIp,
-        WafSource.ContentType => view.ContentType ?? "",
-        WafSource.BodySize => view.BodySize.ToString(CultureInfo.InvariantCulture),
-        _ => null
-    };
+    private string? Read(WafRequestView view) =>
+        Source switch
+        {
+            WafSource.Method => view.Method,
+            WafSource.Path => view.DecodedPath,
+            WafSource.Query => view.DecodedQuery,
+            WafSource.Body => view.BodyText,
+            WafSource.Header => string.IsNullOrEmpty(Name) ? null : view.Header(Name),
+            WafSource.Cookie => string.IsNullOrEmpty(Name) ? null : view.Cookie(Name),
+            WafSource.UserAgent => view.Header("User-Agent"),
+            WafSource.Ip => view.ClientIp,
+            WafSource.ContentType => view.ContentType ?? "",
+            WafSource.BodySize => view.BodySize.ToString(CultureInfo.InvariantCulture),
+            _ => null,
+        };
 }

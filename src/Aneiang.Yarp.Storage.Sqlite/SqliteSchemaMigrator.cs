@@ -43,7 +43,9 @@ public sealed class SqliteSchemaMigrator : IHostedService
     /// Maps legacy (pre-refactor) migration IDs to the new migration version IDs
     /// so that existing databases don't re-run already-applied migrations.
     /// </summary>
-    private static readonly Dictionary<string, string> LegacyIdMap = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly Dictionary<string, string> LegacyIdMap = new(
+        StringComparer.OrdinalIgnoreCase
+    )
     {
         ["20260618_001_enterprise_identity_and_history_schema"] = "001_core_tables",
         ["20260619_001_storage_schema_centralization"] = "002_policy_audit_tables",
@@ -54,14 +56,17 @@ public sealed class SqliteSchemaMigrator : IHostedService
         ["20260707_003_proxy_logs_meta_ensure_all_columns"] = "004_uid_snapshot_columns",
     };
 
-    public SqliteSchemaMigrator(SqliteConnectionFactory connections, ILogger<SqliteSchemaMigrator> logger)
+    public SqliteSchemaMigrator(
+        SqliteConnectionFactory connections,
+        ILogger<SqliteSchemaMigrator> logger
+    )
     {
         _connections = connections;
         _logger = logger;
     }
 
-    public async Task StartAsync(CancellationToken cancellationToken)
-        => await RunMigrationAsync(cancellationToken);
+    public async Task StartAsync(CancellationToken cancellationToken) =>
+        await RunMigrationAsync(cancellationToken);
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
@@ -90,34 +95,61 @@ public sealed class SqliteSchemaMigrator : IHostedService
                 continue;
 
             // Migration006 (data backfill) is time-boxed to 30s
-            using var backfillCts = migration is Migration006_DataBackfill
-                ? CancellationTokenSource.CreateLinkedTokenSource(cancellationToken)
-                : null;
+            using var backfillCts =
+                migration is Migration006_DataBackfill
+                    ? CancellationTokenSource.CreateLinkedTokenSource(cancellationToken)
+                    : null;
             backfillCts?.CancelAfter(TimeSpan.FromSeconds(30));
             var ct = backfillCts?.Token ?? cancellationToken;
 
-            _logger.LogInformation("SQLite migration running: {MigrationId} — {Description}",
-                migration.Id, migration.Description);
+            _logger.LogInformation(
+                "SQLite migration running: {MigrationId} — {Description}",
+                migration.Id,
+                migration.Description
+            );
 
-            await using var transaction = (SqliteTransaction)await conn.BeginTransactionAsync(cancellationToken);
+            await using var transaction = (SqliteTransaction)
+                await conn.BeginTransactionAsync(cancellationToken);
             try
             {
                 await migration.UpAsync(conn, transaction, ct);
-                await MarkMigrationAppliedAsync(conn, transaction, migration.Id, migration.Description, cancellationToken);
+                await MarkMigrationAppliedAsync(
+                    conn,
+                    transaction,
+                    migration.Id,
+                    migration.Description,
+                    cancellationToken
+                );
                 await transaction.CommitAsync(cancellationToken);
                 _logger.LogInformation("SQLite migration completed: {MigrationId}", migration.Id);
             }
             catch (OperationCanceledException) when (migration is Migration006_DataBackfill)
             {
                 // Backfill time-out is non-fatal — commit what was done so far
-                try { await transaction.CommitAsync(CancellationToken.None); } catch { }
-                _logger.LogWarning("SQLite data backfill exceeded 30s time limit; remaining rows will be backfilled on next startup");
+                try
+                {
+                    await transaction.CommitAsync(CancellationToken.None);
+                }
+                catch { }
+                _logger.LogWarning(
+                    "SQLite data backfill exceeded 30s time limit; remaining rows will be backfilled on next startup"
+                );
             }
             catch (Exception ex)
             {
-                try { await transaction.RollbackAsync(CancellationToken.None); }
-                catch (Exception rbEx) { _logger.LogWarning(rbEx, "Failed to roll back migration transaction"); }
-                _logger.LogError(ex, "SQLite migration failed and was rolled back: {MigrationId}", migration.Id);
+                try
+                {
+                    await transaction.RollbackAsync(CancellationToken.None);
+                }
+                catch (Exception rbEx)
+                {
+                    _logger.LogWarning(rbEx, "Failed to roll back migration transaction");
+                }
+                _logger.LogError(
+                    ex,
+                    "SQLite migration failed and was rolled back: {MigrationId}",
+                    migration.Id
+                );
                 throw;
             }
         }
@@ -140,7 +172,11 @@ public sealed class SqliteSchemaMigrator : IHostedService
         await cmd.ExecuteNonQueryAsync(ct);
     }
 
-    private static async Task<bool> IsMigrationAppliedAsync(SqliteConnection conn, string migrationId, CancellationToken ct)
+    private static async Task<bool> IsMigrationAppliedAsync(
+        SqliteConnection conn,
+        string migrationId,
+        CancellationToken ct
+    )
     {
         await using var cmd = conn.CreateCommand();
         cmd.CommandTimeout = 30;
@@ -150,8 +186,12 @@ public sealed class SqliteSchemaMigrator : IHostedService
     }
 
     private static async Task MarkMigrationAppliedAsync(
-        SqliteConnection conn, SqliteTransaction transaction,
-        string migrationId, string description, CancellationToken ct)
+        SqliteConnection conn,
+        SqliteTransaction transaction,
+        string migrationId,
+        string description,
+        CancellationToken ct
+    )
     {
         await using var cmd = conn.CreateCommand();
         cmd.Transaction = transaction;
@@ -203,7 +243,11 @@ public sealed class SqliteSchemaMigrator : IHostedService
         }
     }
 
-    private static async Task ExecutePragmaAsync(SqliteConnection conn, string sql, CancellationToken ct)
+    private static async Task ExecutePragmaAsync(
+        SqliteConnection conn,
+        string sql,
+        CancellationToken ct
+    )
     {
         await using var cmd = conn.CreateCommand();
         cmd.CommandTimeout = 30;

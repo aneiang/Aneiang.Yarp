@@ -7,19 +7,22 @@ namespace Aneiang.Yarp.Plugin.ProxyLog.Models;
 /// <summary>
 /// Lightweight header list — replaces Dictionary&lt;string, string&gt; to eliminate
 /// Dictionary hash table overhead (buckets + entries arrays).
-/// 
+///
 /// For 5-10 headers, a List of KeyValuePair saves ~200-400 bytes per instance:
 /// - Dictionary: int[] buckets (prime-sized) + Entry[] entries (~40 bytes each)
 /// - List: just a flat array of KeyValuePair (16 bytes each = 2 string refs)
-/// 
+///
 /// Serialized as JSON object {"key":"value"} for frontend compatibility
 /// via HeaderListJsonConverter — no frontend changes required.
 /// </summary>
 [JsonConverter(typeof(HeaderListJsonConverter))]
 public sealed class HeaderList : List<KeyValuePair<string, string>>
 {
-    public HeaderList() : base() { }
-    public HeaderList(int capacity) : base(capacity) { }
+    public HeaderList()
+        : base() { }
+
+    public HeaderList(int capacity)
+        : base(capacity) { }
 
     /// <summary>Add a header key-value pair.</summary>
     public void Add(string key, string value) => Add(new KeyValuePair<string, string>(key, value));
@@ -43,7 +46,11 @@ public sealed class HeaderList : List<KeyValuePair<string, string>>
 /// </summary>
 public sealed class HeaderListJsonConverter : JsonConverter<HeaderList?>
 {
-    public override HeaderList? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    public override HeaderList? Read(
+        ref Utf8JsonReader reader,
+        Type typeToConvert,
+        JsonSerializerOptions options
+    )
     {
         if (reader.TokenType == JsonTokenType.Null)
             return null;
@@ -61,7 +68,11 @@ public sealed class HeaderListJsonConverter : JsonConverter<HeaderList?>
         return list;
     }
 
-    public override void Write(Utf8JsonWriter writer, HeaderList? value, JsonSerializerOptions options)
+    public override void Write(
+        Utf8JsonWriter writer,
+        HeaderList? value,
+        JsonSerializerOptions options
+    )
     {
         if (value == null)
         {

@@ -49,7 +49,8 @@ public sealed record PromotionResult(
     int Routes,
     int Clusters,
     bool Published,
-    EnvironmentDiff Diff);
+    EnvironmentDiff Diff
+);
 
 /// <summary>
 /// What a promotion needs from the running gateway: make the target environment the one the process
@@ -68,7 +69,13 @@ public interface IEnvironmentReloader
 /// <summary>Audit seam for promotions, kept to the two facts worth recording.</summary>
 public interface IPromotionAudit
 {
-    void RecordPromoted(string source, string target, string? clientIp, object before, object after);
+    void RecordPromoted(
+        string source,
+        string target,
+        string? clientIp,
+        object before,
+        object after
+    );
 
     void RecordRefused(string target, string reason);
 }
@@ -117,7 +124,8 @@ public sealed class EnvironmentPromotionService
         GatewayEnvironmentRegistry registry,
         EnvironmentDiffService diffService,
         IPromotionAudit audit,
-        ILogger<EnvironmentPromotionService> logger)
+        ILogger<EnvironmentPromotionService> logger
+    )
     {
         _store = store;
         _reloader = reloader;
@@ -128,14 +136,21 @@ public sealed class EnvironmentPromotionService
     }
 
     /// <summary>Computes the diff without creating a token — the read-only view.</summary>
-    public async Task<EnvironmentDiff> DiffAsync(string? source, string? target, CancellationToken ct = default)
+    public async Task<EnvironmentDiff> DiffAsync(
+        string? source,
+        string? target,
+        CancellationToken ct = default
+    )
     {
         var (from, to) = Resolve(source, target);
         return await BuildDiffAsync(from, to, ct);
     }
 
     /// <summary>Validates and issues a single-use approval token bound to the diff that was shown.</summary>
-    public async Task<PreparedPromotion> PrepareAsync(PreparePromotionRequest request, CancellationToken ct = default)
+    public async Task<PreparedPromotion> PrepareAsync(
+        PreparePromotionRequest request,
+        CancellationToken ct = default
+    )
     {
         var (from, to) = Resolve(request.Source, request.Target);
 
@@ -143,7 +158,10 @@ public sealed class EnvironmentPromotionService
         var targetConfig = await _store.ReadAsync(to, ct);
 
         var diff = _diffService.Compare(from, sourceConfig, to, targetConfig);
-        var problems = EnvironmentCandidateValidator.Validate(sourceConfig, request.AllowEmptySource);
+        var problems = EnvironmentCandidateValidator.Validate(
+            sourceConfig,
+            request.AllowEmptySource
+        );
 
         if (diff.Identical && problems.Count == 0)
             problems = ["The target already matches the source; there is nothing to promote."];
@@ -158,7 +176,7 @@ public sealed class EnvironmentPromotionService
             Source = from,
             Target = to,
             Fingerprint = ConfigFingerprint.Of(sourceConfig, targetConfig),
-            ExpiresAt = expiresAt
+            ExpiresAt = expiresAt,
         };
 
         return new PreparedPromotion
@@ -168,7 +186,11 @@ public sealed class EnvironmentPromotionService
             Diff = diff,
             Problems = problems,
             CanApply = problems.Count == 0,
-            TargetIsRuntime = string.Equals(to, _registry.RuntimeEnvironment, StringComparison.OrdinalIgnoreCase)
+            TargetIsRuntime = string.Equals(
+                to,
+                _registry.RuntimeEnvironment,
+                StringComparison.OrdinalIgnoreCase
+            ),
         };
     }
 
@@ -176,10 +198,17 @@ public sealed class EnvironmentPromotionService
     /// Applies a prepared promotion. The token is consumed even when the apply is refused, so a
     /// stale approval cannot be retried against a config that has since changed.
     /// </summary>
-    public async Task<PromotionResult> ApplyAsync(string token, string? clientIp, CancellationToken ct = default)
+    public async Task<PromotionResult> ApplyAsync(
+        string token,
+        string? clientIp,
+        CancellationToken ct = default
+    )
     {
         if (string.IsNullOrWhiteSpace(token) || !_pending.TryRemove(token, out var pending))
-            throw new PromotionException("Unknown or already used approval token. Prepare the promotion again.", 409);
+            throw new PromotionException(
+                "Unknown or already used approval token. Prepare the promotion again.",
+                409
+            );
 
         if (pending.ExpiresAt <= DateTimeOffset.UtcNow)
             throw new PromotionException("The approval expired. Prepare the promotion again.", 409);
@@ -190,17 +219,30 @@ public sealed class EnvironmentPromotionService
 
         // The operator approved this exact diff. Anything else — a route edited in staging, a
         // cluster changed in prod by someone else — has to be looked at again.
-        if (!string.Equals(ConfigFingerprint.Of(sourceConfig, targetConfig), pending.Fingerprint, StringComparison.Ordinal))
+        if (
+            !string.Equals(
+                ConfigFingerprint.Of(sourceConfig, targetConfig),
+                pending.Fingerprint,
+                StringComparison.Ordinal
+            )
+        )
         {
-            _audit.RecordRefused(pending.Target,
-                $"The configuration changed after approval ({pending.Source} → {pending.Target}).");
+            _audit.RecordRefused(
+                pending.Target,
+                $"The configuration changed after approval ({pending.Source} → {pending.Target})."
+            );
             throw new PromotionException(
-                "The configuration changed after it was approved. Prepare the promotion again to see the current diff.", 409);
+                "The configuration changed after it was approved. Prepare the promotion again to see the current diff.",
+                409
+            );
         }
 
         // Re-validate rather than trusting the prepared result: this is the last gate before a
         // write that can take the target environment down.
-        var problems = EnvironmentCandidateValidator.Validate(sourceConfig, allowEmptySource: false);
+        var problems = EnvironmentCandidateValidator.Validate(
+            sourceConfig,
+            allowEmptySource: false
+        );
         if (problems.Count > 0)
         {
             _audit.RecordRefused(pending.Target, "Promotion refused: " + problems[0]);
@@ -219,11 +261,17 @@ public sealed class EnvironmentPromotionService
             pending.Target,
             clientIp,
             new { routes = targetConfig.Routes.Count, clusters = targetConfig.Clusters.Count },
-            new { routes = sourceConfig.Routes.Count, clusters = sourceConfig.Clusters.Count });
+            new { routes = sourceConfig.Routes.Count, clusters = sourceConfig.Clusters.Count }
+        );
 
         _logger.LogInformation(
             "Promoted '{Source}' → '{Target}': {Routes} route(s), {Clusters} cluster(s), published={Published}",
-            pending.Source, pending.Target, sourceConfig.Routes.Count, sourceConfig.Clusters.Count, published);
+            pending.Source,
+            pending.Target,
+            sourceConfig.Routes.Count,
+            sourceConfig.Clusters.Count,
+            published
+        );
 
         return new PromotionResult(
             pending.Source,
@@ -231,7 +279,8 @@ public sealed class EnvironmentPromotionService
             sourceConfig.Routes.Count,
             sourceConfig.Clusters.Count,
             published,
-            diff);
+            diff
+        );
     }
 
     #region Internals
@@ -243,10 +292,14 @@ public sealed class EnvironmentPromotionService
 
         var names = _registry.Environments.Select(e => e.Name).ToArray();
         if (!names.Contains(from, StringComparer.OrdinalIgnoreCase))
-            throw new PromotionException($"Unknown source environment '{from}'. Available: {string.Join(", ", names)}.");
+            throw new PromotionException(
+                $"Unknown source environment '{from}'. Available: {string.Join(", ", names)}."
+            );
 
         if (!names.Contains(to, StringComparer.OrdinalIgnoreCase))
-            throw new PromotionException($"Unknown target environment '{to}'. Available: {string.Join(", ", names)}.");
+            throw new PromotionException(
+                $"Unknown target environment '{to}'. Available: {string.Join(", ", names)}."
+            );
 
         if (string.Equals(from, to, StringComparison.OrdinalIgnoreCase))
             throw new PromotionException("Source and target are the same environment.");
@@ -266,7 +319,8 @@ public sealed class EnvironmentPromotionService
         var now = DateTimeOffset.UtcNow;
         foreach (var pair in _pending)
         {
-            if (pair.Value.ExpiresAt <= now) _pending.TryRemove(pair.Key, out _);
+            if (pair.Value.ExpiresAt <= now)
+                _pending.TryRemove(pair.Key, out _);
         }
     }
 

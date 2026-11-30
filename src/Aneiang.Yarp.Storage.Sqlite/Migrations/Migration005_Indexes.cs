@@ -10,8 +10,15 @@ internal sealed class Migration005_Indexes : ISchemaMigration
     public string Id => "005_indexes";
     public string Description => "Create all performance indexes";
 
-    public Task UpAsync(SqliteConnection conn, SqliteTransaction transaction, CancellationToken ct)
-        => ExecuteAsync(conn, transaction, """
+    public Task UpAsync(
+        SqliteConnection conn,
+        SqliteTransaction transaction,
+        CancellationToken ct
+    ) =>
+        ExecuteAsync(
+            conn,
+            transaction,
+            """
             CREATE INDEX IF NOT EXISTS ix_routes_cluster ON yarp_routes(cluster_id);
             CREATE INDEX IF NOT EXISTS ix_destinations_cluster ON yarp_destinations(cluster_id);
             CREATE INDEX IF NOT EXISTS ix_audit_timestamp ON config_audit_logs(timestamp DESC);
@@ -37,5 +44,7 @@ internal sealed class Migration005_Indexes : ISchemaMigration
             CREATE INDEX IF NOT EXISTS ix_waf_events_time ON waf_events_meta(Timestamp);
             CREATE INDEX IF NOT EXISTS ix_waf_events_type ON waf_events_meta(EventType);
             CREATE INDEX IF NOT EXISTS ix_waf_events_client ON waf_events_meta(ClientIp);
-            """, ct);
+            """,
+            ct
+        );
 }

@@ -16,7 +16,8 @@ public static class DeploymentCli
     public static WebApplicationBuilder ConfigureDeploymentCli(this WebApplicationBuilder builder)
     {
         var args = Environment.GetCommandLineArgs();
-        if (args.Length == 0) return builder;
+        if (args.Length == 0)
+            return builder;
 
         var parsed = ParseArgs(args);
 
@@ -41,12 +42,12 @@ public static class DeploymentCli
         {
             string? key = args[i] switch
             {
-                "--deployment"    => "deployment",
-                "--proxy-url"     => "proxy-url",
+                "--deployment" => "deployment",
+                "--proxy-url" => "proxy-url",
                 "--dashboard-url" => "dashboard-url",
-                "--admin-url"     => "admin-url",
-                "--health-url"    => "health-url",
-                _ => null
+                "--admin-url" => "admin-url",
+                "--health-url" => "health-url",
+                _ => null,
             };
             if (key != null && i + 1 < args.Length)
             {

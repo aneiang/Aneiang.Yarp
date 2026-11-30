@@ -162,18 +162,21 @@ public class MetricAlertServiceTests
     {
         var ctx = Create();
         ctx.Circuits.Add(OpenCircuit("c1", "d1"));
-        await ctx.Service.SaveRuleAsync(new MetricAlertRule
-        {
-            Name = "breaker open",
-            Kind = MetricAlertKind.CircuitOpen,
-            ScopeKind = AlertScopeKind.Cluster,
-            Scope = "c1",
-            Threshold = 1,
-            WindowSeconds = 60,
-            ForSeconds = 0,
-            MinSamples = 1,
-            Severity = AlertSeverity.Critical
-        }, "test");
+        await ctx.Service.SaveRuleAsync(
+            new MetricAlertRule
+            {
+                Name = "breaker open",
+                Kind = MetricAlertKind.CircuitOpen,
+                ScopeKind = AlertScopeKind.Cluster,
+                Scope = "c1",
+                Threshold = 1,
+                WindowSeconds = 60,
+                ForSeconds = 0,
+                MinSamples = 1,
+                Severity = AlertSeverity.Critical,
+            },
+            "test"
+        );
 
         await ctx.Service.EvaluateAsync();
 
@@ -223,8 +226,10 @@ public class MetricAlertServiceTests
             await ctx.Service.EvaluateAsync();
         }
 
-        Assert.True(ctx.Alerts.Sent.Count >= 3,
-            $"expected at least three notifications over 22 minutes, got {ctx.Alerts.Sent.Count}");
+        Assert.True(
+            ctx.Alerts.Sent.Count >= 3,
+            $"expected at least three notifications over 22 minutes, got {ctx.Alerts.Sent.Count}"
+        );
     }
 
     [Fact]
@@ -287,8 +292,15 @@ public class MetricAlertServiceTests
         await ctx.BreachAsync();
 
         await ctx.Service.SaveRuleAsync(
-            rule with { Id = saved.Rule!.Id, Kind = MetricAlertKind.LatencyP99, Threshold = 1, MinSamples = 20 },
-            "test");
+            rule with
+            {
+                Id = saved.Rule!.Id,
+                Kind = MetricAlertKind.LatencyP99,
+                Threshold = 1,
+                MinSamples = 20,
+            },
+            "test"
+        );
 
         var incident = Assert.Single(ctx.Service.GetIncidents());
         Assert.Equal(AlertIncidentState.Resolved, incident.State);
@@ -300,7 +312,13 @@ public class MetricAlertServiceTests
     {
         var ctx = Create();
 
-        var result = await ctx.Service.SaveRuleAsync(ErrorRateRule() with { Threshold = 5 }, "test");
+        var result = await ctx.Service.SaveRuleAsync(
+            ErrorRateRule() with
+            {
+                Threshold = 5,
+            },
+            "test"
+        );
 
         Assert.False(result.Success);
         Assert.Contains("ratio", result.Message);
@@ -346,28 +364,31 @@ public class MetricAlertServiceTests
     private static MetricAlertRule ErrorRateRule(
         int forSeconds = 0,
         int renotifyMinutes = 0,
-        AlertSeverity severity = AlertSeverity.Warning) => new()
-    {
-        Name = "API 5xx",
-        Kind = MetricAlertKind.ErrorRate,
-        ScopeKind = AlertScopeKind.Cluster,
-        Scope = "c1",
-        Threshold = 0.05,
-        WindowSeconds = 60,
-        ForSeconds = forSeconds,
-        MinSamples = 20,
-        Severity = severity,
-        RenotifyMinutes = renotifyMinutes
-    };
+        AlertSeverity severity = AlertSeverity.Warning
+    ) =>
+        new()
+        {
+            Name = "API 5xx",
+            Kind = MetricAlertKind.ErrorRate,
+            ScopeKind = AlertScopeKind.Cluster,
+            Scope = "c1",
+            Threshold = 0.05,
+            WindowSeconds = 60,
+            ForSeconds = forSeconds,
+            MinSamples = 20,
+            Severity = severity,
+            RenotifyMinutes = renotifyMinutes,
+        };
 
-    private static CircuitState OpenCircuit(string cluster, string destination) => new()
-    {
-        ClusterKeySnapshot = cluster,
-        ClusterUid = "uid-" + cluster,
-        DestinationKeySnapshot = destination,
-        Status = CircuitStatus.Open,
-        OpenedAt = DateTime.Now
-    };
+    private static CircuitState OpenCircuit(string cluster, string destination) =>
+        new()
+        {
+            ClusterKeySnapshot = cluster,
+            ClusterUid = "uid-" + cluster,
+            DestinationKeySnapshot = destination,
+            Status = CircuitStatus.Open,
+            OpenedAt = DateTime.Now,
+        };
 
     private sealed class Context
     {
@@ -412,7 +433,8 @@ public class MetricAlertServiceTests
                 Alerts,
                 Options.Create(new MetricAlertOptions()),
                 NullLogger<MetricAlertService>.Instance,
-                Clock);
+                Clock
+            );
             return service;
         }
     }
@@ -420,13 +442,15 @@ public class MetricAlertServiceTests
     private static Context Create()
     {
         var temp = Path.Combine(Path.GetTempPath(), "alert-tests", Guid.NewGuid().ToString("N"));
-        var storage = Options.Create(new StorageOptions
-        {
-            Sqlite = new SqliteStorageOptions
+        var storage = Options.Create(
+            new StorageOptions
             {
-                ConnectionString = "Data Source=" + Path.Combine(temp, "gateway-store.db")
+                Sqlite = new SqliteStorageOptions
+                {
+                    ConnectionString = "Data Source=" + Path.Combine(temp, "gateway-store.db"),
+                },
             }
-        });
+        );
 
         var store = new MetricAlertStore(storage, NullLogger<MetricAlertStore>.Instance);
         var clock = new FakeClock();
@@ -441,7 +465,8 @@ public class MetricAlertServiceTests
             alerts,
             Options.Create(new MetricAlertOptions()),
             NullLogger<MetricAlertService>.Instance,
-            clock);
+            clock
+        );
 
         return new Context
         {
@@ -450,7 +475,7 @@ public class MetricAlertServiceTests
             Circuits = circuits,
             Alerts = alerts,
             Store = store,
-            Service = service
+            Service = service,
         };
     }
 
@@ -465,25 +490,38 @@ public class MetricAlertServiceTests
 
     private sealed class RecordingAlerts : IGatewayAlertService
     {
-        public List<(string Type, string Target, string Message, string Severity)> Sent { get; } = new();
+        public List<(string Type, string Target, string Message, string Severity)> Sent { get; } =
+            new();
 
-        public void AlertCircuitBreakerOpen(string clusterId, string? destinationId = null)
-            => Sent.Add(("CircuitBreakerOpen", clusterId, string.Empty, "Error"));
+        public void AlertCircuitBreakerOpen(string clusterId, string? destinationId = null) =>
+            Sent.Add(("CircuitBreakerOpen", clusterId, string.Empty, "Error"));
 
-        public void AlertRetryExhausted(string clusterId, string routeId, int attempts, int statusCode)
-            => Sent.Add(("RetryExhausted", clusterId, string.Empty, "Error"));
+        public void AlertRetryExhausted(
+            string clusterId,
+            string routeId,
+            int attempts,
+            int statusCode
+        ) => Sent.Add(("RetryExhausted", clusterId, string.Empty, "Error"));
 
-        public void AlertWafBlock(string clientIp, string blockReason, string? uri = null)
-            => Sent.Add(("WafBlock", clientIp, string.Empty, "Warning"));
+        public void AlertWafBlock(string clientIp, string blockReason, string? uri = null) =>
+            Sent.Add(("WafBlock", clientIp, string.Empty, "Warning"));
 
-        public void AlertProxyError(string clusterId, string? destinationId, string errorMessage, string? stackTrace = null)
-            => Sent.Add(("ProxyError", clusterId, errorMessage, "Error"));
+        public void AlertProxyError(
+            string clusterId,
+            string? destinationId,
+            string errorMessage,
+            string? stackTrace = null
+        ) => Sent.Add(("ProxyError", clusterId, errorMessage, "Error"));
 
-        public void AlertRateLimitExceeded(string clientIp, string? routeId = null)
-            => Sent.Add(("RateLimitExceeded", clientIp, string.Empty, "Warning"));
+        public void AlertRateLimitExceeded(string clientIp, string? routeId = null) =>
+            Sent.Add(("RateLimitExceeded", clientIp, string.Empty, "Warning"));
 
-        public void AlertCustom(string alertType, string title, string message, string severity = "Info")
-            => Sent.Add((alertType, title, message, severity));
+        public void AlertCustom(
+            string alertType,
+            string title,
+            string message,
+            string severity = "Info"
+        ) => Sent.Add((alertType, title, message, severity));
     }
 
     /// <summary>Only the circuit snapshot is needed; everything else is inert.</summary>
@@ -491,16 +529,16 @@ public class MetricAlertServiceTests
     {
         private readonly Dictionary<string, CircuitState> _circuits = new(StringComparer.Ordinal);
 
-        public void Add(CircuitState state)
-            => _circuits[state.ClusterKeySnapshot + "|" + state.DestinationKeySnapshot] = state;
+        public void Add(CircuitState state) =>
+            _circuits[state.ClusterKeySnapshot + "|" + state.DestinationKeySnapshot] = state;
 
         public int Count => _circuits.Count;
 
-        public CircuitState GetOrAdd(string key, Func<string, CircuitState> factory)
-            => _circuits.TryGetValue(key, out var existing) ? existing : _circuits[key] = factory(key);
+        public CircuitState GetOrAdd(string key, Func<string, CircuitState> factory) =>
+            _circuits.TryGetValue(key, out var existing) ? existing : _circuits[key] = factory(key);
 
-        public bool TryGet(string key, out CircuitState? state)
-            => _circuits.TryGetValue(key, out state);
+        public bool TryGet(string key, out CircuitState? state) =>
+            _circuits.TryGetValue(key, out state);
 
         public bool ContainsKey(string key) => _circuits.ContainsKey(key);
 
@@ -518,18 +556,35 @@ public class MetricAlertServiceTests
 
         public void RenameClusterKey(string oldClusterId, string newClusterId) { }
 
-        public void EnsureCircuitExists(string clusterId, CircuitBreakerConfig cbConfig, string? clusterUid) { }
+        public void EnsureCircuitExists(
+            string clusterId,
+            CircuitBreakerConfig cbConfig,
+            string? clusterUid
+        ) { }
 
-        public bool IsCircuitOpen(string clusterId, string? destinationId = null, string? clusterUid = null)
-            => _circuits.Values.Any(c => c.Status == CircuitStatus.Open);
+        public bool IsCircuitOpen(
+            string clusterId,
+            string? destinationId = null,
+            string? clusterUid = null
+        ) => _circuits.Values.Any(c => c.Status == CircuitStatus.Open);
 
-        public bool TryAcquire(string clusterId, string destinationId, string? clusterUid = null,
-            CircuitBreakerConfig? config = null) => true;
+        public bool TryAcquire(
+            string clusterId,
+            string destinationId,
+            string? clusterUid = null,
+            CircuitBreakerConfig? config = null
+        ) => true;
 
-        public void RecordOutcome(string clusterId, string destinationId, bool failed,
-            string? clusterUid = null, CircuitBreakerConfig? config = null) { }
+        public void RecordOutcome(
+            string clusterId,
+            string destinationId,
+            bool failed,
+            string? clusterUid = null,
+            CircuitBreakerConfig? config = null
+        ) { }
 
-        public IReadOnlyList<CircuitStateInfo> GetAllStateInfos() => Array.Empty<CircuitStateInfo>();
+        public IReadOnlyList<CircuitStateInfo> GetAllStateInfos() =>
+            Array.Empty<CircuitStateInfo>();
 
         public void CleanupStale(TimeSpan threshold) { }
     }

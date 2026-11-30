@@ -1,6 +1,6 @@
+using System.Globalization;
 using Aneiang.Yarp.Storage;
 using Microsoft.Data.Sqlite;
-using System.Globalization;
 
 namespace Aneiang.Yarp.Storage.Sqlite;
 
@@ -15,14 +15,19 @@ public sealed class SqliteRouteRepository : IRouteRepository
 
     private async ValueTask EnsureInitializedAsync(CancellationToken ct)
     {
-        if (_initialized) return;
+        if (_initialized)
+            return;
         await _initLock.WaitAsync(ct);
         try
         {
-            if (_initialized) return;
+            if (_initialized)
+                return;
             await InitializeAsync(ct);
         }
-        finally { _initLock.Release(); }
+        finally
+        {
+            _initLock.Release();
+        }
     }
 
     private async Task InitializeAsync(CancellationToken ct)
@@ -52,11 +57,15 @@ public sealed class SqliteRouteRepository : IRouteRepository
         cmd.CommandText = """SELECT * FROM yarp_routes ORDER BY "order", route_id""";
         var list = new List<RouteEntity>();
         await using var reader = await cmd.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct)) list.Add(Map(reader));
+        while (await reader.ReadAsync(ct))
+            list.Add(Map(reader));
         return list.AsReadOnly();
     }
 
-    public async Task<IReadOnlyList<RouteEntity>> GetRoutesByClusterAsync(string clusterId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<RouteEntity>> GetRoutesByClusterAsync(
+        string clusterId,
+        CancellationToken ct = default
+    )
     {
         await EnsureInitializedAsync(ct);
         await using var conn = _connections.CreateConnection();
@@ -66,7 +75,8 @@ public sealed class SqliteRouteRepository : IRouteRepository
         cmd.Parameters.AddWithValue("@cid", clusterId);
         var list = new List<RouteEntity>();
         await using var reader = await cmd.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct)) list.Add(Map(reader));
+        while (await reader.ReadAsync(ct))
+            list.Add(Map(reader));
         return list.AsReadOnly();
     }
 
@@ -88,7 +98,10 @@ public sealed class SqliteRouteRepository : IRouteRepository
         await cmd.ExecuteNonQueryAsync(ct);
     }
 
-    public async Task SaveRoutesAsync(IEnumerable<RouteEntity> routes, CancellationToken ct = default)
+    public async Task SaveRoutesAsync(
+        IEnumerable<RouteEntity> routes,
+        CancellationToken ct = default
+    )
     {
         await EnsureInitializedAsync(ct);
         await using var conn = _connections.CreateConnection();
@@ -113,7 +126,11 @@ public sealed class SqliteRouteRepository : IRouteRepository
             }
             await tx.CommitAsync(ct);
         }
-        catch { await tx.RollbackAsync(ct); throw; }
+        catch
+        {
+            await tx.RollbackAsync(ct);
+            throw;
+        }
     }
 
     public async Task DeleteRouteAsync(string routeId, CancellationToken ct = default)
@@ -140,7 +157,10 @@ public sealed class SqliteRouteRepository : IRouteRepository
 
     private static void AddParams(SqliteCommand cmd, RouteEntity r)
     {
-        cmd.Parameters.AddWithValue("@uid", string.IsNullOrWhiteSpace(r.RouteUid) ? Guid.NewGuid().ToString("N") : r.RouteUid);
+        cmd.Parameters.AddWithValue(
+            "@uid",
+            string.IsNullOrWhiteSpace(r.RouteUid) ? Guid.NewGuid().ToString("N") : r.RouteUid
+        );
         cmd.Parameters.AddWithValue("@id", r.RouteId);
         cmd.Parameters.AddWithValue("@cuid", r.ClusterUid ?? (object)DBNull.Value);
         cmd.Parameters.AddWithValue("@cid", r.ClusterId);
@@ -155,22 +175,23 @@ public sealed class SqliteRouteRepository : IRouteRepository
         cmd.Parameters.AddWithValue("@cfg", r.ConfigJson ?? (object)DBNull.Value);
     }
 
-    private static RouteEntity Map(SqliteDataReader r) => new()
-    {
-        RouteUid = ReadString(r, "route_uid") ?? Guid.NewGuid().ToString("N"),
-        RouteId = ReadString(r, "route_id") ?? string.Empty,
-        ClusterUid = ReadString(r, "cluster_uid"),
-        ClusterId = ReadString(r, "cluster_id") ?? string.Empty,
-        MatchPath = ReadString(r, "match_path") ?? string.Empty,
-        Order = r.GetInt32(r.GetOrdinal("order")),
-        Transforms = ReadString(r, "transforms"),
-        Source = ReadString(r, "source") ?? "dynamic",
-        CreatedBy = ReadString(r, "created_by"),
-        CreatedAt = ReadDateTime(r, "created_at") ?? DateTime.MinValue,
-        UpdatedAt = ReadDateTime(r, "updated_at") ?? DateTime.MinValue,
-        Metadata = ReadString(r, "metadata"),
-        ConfigJson = ReadString(r, "config_json")
-    };
+    private static RouteEntity Map(SqliteDataReader r) =>
+        new()
+        {
+            RouteUid = ReadString(r, "route_uid") ?? Guid.NewGuid().ToString("N"),
+            RouteId = ReadString(r, "route_id") ?? string.Empty,
+            ClusterUid = ReadString(r, "cluster_uid"),
+            ClusterId = ReadString(r, "cluster_id") ?? string.Empty,
+            MatchPath = ReadString(r, "match_path") ?? string.Empty,
+            Order = r.GetInt32(r.GetOrdinal("order")),
+            Transforms = ReadString(r, "transforms"),
+            Source = ReadString(r, "source") ?? "dynamic",
+            CreatedBy = ReadString(r, "created_by"),
+            CreatedAt = ReadDateTime(r, "created_at") ?? DateTime.MinValue,
+            UpdatedAt = ReadDateTime(r, "updated_at") ?? DateTime.MinValue,
+            Metadata = ReadString(r, "metadata"),
+            ConfigJson = ReadString(r, "config_json"),
+        };
 
     private static string? ReadString(SqliteDataReader r, string name)
     {
@@ -181,6 +202,8 @@ public sealed class SqliteRouteRepository : IRouteRepository
     private static DateTime? ReadDateTime(SqliteDataReader r, string name)
     {
         var value = ReadString(r, name);
-        return string.IsNullOrEmpty(value) ? null : DateTime.Parse(value, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
+        return string.IsNullOrEmpty(value)
+            ? null
+            : DateTime.Parse(value, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
     }
 }

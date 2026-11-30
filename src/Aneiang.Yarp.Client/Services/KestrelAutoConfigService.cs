@@ -35,24 +35,28 @@ public class KestrelAutoConfigService
             return true;
         }
 
-
         // Not listening on all interfaces, log warning with suggestions.
         // Prefer wildcard bindings (* / +) which cover both IPv4 and IPv6; 0.0.0.0 is IPv4-only.
         _logger.LogWarning(
-            "Service is listening on localhost only (port {Port}), other machines cannot access! " +
-            "To enable cross-machine access, configure Kestrel to listen on all interfaces. " +
-            "Prefer a wildcard binding (* or +) which covers both IPv4 and IPv6; 0.0.0.0 is IPv4-only:\n" +
-            "  Option 1 (Recommended): Add in Program.cs before Build():\n" +
-            "    builder.UseYarpKestrelAutoConfig();\n" +
-            "  Option 2 - appsettings.json:\n" +
-            "    \"Urls\": \"http://*:{Port1}\"  (or http://+)\n" +
-            "  Option 3 - launchSettings.json:\n" +
-            "    \"applicationUrl\": \"http://*:{Port2}\"  (or http://+)\n" +
-            "  Option 4 - Program.cs:\n" +
-            "    builder.WebHost.UseUrls(\"http://*:{Port3}\")\n" +
-            "  Option 5 - Environment variable:\n" +
-            "    ASPNETCORE_URLS=http://*:{Port4}",
-            port, port, port, port, port);
+            "Service is listening on localhost only (port {Port}), other machines cannot access! "
+                + "To enable cross-machine access, configure Kestrel to listen on all interfaces. "
+                + "Prefer a wildcard binding (* or +) which covers both IPv4 and IPv6; 0.0.0.0 is IPv4-only:\n"
+                + "  Option 1 (Recommended): Add in Program.cs before Build():\n"
+                + "    builder.UseYarpKestrelAutoConfig();\n"
+                + "  Option 2 - appsettings.json:\n"
+                + "    \"Urls\": \"http://*:{Port1}\"  (or http://+)\n"
+                + "  Option 3 - launchSettings.json:\n"
+                + "    \"applicationUrl\": \"http://*:{Port2}\"  (or http://+)\n"
+                + "  Option 4 - Program.cs:\n"
+                + "    builder.WebHost.UseUrls(\"http://*:{Port3}\")\n"
+                + "  Option 5 - Environment variable:\n"
+                + "    ASPNETCORE_URLS=http://*:{Port4}",
+            port,
+            port,
+            port,
+            port,
+            port
+        );
 
         return false;
     }
@@ -64,14 +68,17 @@ public class KestrelAutoConfigService
     {
         try
         {
-            var listeners = System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties()
+            var listeners = System
+                .Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties()
                 .GetActiveTcpListeners()
                 .Where(l => l.Port == port);
 
             foreach (var listener in listeners)
             {
-                if (listener.Address.Equals(System.Net.IPAddress.Any) ||
-                    listener.Address.Equals(System.Net.IPAddress.IPv6Any))
+                if (
+                    listener.Address.Equals(System.Net.IPAddress.Any)
+                    || listener.Address.Equals(System.Net.IPAddress.IPv6Any)
+                )
                 {
                     return true;
                 }

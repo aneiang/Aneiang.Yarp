@@ -87,12 +87,16 @@ public sealed class SingleEnvironmentResolver : IStorageEnvironmentResolver
 
     public IReadOnlyList<StorageEnvironmentInfo> Environments { get; }
 
-    public bool IsEditingRuntime => string.Equals(CurrentEnvironment, RuntimeEnvironment, StringComparison.OrdinalIgnoreCase);
+    public bool IsEditingRuntime =>
+        string.Equals(CurrentEnvironment, RuntimeEnvironment, StringComparison.OrdinalIgnoreCase);
 
     public void SwitchTo(string environment)
     {
         if (!string.Equals(environment, RuntimeEnvironment, StringComparison.OrdinalIgnoreCase))
-            throw new ArgumentException($"Unknown environment '{environment}'. This host only has '{RuntimeEnvironment}'.", nameof(environment));
+            throw new ArgumentException(
+                $"Unknown environment '{environment}'. This host only has '{RuntimeEnvironment}'.",
+                nameof(environment)
+            );
 
         CurrentEnvironment = RuntimeEnvironment;
     }

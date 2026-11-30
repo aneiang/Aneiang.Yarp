@@ -18,7 +18,8 @@ public sealed class SqliteWebhookDeliveryRecordRepository : IWebhookDeliveryReco
 
     public SqliteWebhookDeliveryRecordRepository(
         SqliteConnectionFactory connections,
-        ILogger<SqliteWebhookDeliveryRecordRepository> logger)
+        ILogger<SqliteWebhookDeliveryRecordRepository> logger
+    )
     {
         _connections = connections;
         _logger = logger;
@@ -26,19 +27,32 @@ public sealed class SqliteWebhookDeliveryRecordRepository : IWebhookDeliveryReco
 
     private async ValueTask EnsureInitializedAsync(CancellationToken ct)
     {
-        if (_initialized) return;
+        if (_initialized)
+            return;
         await _initLock.WaitAsync(ct);
         try
         {
-            if (_initialized) return;
-            await SqliteRepositoryInitializer.EnsureTableExistsAsync(_connections, "webhook_delivery_records", ct);
+            if (_initialized)
+                return;
+            await SqliteRepositoryInitializer.EnsureTableExistsAsync(
+                _connections,
+                "webhook_delivery_records",
+                ct
+            );
             _initialized = true;
         }
-        finally { _initLock.Release(); }
+        finally
+        {
+            _initLock.Release();
+        }
     }
 
     /// <inheritdoc />
-    public async Task AddAsync(WebhookDeliveryRecord record, int maxRecords = 200, CancellationToken ct = default)
+    public async Task AddAsync(
+        WebhookDeliveryRecord record,
+        int maxRecords = 200,
+        CancellationToken ct = default
+    )
     {
         await EnsureInitializedAsync(ct);
         ArgumentNullException.ThrowIfNull(record);
@@ -77,7 +91,10 @@ public sealed class SqliteWebhookDeliveryRecordRepository : IWebhookDeliveryReco
     }
 
     /// <inheritdoc />
-    public async Task<List<WebhookDeliveryRecord>> GetRecentAsync(int limit = 200, CancellationToken ct = default)
+    public async Task<List<WebhookDeliveryRecord>> GetRecentAsync(
+        int limit = 200,
+        CancellationToken ct = default
+    )
     {
         await EnsureInitializedAsync(ct);
 
@@ -96,18 +113,22 @@ public sealed class SqliteWebhookDeliveryRecordRepository : IWebhookDeliveryReco
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
         {
-            result.Add(new WebhookDeliveryRecord
-            {
-                Id = reader.GetInt64(0),
-                Platform = reader.GetString(1),
-                EventType = reader.GetString(2),
-                Target = reader.IsDBNull(3) ? null : reader.GetString(3),
-                Success = reader.GetInt32(4) != 0,
-                HttpStatusCode = reader.IsDBNull(5) ? null : reader.GetInt32(5),
-                Error = reader.IsDBNull(6) ? null : reader.GetString(6),
-                DurationMs = reader.GetInt32(7),
-                CreatedAt = DateTime.TryParse(reader.GetString(8), out var createdAt) ? createdAt : DateTime.UtcNow
-            });
+            result.Add(
+                new WebhookDeliveryRecord
+                {
+                    Id = reader.GetInt64(0),
+                    Platform = reader.GetString(1),
+                    EventType = reader.GetString(2),
+                    Target = reader.IsDBNull(3) ? null : reader.GetString(3),
+                    Success = reader.GetInt32(4) != 0,
+                    HttpStatusCode = reader.IsDBNull(5) ? null : reader.GetInt32(5),
+                    Error = reader.IsDBNull(6) ? null : reader.GetString(6),
+                    DurationMs = reader.GetInt32(7),
+                    CreatedAt = DateTime.TryParse(reader.GetString(8), out var createdAt)
+                        ? createdAt
+                        : DateTime.UtcNow,
+                }
+            );
         }
         return result;
     }

@@ -26,16 +26,14 @@ public sealed class CanaryLedgerStore
     private static readonly JsonSerializerOptions FileJsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        WriteIndented = true
+        WriteIndented = true,
     };
 
     private readonly ILogger<CanaryLedgerStore> _logger;
     private readonly string _path;
     private readonly object _gate = new();
 
-    public CanaryLedgerStore(
-        IOptions<StorageOptions> storage,
-        ILogger<CanaryLedgerStore> logger)
+    public CanaryLedgerStore(IOptions<StorageOptions> storage, ILogger<CanaryLedgerStore> logger)
     {
         _logger = logger;
         _path = ResolvePath(storage.Value);
@@ -59,13 +57,17 @@ public sealed class CanaryLedgerStore
                     return new List<CanaryRollout>();
 
                 return JsonSerializer.Deserialize<List<CanaryRollout>>(json, FileJsonOptions)
-                       ?? new List<CanaryRollout>();
+                    ?? new List<CanaryRollout>();
             }
             catch (Exception ex)
             {
                 // A corrupt ledger must not stop the gateway from starting. Discard it: the
                 // weights in the live config are still correct, only the bookkeeping is gone.
-                _logger.LogWarning(ex, "Canary ledger at {Path} could not be read; starting empty", _path);
+                _logger.LogWarning(
+                    ex,
+                    "Canary ledger at {Path} could not be read; starting empty",
+                    _path
+                );
                 return new List<CanaryRollout>();
             }
         }
@@ -107,7 +109,8 @@ public sealed class CanaryLedgerStore
             {
                 var start = idx + "Data Source=".Length;
                 var end = connStr.IndexOf(';', start);
-                if (end < 0) end = connStr.Length;
+                if (end < 0)
+                    end = connStr.Length;
                 dbFileName = connStr[start..end].Trim();
                 if (!System.IO.Path.IsPathRooted(dbFileName))
                     dbFileName = System.IO.Path.GetFullPath(dbFileName);
@@ -115,7 +118,8 @@ public sealed class CanaryLedgerStore
         }
 
         var dir = System.IO.Path.GetDirectoryName(dbFileName);
-        if (string.IsNullOrEmpty(dir)) dir = AppContext.BaseDirectory;
+        if (string.IsNullOrEmpty(dir))
+            dir = AppContext.BaseDirectory;
         return System.IO.Path.Combine(dir, "canary-rollouts.json");
     }
 }

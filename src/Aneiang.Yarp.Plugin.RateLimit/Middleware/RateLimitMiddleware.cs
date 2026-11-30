@@ -1,16 +1,16 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
+using Aneiang.Yarp.Infrastructure;
+using Aneiang.Yarp.Infrastructure.Middleware;
+using Aneiang.Yarp.Infrastructure.State;
+using Aneiang.Yarp.Models;
+using Aneiang.Yarp.Plugins;
+using Aneiang.Yarp.Services;
+using Aneiang.Yarp.Storage;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Aneiang.Yarp.Infrastructure.Middleware;
-using Aneiang.Yarp.Plugins;
-using Aneiang.Yarp.Infrastructure.State;
-using Aneiang.Yarp.Services;
-using Aneiang.Yarp.Storage;
-using Aneiang.Yarp.Models;
-using Aneiang.Yarp.Infrastructure;
-using System.Threading.RateLimiting;
 using Yarp.ReverseProxy.Model;
 
 namespace Aneiang.Yarp.Plugin.RateLimit;
@@ -37,7 +37,8 @@ public sealed class RateLimitMiddleware : GatewayMiddlewareBase
         IGatewayPluginManager pluginManager,
         IRateLimiterStore limiterStore,
         GatewayPluginExecutionPlanProvider executionPlans,
-        IDynamicYarpConfigService? yarpConfig = null)
+        IDynamicYarpConfigService? yarpConfig = null
+    )
         : base(next, dashOptions, pluginManager, yarpConfig)
     {
         _logger = logger;
@@ -54,8 +55,10 @@ public sealed class RateLimitMiddleware : GatewayMiddlewareBase
         }
 
         var routeId = context.Features.Get<IReverseProxyFeature>()?.Route?.Config?.RouteId;
-        if (string.IsNullOrWhiteSpace(routeId) ||
-            !TryGetBindingConfig(routeId, out var routeUid, out var config))
+        if (
+            string.IsNullOrWhiteSpace(routeId)
+            || !TryGetBindingConfig(routeId, out var routeUid, out var config)
+        )
         {
             await Next(context);
             return;
@@ -66,7 +69,8 @@ public sealed class RateLimitMiddleware : GatewayMiddlewareBase
 
         var partitionValue = GetPartitionValue(context, config.PartitionKey);
 
-        var configFingerprint = $"{config.Algorithm}:{config.PermitLimit}:{config.Window}:{config.QueueLimit}:{config.SegmentsPerWindow}:{config.TokenLimit}:{config.TokensPerPeriod}:{config.ReplenishmentPeriod}";
+        var configFingerprint =
+            $"{config.Algorithm}:{config.PermitLimit}:{config.Window}:{config.QueueLimit}:{config.SegmentsPerWindow}:{config.TokenLimit}:{config.TokensPerPeriod}:{config.ReplenishmentPeriod}";
         var limiterKey = string.IsNullOrEmpty(routeScopeId)
             ? $"global:{partitionValue}:{configFingerprint}"
             : $"{routeScopeId}:{partitionValue}:{configFingerprint}";
@@ -80,7 +84,11 @@ public sealed class RateLimitMiddleware : GatewayMiddlewareBase
             var clientIp = GetClientIp(context) ?? "unknown";
             _logger.LogWarning(
                 "Rate limit exceeded for {LimiterKey} (algorithm={Algorithm}, limit={PermitLimit}, window={Window})",
-                limiterKey, config.Algorithm, config.PermitLimit, config.Window);
+                limiterKey,
+                config.Algorithm,
+                config.PermitLimit,
+                config.Window
+            );
 
             context.Response.StatusCode = StatusCodes.Status429TooManyRequests;
             context.Response.ContentType = "application/json";
@@ -89,12 +97,14 @@ public sealed class RateLimitMiddleware : GatewayMiddlewareBase
             if (retryAfter > 0)
                 context.Response.Headers["Retry-After"] = retryAfter.ToString();
 
-            await context.Response.WriteAsJsonAsync(new
-            {
-                error = "Too Many Requests",
-                message = $"Rate limit exceeded. Try again in {retryAfter}s.",
-                retryAfter
-            });
+            await context.Response.WriteAsJsonAsync(
+                new
+                {
+                    error = "Too Many Requests",
+                    message = $"Rate limit exceeded. Try again in {retryAfter}s.",
+                    retryAfter,
+                }
+            );
             return;
         }
 
@@ -104,12 +114,16 @@ public sealed class RateLimitMiddleware : GatewayMiddlewareBase
     private bool TryGetBindingConfig(
         string routeId,
         out string routeUid,
-        out RouteRateLimitConfig config)
+        out RouteRateLimitConfig config
+    )
     {
         routeUid = string.Empty;
         config = null!;
 
-        if (!_executionPlans.Current.RateLimitByRoute.TryGetValue(routeId, out var compiled) || !compiled.Enabled)
+        if (
+            !_executionPlans.Current.RateLimitByRoute.TryGetValue(routeId, out var compiled)
+            || !compiled.Enabled
+        )
             return false;
 
         routeUid = compiled.RouteUid;
@@ -124,7 +138,7 @@ public sealed class RateLimitMiddleware : GatewayMiddlewareBase
             SegmentsPerWindow = compiled.SegmentsPerWindow,
             TokenLimit = compiled.TokenLimit,
             TokensPerPeriod = compiled.TokensPerPeriod,
-            ReplenishmentPeriod = compiled.ReplenishmentPeriod
+            ReplenishmentPeriod = compiled.ReplenishmentPeriod,
         };
         return true;
     }
@@ -145,39 +159,47 @@ public sealed class RateLimitMiddleware : GatewayMiddlewareBase
         var queueLimit = Math.Max(0, config.QueueLimit);
         return config.Algorithm switch
         {
-            RateLimitAlgorithm.SlidingWindow => new SlidingWindowRateLimiter(new SlidingWindowRateLimiterOptions
-            {
-                PermitLimit = Math.Max(1, config.PermitLimit),
-                Window = window,
-                SegmentsPerWindow = Math.Clamp(config.SegmentsPerWindow, 2, 100),
-                QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
-                QueueLimit = queueLimit
-            }),
+            RateLimitAlgorithm.SlidingWindow => new SlidingWindowRateLimiter(
+                new SlidingWindowRateLimiterOptions
+                {
+                    PermitLimit = Math.Max(1, config.PermitLimit),
+                    Window = window,
+                    SegmentsPerWindow = Math.Clamp(config.SegmentsPerWindow, 2, 100),
+                    QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                    QueueLimit = queueLimit,
+                }
+            ),
 
-            RateLimitAlgorithm.TokenBucket => new TokenBucketRateLimiter(new TokenBucketRateLimiterOptions
-            {
-                TokenLimit = Math.Max(1, config.TokenLimit),
-                TokensPerPeriod = Math.Max(1, config.TokensPerPeriod),
-                ReplenishmentPeriod = ParseTimeSpan(config.ReplenishmentPeriod),
-                QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
-                QueueLimit = queueLimit,
-                AutoReplenishment = true
-            }),
+            RateLimitAlgorithm.TokenBucket => new TokenBucketRateLimiter(
+                new TokenBucketRateLimiterOptions
+                {
+                    TokenLimit = Math.Max(1, config.TokenLimit),
+                    TokensPerPeriod = Math.Max(1, config.TokensPerPeriod),
+                    ReplenishmentPeriod = ParseTimeSpan(config.ReplenishmentPeriod),
+                    QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                    QueueLimit = queueLimit,
+                    AutoReplenishment = true,
+                }
+            ),
 
-            RateLimitAlgorithm.Concurrency => new ConcurrencyLimiter(new ConcurrencyLimiterOptions
-            {
-                PermitLimit = Math.Max(1, config.PermitLimit),
-                QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
-                QueueLimit = queueLimit
-            }),
+            RateLimitAlgorithm.Concurrency => new ConcurrencyLimiter(
+                new ConcurrencyLimiterOptions
+                {
+                    PermitLimit = Math.Max(1, config.PermitLimit),
+                    QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                    QueueLimit = queueLimit,
+                }
+            ),
 
-            _ => new FixedWindowRateLimiter(new FixedWindowRateLimiterOptions
-            {
-                PermitLimit = Math.Max(1, config.PermitLimit),
-                Window = window,
-                QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
-                QueueLimit = queueLimit
-            })
+            _ => new FixedWindowRateLimiter(
+                new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = Math.Max(1, config.PermitLimit),
+                    Window = window,
+                    QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                    QueueLimit = queueLimit,
+                }
+            ),
         };
     }
 
@@ -199,7 +221,7 @@ public sealed class RateLimitMiddleware : GatewayMiddlewareBase
             "userid" => context.User?.Identity?.Name ?? "anonymous",
             "route" => context.Request.Path.Value ?? "/",
             "global" => "gateway-global",
-            _ => GetClientIp(context) ?? "unknown"
+            _ => GetClientIp(context) ?? "unknown",
         };
     }
 
@@ -232,7 +254,7 @@ public sealed class RateLimitMiddleware : GatewayMiddlewareBase
             'm' => TimeSpan.FromMinutes(num),
             'h' => TimeSpan.FromHours(num),
             'd' => TimeSpan.FromDays(num),
-            _ => TimeSpan.FromMinutes(num)
+            _ => TimeSpan.FromMinutes(num),
         };
     }
 

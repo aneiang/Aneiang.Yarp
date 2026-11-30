@@ -49,7 +49,9 @@ public class CanaryRolloutServiceTests
     {
         var ctx = Create();
 
-        var result = await ctx.Service.StartAsync(Request(canary: "d1", steps: new() { 10 } , extraCanary: "d2"));
+        var result = await ctx.Service.StartAsync(
+            Request(canary: "d1", steps: new() { 10 }, extraCanary: "d2")
+        );
 
         Assert.False(result.Success);
         Assert.Contains("baseline side", result.Message);
@@ -142,7 +144,11 @@ public class CanaryRolloutServiceTests
         var ctx = Create();
         var started = await ctx.Service.StartAsync(Request(canary: "d2", steps: new() { 10, 100 }));
 
-        var aborted = await ctx.Service.AbortAsync(started.Rollout!.Id, "operator stopped it", "tester");
+        var aborted = await ctx.Service.AbortAsync(
+            started.Rollout!.Id,
+            "operator stopped it",
+            "tester"
+        );
 
         Assert.True(aborted.Success, aborted.Message);
         Assert.Equal(CanaryPhase.Aborted, ctx.Service.GetAll().Single().Phase);
@@ -182,15 +188,19 @@ public class CanaryRolloutServiceTests
         var ctx = Create();
         ctx.Config.Clusters[0] = ctx.Config.Clusters[0] with
         {
-            Destinations = ctx.Config.Clusters[0].Destinations!.ToDictionary(
-                d => d.Key,
-                d => d.Key == "d2"
-                    ? new DestinationConfig
-                    {
-                        Address = d.Value.Address,
-                        Metadata = new Dictionary<string, string> { ["Tag"] = "canary" }
-                    }
-                    : d.Value)
+            Destinations = ctx
+                .Config.Clusters[0]
+                .Destinations!.ToDictionary(
+                    d => d.Key,
+                    d =>
+                        d.Key == "d2"
+                            ? new DestinationConfig
+                            {
+                                Address = d.Value.Address,
+                                Metadata = new Dictionary<string, string> { ["Tag"] = "canary" },
+                            }
+                            : d.Value
+                ),
         };
 
         var request = Request(canary: null, steps: new() { 10, 100 });
@@ -208,7 +218,8 @@ public class CanaryRolloutServiceTests
         int canary,
         int canaryFailures,
         int baseline,
-        int baselineFailures)
+        int baselineFailures
+    )
     {
         for (var i = 0; i < canary; i++)
             metrics.OnDestinationEnd("c1", "d2", i < canaryFailures ? 502 : 200);
@@ -217,11 +228,17 @@ public class CanaryRolloutServiceTests
             metrics.OnDestinationEnd("c1", "d1", i < baselineFailures ? 502 : 200);
     }
 
-    private static CanaryStartRequest Request(string? canary, List<int> steps, string? extraCanary = null)
+    private static CanaryStartRequest Request(
+        string? canary,
+        List<int> steps,
+        string? extraCanary = null
+    )
     {
         var destinations = new List<string>();
-        if (canary is not null) destinations.Add(canary);
-        if (extraCanary is not null) destinations.Add(extraCanary);
+        if (canary is not null)
+            destinations.Add(canary);
+        if (extraCanary is not null)
+            destinations.Add(extraCanary);
 
         return new CanaryStartRequest
         {
@@ -230,32 +247,41 @@ public class CanaryRolloutServiceTests
             Steps = steps,
             ObservationWindowSeconds = 10,
             MinSamples = 10,
-            Reason = "unit test"
+            Reason = "unit test",
         };
     }
 
     private static Context Create()
     {
         var config = new FakeDynamicConfig();
-        config.Clusters.Add(new ClusterConfig
-        {
-            ClusterId = "c1",
-            LoadBalancingPolicy = "RoundRobin",
-            Destinations = new Dictionary<string, DestinationConfig>(StringComparer.Ordinal)
+        config.Clusters.Add(
+            new ClusterConfig
             {
-                ["d1"] = new() { Address = "http://d1" },
-                ["d2"] = new() { Address = "http://d2" }
+                ClusterId = "c1",
+                LoadBalancingPolicy = "RoundRobin",
+                Destinations = new Dictionary<string, DestinationConfig>(StringComparer.Ordinal)
+                {
+                    ["d1"] = new() { Address = "http://d1" },
+                    ["d2"] = new() { Address = "http://d2" },
+                },
             }
-        });
+        );
 
         var metrics = new GatewayMetricsCollector();
         var clock = new FakeClock();
 
-        var tempDb = Path.Combine(Path.GetTempPath(), "canary-tests", Guid.NewGuid().ToString("N"), "gateway-store.db");
-        var storage = Options.Create(new StorageOptions
-        {
-            Sqlite = new SqliteStorageOptions { ConnectionString = "Data Source=" + tempDb }
-        });
+        var tempDb = Path.Combine(
+            Path.GetTempPath(),
+            "canary-tests",
+            Guid.NewGuid().ToString("N"),
+            "gateway-store.db"
+        );
+        var storage = Options.Create(
+            new StorageOptions
+            {
+                Sqlite = new SqliteStorageOptions { ConnectionString = "Data Source=" + tempDb },
+            }
+        );
 
         var ledger = new CanaryLedgerStore(storage, NullLogger<CanaryLedgerStore>.Instance);
 
@@ -266,7 +292,8 @@ public class CanaryRolloutServiceTests
             Options.Create(new CanaryOptions { MaxWindowExtensions = 3 }),
             NullLogger<CanaryRolloutService>.Instance,
             notifications: null,
-            timeProvider: clock);
+            timeProvider: clock
+        );
 
         return new Context(service, config, metrics, clock);
     }
@@ -275,7 +302,8 @@ public class CanaryRolloutServiceTests
         CanaryRolloutService Service,
         FakeDynamicConfig Config,
         GatewayMetricsCollector Metrics,
-        FakeClock Clock);
+        FakeClock Clock
+    );
 
     private sealed class FakeClock : TimeProvider
     {

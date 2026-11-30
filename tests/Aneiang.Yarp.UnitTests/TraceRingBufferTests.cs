@@ -170,7 +170,11 @@ public class TraceRingBufferTests
     [Fact]
     public void Only_configured_sources_are_accepted()
     {
-        var buffer = new TraceRingBuffer(new[] { GatewayTracing.SourceName }, capacity: 10, maxSpansPerTrace: 10);
+        var buffer = new TraceRingBuffer(
+            new[] { GatewayTracing.SourceName },
+            capacity: 10,
+            maxSpansPerTrace: 10
+        );
 
         Assert.True(buffer.Accepts(GatewayTracing.SourceName));
         Assert.False(buffer.Accepts("Microsoft.EntityFrameworkCore"));
@@ -195,7 +199,8 @@ public class TraceRingBufferTests
             _listener = new ActivityListener
             {
                 ShouldListenTo = source => source.Name == name,
-                Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded
+                Sample = (ref ActivityCreationOptions<ActivityContext> _) =>
+                    ActivitySamplingResult.AllDataAndRecorded,
             };
             ActivitySource.AddActivityListener(_listener);
         }

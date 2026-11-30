@@ -25,11 +25,13 @@ internal static class DashboardSqliteProvider
     /// <summary>Installs the provider if that has not happened yet. Safe to call repeatedly.</summary>
     internal static void EnsureInitialized()
     {
-        if (_initialized) return;
+        if (_initialized)
+            return;
 
         lock (InitLock)
         {
-            if (_initialized) return;
+            if (_initialized)
+                return;
             SQLitePCL.Batteries_V2.Init();
             _initialized = true;
         }

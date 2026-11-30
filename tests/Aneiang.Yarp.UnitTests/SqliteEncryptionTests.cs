@@ -43,13 +43,13 @@ public class SqliteEncryptionTests
         {
             DataSource = path,
             Pooling = false,
-            Password = password
+            Password = password,
         };
         return builder.ToString();
     }
 
-    private static string TempDatabasePath()
-        => Path.Combine(Path.GetTempPath(), $"sec15-{Guid.NewGuid():N}.db");
+    private static string TempDatabasePath() =>
+        Path.Combine(Path.GetTempPath(), $"sec15-{Guid.NewGuid():N}.db");
 
     private static void CreateTableWithSentinel(string path, string? password)
     {
@@ -76,7 +76,8 @@ public class SqliteEncryptionTests
         var builder = new StringBuilder();
         foreach (var candidate in new[] { path, path + "-wal", path + "-journal" })
         {
-            if (!File.Exists(candidate)) continue;
+            if (!File.Exists(candidate))
+                continue;
 
             var bytes = File.ReadAllBytes(candidate);
             builder.Append(Encoding.UTF8.GetString(bytes));
@@ -90,8 +91,14 @@ public class SqliteEncryptionTests
         SqliteConnection.ClearAllPools();
         foreach (var candidate in new[] { path, path + "-wal", path + "-shm", path + "-journal" })
         {
-            try { if (File.Exists(candidate)) File.Delete(candidate); }
-            catch (IOException) { /* temp file, best effort */ }
+            try
+            {
+                if (File.Exists(candidate))
+                    File.Delete(candidate);
+            }
+            catch (IOException)
+            { /* temp file, best effort */
+            }
         }
     }
 
@@ -119,13 +126,20 @@ public class SqliteEncryptionTests
         // but this pins the positive one: the guard in SqliteConnectionFactory does not fire on a
         // correctly built package. Re-introducing bundle_e_sqlite3 so that it wins the
         // Batteries_V2.Init() race turns this into a startup failure, which is the whole point.
-        var options = Options.Create(new StorageOptions
-        {
-            Sqlite = new SqliteStorageOptions { ConnectionString = $"Data Source={TempDatabasePath()};Password={Key}" }
-        });
+        var options = Options.Create(
+            new StorageOptions
+            {
+                Sqlite = new SqliteStorageOptions
+                {
+                    ConnectionString = $"Data Source={TempDatabasePath()};Password={Key}",
+                },
+            }
+        );
 
         var factory = new SqliteConnectionFactory(
-            options, new ServiceCollection().BuildServiceProvider());
+            options,
+            new ServiceCollection().BuildServiceProvider()
+        );
 
         Assert.NotNull(factory);
         Assert.True(SqliteNativeProvider.SupportsEncryption);

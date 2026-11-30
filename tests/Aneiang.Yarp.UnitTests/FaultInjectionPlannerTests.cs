@@ -17,7 +17,9 @@ namespace Aneiang.Yarp.UnitTests;
 /// </remarks>
 public class FaultInjectionPlannerTests
 {
-    private static FaultInjectionExecutionConfig Config(Action<FaultInjectionExecutionConfigBuilder>? configure = null)
+    private static FaultInjectionExecutionConfig Config(
+        Action<FaultInjectionExecutionConfigBuilder>? configure = null
+    )
     {
         var builder = new FaultInjectionExecutionConfigBuilder();
         configure?.Invoke(builder);
@@ -26,8 +28,13 @@ public class FaultInjectionPlannerTests
 
     private static string? NoHeaders(string _) => null;
 
-    private static Func<string, string?> Headers(params (string Name, string Value)[] headers)
-        => name => headers.FirstOrDefault(h => string.Equals(h.Name, name, StringComparison.OrdinalIgnoreCase)).Value;
+    private static Func<string, string?> Headers(params (string Name, string Value)[] headers) =>
+        name =>
+            headers
+                .FirstOrDefault(h =>
+                    string.Equals(h.Name, name, StringComparison.OrdinalIgnoreCase)
+                )
+                .Value;
 
     [Fact]
     public void Disabled_config_injects_nothing()
@@ -57,7 +64,11 @@ public class FaultInjectionPlannerTests
     [InlineData(0.5, 0.5, false)]
     [InlineData(1.0, 0.999, true)]
     [InlineData(double.NaN, 0.0, false)]
-    public void Probability_gate_is_a_boundary_not_a_vibe(double probability, double sample, bool expected)
+    public void Probability_gate_is_a_boundary_not_a_vibe(
+        double probability,
+        double sample,
+        bool expected
+    )
     {
         var config = Config(b => b.Enabled(true).Status(503).Probability(probability));
 
@@ -82,7 +93,9 @@ public class FaultInjectionPlannerTests
         var config = Config(b => b.Enabled(true).Status(503).RequireHeader("X-Chaos", null));
 
         Assert.True(FaultInjectionPlanner.Plan(config, NoHeaders, 0).IsNoOp);
-        Assert.False(FaultInjectionPlanner.Plan(config, Headers(("X-Chaos", "anything")), 0).IsNoOp);
+        Assert.False(
+            FaultInjectionPlanner.Plan(config, Headers(("X-Chaos", "anything")), 0).IsNoOp
+        );
     }
 
     [Fact]
@@ -101,8 +114,14 @@ public class FaultInjectionPlannerTests
     {
         var config = Config(b => b.Enabled(true).Delay(100, 200));
 
-        Assert.Equal(TimeSpan.FromMilliseconds(100), FaultInjectionPlanner.Plan(config, NoHeaders, 0).Delay);
-        Assert.Equal(TimeSpan.FromMilliseconds(199), FaultInjectionPlanner.Plan(config, NoHeaders, 0.999).Delay);
+        Assert.Equal(
+            TimeSpan.FromMilliseconds(100),
+            FaultInjectionPlanner.Plan(config, NoHeaders, 0).Delay
+        );
+        Assert.Equal(
+            TimeSpan.FromMilliseconds(199),
+            FaultInjectionPlanner.Plan(config, NoHeaders, 0.999).Delay
+        );
     }
 
     [Fact]
@@ -111,7 +130,10 @@ public class FaultInjectionPlannerTests
         // Guessing which end the author meant is worse than honouring the number they wrote.
         var config = Config(b => b.Enabled(true).Delay(300, 100));
 
-        Assert.Equal(TimeSpan.FromMilliseconds(300), FaultInjectionPlanner.Plan(config, NoHeaders, 0.5).Delay);
+        Assert.Equal(
+            TimeSpan.FromMilliseconds(300),
+            FaultInjectionPlanner.Plan(config, NoHeaders, 0.5).Delay
+        );
     }
 
     [Fact]
@@ -119,7 +141,10 @@ public class FaultInjectionPlannerTests
     {
         var config = Config(b => b.Enabled(true).Delay(10_000_000, 0));
 
-        Assert.Equal(FaultInjectionPlanner.MaxDelay, FaultInjectionPlanner.Plan(config, NoHeaders, 0).Delay);
+        Assert.Equal(
+            FaultInjectionPlanner.MaxDelay,
+            FaultInjectionPlanner.Plan(config, NoHeaders, 0).Delay
+        );
     }
 
     [Theory]
@@ -129,7 +154,10 @@ public class FaultInjectionPlannerTests
     [InlineData(400, FaultInjectionFailure.StatusCode)]
     [InlineData(503, FaultInjectionFailure.StatusCode)]
     [InlineData(599, FaultInjectionFailure.StatusCode)]
-    public void Only_client_and_server_error_codes_are_injected(int statusCode, FaultInjectionFailure expected)
+    public void Only_client_and_server_error_codes_are_injected(
+        int statusCode,
+        FaultInjectionFailure expected
+    )
     {
         var config = Config(b => b.Enabled(true).Status(statusCode));
 
@@ -200,13 +228,48 @@ public class FaultInjectionPlannerTests
         private string? _headerValue;
         private bool _announce = true;
 
-        public FaultInjectionExecutionConfigBuilder Enabled(bool value) { _enabled = value; return this; }
-        public FaultInjectionExecutionConfigBuilder Probability(double value) { _probability = value; return this; }
-        public FaultInjectionExecutionConfigBuilder Delay(int min, int max = 0) { _delayMin = min; _delayMax = max; return this; }
-        public FaultInjectionExecutionConfigBuilder Status(int value) { _status = value; return this; }
-        public FaultInjectionExecutionConfigBuilder Body(string value) { _body = value; return this; }
-        public FaultInjectionExecutionConfigBuilder Abort() { _abort = true; return this; }
-        public FaultInjectionExecutionConfigBuilder Announce(bool value) { _announce = value; return this; }
+        public FaultInjectionExecutionConfigBuilder Enabled(bool value)
+        {
+            _enabled = value;
+            return this;
+        }
+
+        public FaultInjectionExecutionConfigBuilder Probability(double value)
+        {
+            _probability = value;
+            return this;
+        }
+
+        public FaultInjectionExecutionConfigBuilder Delay(int min, int max = 0)
+        {
+            _delayMin = min;
+            _delayMax = max;
+            return this;
+        }
+
+        public FaultInjectionExecutionConfigBuilder Status(int value)
+        {
+            _status = value;
+            return this;
+        }
+
+        public FaultInjectionExecutionConfigBuilder Body(string value)
+        {
+            _body = value;
+            return this;
+        }
+
+        public FaultInjectionExecutionConfigBuilder Abort()
+        {
+            _abort = true;
+            return this;
+        }
+
+        public FaultInjectionExecutionConfigBuilder Announce(bool value)
+        {
+            _announce = value;
+            return this;
+        }
 
         public FaultInjectionExecutionConfigBuilder RequireHeader(string? name, string? value)
         {
@@ -215,19 +278,20 @@ public class FaultInjectionPlannerTests
             return this;
         }
 
-        public FaultInjectionExecutionConfig Build() => new()
-        {
-            Enabled = _enabled,
-            Probability = _probability,
-            DelayMinMs = _delayMin,
-            DelayMaxMs = _delayMax,
-            ErrorStatusCode = _status,
-            ErrorBody = _body,
-            AbortConnection = _abort,
-            RequiredHeader = _header,
-            RequiredHeaderValue = _headerValue,
-            Announce = _announce
-        };
+        public FaultInjectionExecutionConfig Build() =>
+            new()
+            {
+                Enabled = _enabled,
+                Probability = _probability,
+                DelayMinMs = _delayMin,
+                DelayMaxMs = _delayMax,
+                ErrorStatusCode = _status,
+                ErrorBody = _body,
+                AbortConnection = _abort,
+                RequiredHeader = _header,
+                RequiredHeaderValue = _headerValue,
+                Announce = _announce,
+            };
     }
 }
 
@@ -243,11 +307,13 @@ public class FaultInjectionExecutionPlanTests
     [Fact]
     public void Binding_json_is_compiled_into_the_plan_by_route_id()
     {
-        var plan = Compile("""
+        var plan = Compile(
+            """
             {"enabled":true,"probability":0.25,"delayMinMs":30,"delayMaxMs":90,
              "errorStatusCode":503,"errorBody":"drill","abortConnection":false,
              "requiredHeader":"X-Chaos","requiredHeaderValue":"on","announce":false}
-            """);
+            """
+        );
 
         Assert.True(plan.FaultInjectionByRoute.TryGetValue("r1", out var config));
         Assert.True(config!.Enabled);
@@ -297,25 +363,38 @@ public class FaultInjectionExecutionPlanTests
         {
             RouteId = "r1",
             ClusterId = "c1",
-            Match = new RouteMatch { Path = "/{**catchAll}" }
+            Match = new RouteMatch { Path = "/{**catchAll}" },
         };
 
         var routePlugins = configJson is null
             ? ImmutableDictionary<string, ImmutableArray<PluginBindingSnapshot>>.Empty
             : ImmutableDictionary<string, ImmutableArray<PluginBindingSnapshot>>.Empty.Add(
                 "r1",
-                [new PluginBindingSnapshot("b1", "fault-injection", PluginBindingScope.Route, "r1", configJson, 1, 1, 0)]);
+                [
+                    new PluginBindingSnapshot(
+                        "b1",
+                        "fault-injection",
+                        PluginBindingScope.Route,
+                        "r1",
+                        configJson,
+                        1,
+                        1,
+                        0
+                    ),
+                ]
+            );
 
         var snapshot = GatewaySnapshot.Empty with
         {
             Version = 1,
             Routes = [route],
-            RoutePlugins = routePlugins
+            RoutePlugins = routePlugins,
         };
 
         var provider = new GatewayPluginExecutionPlanProvider(
             new FakePublisher(snapshot),
-            NullLogger<GatewayPluginExecutionPlanProvider>.Instance);
+            NullLogger<GatewayPluginExecutionPlanProvider>.Instance
+        );
 
         return provider.Current;
     }

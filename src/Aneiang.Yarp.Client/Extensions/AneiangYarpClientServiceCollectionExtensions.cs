@@ -1,11 +1,11 @@
 using Aneiang.Yarp.GatewayRegistry;
-using GatewayGrpc = Aneiang.Yarp.GatewayRegistry.GatewayRegistry;
 using Aneiang.Yarp.Models;
 using Aneiang.Yarp.Services;
 using Grpc.Net.Client;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using GatewayGrpc = Aneiang.Yarp.GatewayRegistry.GatewayRegistry;
 
 namespace Aneiang.Yarp.Extensions;
 
@@ -36,7 +36,8 @@ public static class AneiangYarpClientServiceCollectionExtensions
     /// </example>
     public static IServiceCollection AddAneiangYarpClient(
         this IServiceCollection services,
-        Action<GatewayRegistrationOptions>? configureOptions = null)
+        Action<GatewayRegistrationOptions>? configureOptions = null
+    )
     {
         ConfigureClientInfrastructure(services, configureOptions);
         services.AddSingleton<GatewayAutoRegistrationClient>();
@@ -47,8 +48,7 @@ public static class AneiangYarpClientServiceCollectionExtensions
     /// <summary>
     /// Register client services without the hosted service (used by gateway to support upstream registration).
     /// </summary>
-    public static IServiceCollection AddAneiangYarpClientInternal(
-        this IServiceCollection services)
+    public static IServiceCollection AddAneiangYarpClientInternal(this IServiceCollection services)
     {
         ConfigureClientInfrastructure(services, null);
         services.AddSingleton<GatewayAutoRegistrationClient>();
@@ -57,7 +57,8 @@ public static class AneiangYarpClientServiceCollectionExtensions
 
     private static void ConfigureClientInfrastructure(
         IServiceCollection services,
-        Action<GatewayRegistrationOptions>? configureOptions)
+        Action<GatewayRegistrationOptions>? configureOptions
+    )
     {
         services.AddHttpClient();
         ConfigureRegistrationOptions(services, configureOptions);
@@ -70,8 +71,10 @@ public static class AneiangYarpClientServiceCollectionExtensions
             // HTTP/1.1 + HTTP/2 on the same cleartext port. Use a dedicated HTTP/2 port.
             // Priority: options.GrpcPort > Gateway:Grpc:Port config > port+1 fallback.
             // See UseYarpKestrelAutoConfig / KestrelExtensions.TryParseAndConfigure.
-            if (Uri.TryCreate(gatewayUrl, UriKind.Absolute, out var gwUri) &&
-                gwUri.Scheme.Equals("http", StringComparison.OrdinalIgnoreCase))
+            if (
+                Uri.TryCreate(gatewayUrl, UriKind.Absolute, out var gwUri)
+                && gwUri.Scheme.Equals("http", StringComparison.OrdinalIgnoreCase)
+            )
             {
                 var grpcPort = options.GrpcPort ?? (gwUri.Port + 1);
                 gatewayUrl = $"{gwUri.Scheme}://{gwUri.Host}:{grpcPort}{gwUri.PathAndQuery}";
@@ -83,10 +86,10 @@ public static class AneiangYarpClientServiceCollectionExtensions
             // http:// gateway never reaches this branch — there is no certificate to validate.
             var handler = CreateGrpcHandler(options.AllowUntrustedGrpcCertificate);
 
-            return GrpcChannel.ForAddress(gatewayUrl, new GrpcChannelOptions
-            {
-                HttpHandler = handler
-            });
+            return GrpcChannel.ForAddress(
+                gatewayUrl,
+                new GrpcChannelOptions { HttpHandler = handler }
+            );
         });
         services.AddSingleton(sp =>
         {
@@ -105,21 +108,20 @@ public static class AneiangYarpClientServiceCollectionExtensions
     /// false so the validating path is what a deployment gets without asking.
     /// </param>
     [System.Diagnostics.CodeAnalysis.SuppressMessage(
-        "Security", "CA5359:Do not disable certificate validation",
-        Justification = "The non-validating branch is reachable only when Gateway:Registration:AllowUntrustedGrpcCertificate is explicitly true; the default path returns a handler that validates normally.")]
+        "Security",
+        "CA5359:Do not disable certificate validation",
+        Justification = "The non-validating branch is reachable only when Gateway:Registration:AllowUntrustedGrpcCertificate is explicitly true; the default path returns a handler that validates normally."
+    )]
     private static SocketsHttpHandler CreateGrpcHandler(bool allowUntrustedCertificate)
     {
-        var handler = new SocketsHttpHandler
-        {
-            EnableMultipleHttp2Connections = true
-        };
+        var handler = new SocketsHttpHandler { EnableMultipleHttp2Connections = true };
 
         if (!allowUntrustedCertificate)
             return handler;
 
         handler.SslOptions = new System.Net.Security.SslClientAuthenticationOptions
         {
-            RemoteCertificateValidationCallback = (_, _, _, _) => true
+            RemoteCertificateValidationCallback = (_, _, _, _) => true,
         };
 
         return handler;
@@ -127,11 +129,14 @@ public static class AneiangYarpClientServiceCollectionExtensions
 
     internal static void ConfigureRegistrationOptions(
         IServiceCollection services,
-        Action<GatewayRegistrationOptions>? configureOptions)
+        Action<GatewayRegistrationOptions>? configureOptions
+    )
     {
-        services.AddOptions<GatewayRegistrationOptions>()
-            .Configure<IConfiguration>((o, c) =>
-                c.GetSection(GatewayRegistrationOptions.SectionName).Bind(o));
+        services
+            .AddOptions<GatewayRegistrationOptions>()
+            .Configure<IConfiguration>(
+                (o, c) => c.GetSection(GatewayRegistrationOptions.SectionName).Bind(o)
+            );
 
         if (configureOptions != null)
             services.Configure(configureOptions);
@@ -142,7 +147,7 @@ public static class AneiangYarpClientServiceCollectionExtensions
     /// <summary>Skips options validation (all config is optional).</summary>
     internal sealed class SkipValidation : IValidateOptions<GatewayRegistrationOptions>
     {
-        public ValidateOptionsResult Validate(string? name, GatewayRegistrationOptions options)
-            => ValidateOptionsResult.Skip;
+        public ValidateOptionsResult Validate(string? name, GatewayRegistrationOptions options) =>
+            ValidateOptionsResult.Skip;
     }
 }

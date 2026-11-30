@@ -10,8 +10,17 @@ internal sealed class Migration008_ToolCallId : ISchemaMigration
     public string Id => "008_tool_call_id";
     public string Description => "Add tool_call_id column to ai_conversations table";
 
-    public Task UpAsync(SqliteConnection conn, SqliteTransaction transaction, CancellationToken ct)
-        => ExecuteAsync(conn, transaction, """
+    public Task UpAsync(
+        SqliteConnection conn,
+        SqliteTransaction transaction,
+        CancellationToken ct
+    ) =>
+        ExecuteAsync(
+            conn,
+            transaction,
+            """
             ALTER TABLE ai_conversations ADD COLUMN tool_call_id TEXT;
-            """, ct);
+            """,
+            ct
+        );
 }

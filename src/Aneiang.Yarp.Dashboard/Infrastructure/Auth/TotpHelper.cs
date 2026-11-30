@@ -41,7 +41,8 @@ public static class TotpHelper
         string base32Secret,
         string code,
         long? lastAcceptedCounter,
-        DateTimeOffset? timestamp = null)
+        DateTimeOffset? timestamp = null
+    )
     {
         if (string.IsNullOrWhiteSpace(code) || code.Length != Digits)
             return TotpValidation.Failed;
@@ -52,14 +53,17 @@ public static class TotpHelper
         for (var offset = -1; offset <= 1; offset++)
         {
             var counter = (now / PeriodSeconds) + offset;
-            if (counter < 0) continue;
+            if (counter < 0)
+                continue;
 
             var expected = GenerateCode(secret, counter);
             var matched = CryptographicOperations.FixedTimeEquals(
                 Encoding.ASCII.GetBytes(expected.PadLeft(Digits, '0')),
-                Encoding.ASCII.GetBytes(code.PadLeft(Digits, '0')));
+                Encoding.ASCII.GetBytes(code.PadLeft(Digits, '0'))
+            );
 
-            if (!matched) continue;
+            if (!matched)
+                continue;
 
             // The window is deliberate (clock skew), the reuse is not. A code that matched an
             // already-used step is refused even though it is arithmetically correct.
@@ -86,20 +90,24 @@ public static class TotpHelper
     }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage(
-        "Security", "CA5350:Do not use weak cryptographic algorithms",
-        Justification = "RFC 6238 specifies HMAC-SHA1 for TOTP and every mainstream authenticator app assumes it; the otpauth:// URI advertises algorithm=SHA1. SHA-1 collisions do not apply to HMAC, and switching the hash would silently break existing enrolments.")]
+        "Security",
+        "CA5350:Do not use weak cryptographic algorithms",
+        Justification = "RFC 6238 specifies HMAC-SHA1 for TOTP and every mainstream authenticator app assumes it; the otpauth:// URI advertises algorithm=SHA1. SHA-1 collisions do not apply to HMAC, and switching the hash would silently break existing enrolments."
+    )]
     private static string GenerateCode(byte[] secret, long counter)
     {
         var counterBytes = BitConverter.GetBytes(counter);
-        if (BitConverter.IsLittleEndian) Array.Reverse(counterBytes);
+        if (BitConverter.IsLittleEndian)
+            Array.Reverse(counterBytes);
 
         using var hmac = new HMACSHA1(secret);
         var hash = hmac.ComputeHash(counterBytes);
         var offset = hash[^1] & 0x0F;
-        var binary = ((hash[offset] & 0x7F) << 24) |
-                     ((hash[offset + 1] & 0xFF) << 16) |
-                     ((hash[offset + 2] & 0xFF) << 8) |
-                     (hash[offset + 3] & 0xFF);
+        var binary =
+            ((hash[offset] & 0x7F) << 24)
+            | ((hash[offset + 1] & 0xFF) << 16)
+            | ((hash[offset + 2] & 0xFF) << 8)
+            | (hash[offset + 3] & 0xFF);
         var code = binary % (int)Math.Pow(10, Digits);
         return code.ToString().PadLeft(Digits, '0');
     }
@@ -116,7 +124,8 @@ public static class TotpHelper
         foreach (var c in base32)
         {
             var val = alphabet.IndexOf(c);
-            if (val < 0) continue;
+            if (val < 0)
+                continue;
             buffer = (buffer << 5) | val;
             bitsLeft += 5;
             if (bitsLeft >= 8)
@@ -152,7 +161,6 @@ public static class TotpHelper
 
         return result.ToString();
     }
-
 }
 
 /// <summary>Result of a TOTP check: whether it passed and which time step it belonged to.</summary>

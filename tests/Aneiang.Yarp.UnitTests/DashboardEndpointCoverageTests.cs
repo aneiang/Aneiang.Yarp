@@ -52,24 +52,35 @@ public class DashboardEndpointCoverageTests
 
         // A parse regression that yields almost nothing must fail loudly instead of passing
         // every (zero) check - the same reasoning as the CI "fewer than N tests" gate.
-        Assert.True(endpoints.Length >= 90,
-            $"Only {endpoints.Length} endpoints were discovered; the controller parser is broken.");
+        Assert.True(
+            endpoints.Length >= 90,
+            $"Only {endpoints.Length} endpoints were discovered; the controller parser is broken."
+        );
 
         var unreferenced = new List<string>();
         foreach (var (method, template) in endpoints)
         {
-            if (template.StartsWith(ClientSdkPrefix, StringComparison.Ordinal)) continue;
-            if (NotPanelEndpoints.Contains($"{method} {template}")) continue;
-            if (IsReferenced(template, frontend)) continue;
+            if (template.StartsWith(ClientSdkPrefix, StringComparison.Ordinal))
+                continue;
+            if (NotPanelEndpoints.Contains($"{method} {template}"))
+                continue;
+            if (IsReferenced(template, frontend))
+                continue;
             unreferenced.Add($"{method} {template}");
         }
 
-        Assert.True(unreferenced.Count == 0,
-            "These management endpoints have no caller in the dashboard front end:" +
-            Environment.NewLine + string.Join(Environment.NewLine, unreferenced.OrderBy(x => x, StringComparer.Ordinal)) +
-            Environment.NewLine +
-            "If the endpoint is internal (client SDK, redundant read), add it to NotPanelEndpoints " +
-            "with a reason. Otherwise the feature is only half delivered: an operator cannot reach it.");
+        Assert.True(
+            unreferenced.Count == 0,
+            "These management endpoints have no caller in the dashboard front end:"
+                + Environment.NewLine
+                + string.Join(
+                    Environment.NewLine,
+                    unreferenced.OrderBy(x => x, StringComparer.Ordinal)
+                )
+                + Environment.NewLine
+                + "If the endpoint is internal (client SDK, redundant read), add it to NotPanelEndpoints "
+                + "with a reason. Otherwise the feature is only half delivered: an operator cannot reach it."
+        );
     }
 
     /// <summary>
@@ -79,11 +90,18 @@ public class DashboardEndpointCoverageTests
     [Fact]
     public void Allow_list_entries_still_correspond_to_real_endpoints()
     {
-        var endpoints = ReadBackendEndpoints().Select(e => $"{e.Method} {e.Template}").ToHashSet(StringComparer.Ordinal);
-        var stale = NotPanelEndpoints.Where(entry => !endpoints.Contains(entry)).OrderBy(x => x, StringComparer.Ordinal).ToArray();
+        var endpoints = ReadBackendEndpoints()
+            .Select(e => $"{e.Method} {e.Template}")
+            .ToHashSet(StringComparer.Ordinal);
+        var stale = NotPanelEndpoints
+            .Where(entry => !endpoints.Contains(entry))
+            .OrderBy(x => x, StringComparer.Ordinal)
+            .ToArray();
 
-        Assert.True(stale.Length == 0,
-            "These allow-list entries no longer match any endpoint: " + string.Join(", ", stale));
+        Assert.True(
+            stale.Length == 0,
+            "These allow-list entries no longer match any endpoint: " + string.Join(", ", stale)
+        );
     }
 
     /// <summary>
@@ -98,7 +116,8 @@ public class DashboardEndpointCoverageTests
         var parts = Regex.Split(template, @"\{[^}]*\}");
         for (var i = 0; i < parts.Length; i++)
         {
-            if (i > 0) builder.Append("[^\\n]{0,160}?");
+            if (i > 0)
+                builder.Append("[^\\n]{0,160}?");
             builder.Append(Regex.Escape(parts[i]));
         }
 
@@ -110,12 +129,23 @@ public class DashboardEndpointCoverageTests
         var root = FindRepositoryDirectory("src");
         var results = new List<(string, string)>();
         var routePattern = new Regex(@"\[Route\(""([^""]*)""\)\]", RegexOptions.Compiled);
-        var actionPattern = new Regex(@"\[Http(Get|Post|Put|Delete|Patch)(?:\(""([^""]*)""\))?\]", RegexOptions.Compiled);
+        var actionPattern = new Regex(
+            @"\[Http(Get|Post|Put|Delete|Patch)(?:\(""([^""]*)""\))?\]",
+            RegexOptions.Compiled
+        );
 
-        foreach (var file in Directory.EnumerateFiles(root, "*Controller.cs", SearchOption.AllDirectories))
+        foreach (
+            var file in Directory.EnumerateFiles(
+                root,
+                "*Controller.cs",
+                SearchOption.AllDirectories
+            )
+        )
         {
             var source = File.ReadAllText(file);
-            var classRoute = routePattern.Match(source) is { Success: true } routeMatch ? routeMatch.Groups[1].Value : string.Empty;
+            var classRoute = routePattern.Match(source) is { Success: true } routeMatch
+                ? routeMatch.Groups[1].Value
+                : string.Empty;
 
             foreach (Match match in actionPattern.Matches(source))
             {
@@ -129,7 +159,10 @@ public class DashboardEndpointCoverageTests
                 }
                 else if (classRoute.Length > 0)
                 {
-                    full = "/" + classRoute.Trim('/') + (relative.Length > 0 ? "/" + relative.Trim('/') : string.Empty);
+                    full =
+                        "/"
+                        + classRoute.Trim('/')
+                        + (relative.Length > 0 ? "/" + relative.Trim('/') : string.Empty);
                 }
                 else
                 {
@@ -138,7 +171,8 @@ public class DashboardEndpointCoverageTests
 
                 // Page routes are served by views, so "no JS caller" is normal there. This
                 // test is about the API surface only.
-                if (!full.StartsWith("/api/", StringComparison.OrdinalIgnoreCase)) continue;
+                if (!full.StartsWith("/api/", StringComparison.OrdinalIgnoreCase))
+                    continue;
 
                 results.Add((method, Normalize(full)));
             }
@@ -159,12 +193,24 @@ public class DashboardEndpointCoverageTests
         var dashboard = FindRepositoryDirectory("src/Aneiang.Yarp.Dashboard");
         var builder = new StringBuilder();
 
-        foreach (var file in Directory.EnumerateFiles(Path.Combine(dashboard, "wwwroot", "js"), "*.js", SearchOption.AllDirectories))
+        foreach (
+            var file in Directory.EnumerateFiles(
+                Path.Combine(dashboard, "wwwroot", "js"),
+                "*.js",
+                SearchOption.AllDirectories
+            )
+        )
         {
             builder.AppendLine(NormalizeForMatching(File.ReadAllText(file)));
         }
 
-        foreach (var file in Directory.EnumerateFiles(Path.Combine(dashboard, "Views"), "*.cshtml", SearchOption.AllDirectories))
+        foreach (
+            var file in Directory.EnumerateFiles(
+                Path.Combine(dashboard, "Views"),
+                "*.cshtml",
+                SearchOption.AllDirectories
+            )
+        )
         {
             builder.AppendLine(NormalizeForMatching(File.ReadAllText(file)));
         }
@@ -191,7 +237,9 @@ public class DashboardEndpointCoverageTests
     /// </remarks>
     private static string NormalizeForMatching(string source)
     {
-        var prefixPattern = new Regex(@"(?:var|let|const)\s+(\w+)\s*=\s*['""`](/api/[^'""`]*)['""`]");
+        var prefixPattern = new Regex(
+            @"(?:var|let|const)\s+(\w+)\s*=\s*['""`](/api/[^'""`]*)['""`]"
+        );
         foreach (Match match in prefixPattern.Matches(source))
         {
             var name = Regex.Escape(match.Groups[1].Value);
@@ -213,10 +261,13 @@ public class DashboardEndpointCoverageTests
         while (directory is not null)
         {
             var candidate = Path.Combine(directory.FullName, relativePath);
-            if (Directory.Exists(candidate)) return candidate;
+            if (Directory.Exists(candidate))
+                return candidate;
             directory = directory.Parent;
         }
 
-        throw new DirectoryNotFoundException($"Could not locate '{relativePath}' above '{AppContext.BaseDirectory}'.");
+        throw new DirectoryNotFoundException(
+            $"Could not locate '{relativePath}' above '{AppContext.BaseDirectory}'."
+        );
     }
 }

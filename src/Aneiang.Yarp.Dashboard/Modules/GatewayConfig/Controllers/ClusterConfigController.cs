@@ -30,8 +30,15 @@ public class ClusterConfigController : ConfigControllerBase
         IGatewayIdentityService identityService,
         IConfigSnapshotScheduler snapshotScheduler,
         IOptionsMonitor<ConfigHistoryOptions> configHistoryOptions,
-        IConfigurationValidator validator)
-        : base(persistenceService, dynamicConfig, memoryCache, snapshotScheduler, configHistoryOptions)
+        IConfigurationValidator validator
+    )
+        : base(
+            persistenceService,
+            dynamicConfig,
+            memoryCache,
+            snapshotScheduler,
+            configHistoryOptions
+        )
     {
         _logger = logger;
         _identityService = identityService;
@@ -48,7 +55,8 @@ public class ClusterConfigController : ConfigControllerBase
         {
             _logger.LogInformation("Save cluster requested: {ClusterId}", clusterId);
 
-            if (TryRejectStaleWrite(out var stale)) return stale!;
+            if (TryRejectStaleWrite(out var stale))
+                return stale!;
 
             ClusterConfig? cluster;
             try
@@ -59,15 +67,28 @@ public class ClusterConfigController : ConfigControllerBase
             {
                 // Point at the offending property: "Cannot convert string '' to boolean"
                 // alone gives no hint which field of a 20-field cluster form is wrong.
-                var where = parseEx is JsonException jsonEx && !string.IsNullOrEmpty(jsonEx.Path)
-                    ? $" at '{jsonEx.Path}'"
-                    : string.Empty;
-                _logger.LogWarning(parseEx, "Cluster configuration rejected: {ClusterId}", clusterId);
-                return BadRequest(new { code = 400, message = $"Invalid cluster configuration{where}: {parseEx.Message}" });
+                var where =
+                    parseEx is JsonException jsonEx && !string.IsNullOrEmpty(jsonEx.Path)
+                        ? $" at '{jsonEx.Path}'"
+                        : string.Empty;
+                _logger.LogWarning(
+                    parseEx,
+                    "Cluster configuration rejected: {ClusterId}",
+                    clusterId
+                );
+                return BadRequest(
+                    new
+                    {
+                        code = 400,
+                        message = $"Invalid cluster configuration{where}: {parseEx.Message}",
+                    }
+                );
             }
 
             if (cluster == null)
-                return BadRequest(new { code = 400, message = "Cluster configuration is required" });
+                return BadRequest(
+                    new { code = 400, message = "Cluster configuration is required" }
+                );
 
             cluster = cluster with { ClusterId = clusterId };
 
@@ -79,12 +100,14 @@ public class ClusterConfigController : ConfigControllerBase
                     Destinations = cluster.Destinations.ToDictionary(
                         kv => kv.Key,
                         kv => kv.Value with { Health = null }
-                    )
+                    ),
                 };
             }
 
             if (cluster.Destinations == null || cluster.Destinations.Count == 0)
-                return BadRequest(new { code = 400, message = "At least one destination is required" });
+                return BadRequest(
+                    new { code = 400, message = "At least one destination is required" }
+                );
 
             // Same pre-flight as routes: malformed addresses, a session affinity key that is
             // missing, an unparsable health-check interval — all rejected here instead of
@@ -92,29 +115,56 @@ public class ClusterConfigController : ConfigControllerBase
             var validation = await _validator.ValidateClusterAsync(cluster);
             if (!validation.Ok)
             {
-                _logger.LogWarning("Cluster configuration rejected by validation: {ClusterId} ({Count} error(s))",
-                    clusterId, validation.Errors.Count);
-                return BadRequest(new
-                {
-                    code = 400,
-                    message = validation.Errors[0].Message,
-                    validation
-                });
+                _logger.LogWarning(
+                    "Cluster configuration rejected by validation: {ClusterId} ({Count} error(s))",
+                    clusterId,
+                    validation.Errors.Count
+                );
+                return BadRequest(
+                    new
+                    {
+                        code = 400,
+                        message = validation.Errors[0].Message,
+                        validation,
+                    }
+                );
             }
 
-            SnapshotScheduler.QueueSnapshot($"After cluster '{clusterId}' saved via dashboard", GetClientIp());
+            SnapshotScheduler.QueueSnapshot(
+                $"After cluster '{clusterId}' saved via dashboard",
+                GetClientIp()
+            );
 
-            var result = await DynamicConfig.TryAddClusterConfig(cluster, "dashboard", "dashboard-user");
+            var result = await DynamicConfig.TryAddClusterConfig(
+                cluster,
+                "dashboard",
+                "dashboard-user"
+            );
 
-            if (result.Success) InvalidateQueryCaches();
+            if (result.Success)
+                InvalidateQueryCaches();
             return result.Success
-                ? Ok(new { code = 200, message = result.Message, clusterId = clusterId })
+                ? Ok(
+                    new
+                    {
+                        code = 200,
+                        message = result.Message,
+                        clusterId = clusterId,
+                    }
+                )
                 : BadRequest(new { code = 400, message = result.Message });
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to save cluster: {ClusterId}", clusterId);
-            return StatusCode(500, new { code = 500, message = SafeErrorMessages.Create(HttpContext, "Save failed", ex) });
+            return StatusCode(
+                500,
+                new
+                {
+                    code = 500,
+                    message = SafeErrorMessages.Create(HttpContext, "Save failed", ex),
+                }
+            );
         }
     }
 
@@ -128,21 +178,40 @@ public class ClusterConfigController : ConfigControllerBase
         {
             _logger.LogInformation("Delete cluster requested: {ClusterId}", clusterId);
 
-            if (TryRejectStaleWrite(out var stale)) return stale!;
+            if (TryRejectStaleWrite(out var stale))
+                return stale!;
 
-            await PersistenceService.SaveSnapshotAsync($"Before cluster '{clusterId}' deleted via dashboard", GetClientIp());
+            await PersistenceService.SaveSnapshotAsync(
+                $"Before cluster '{clusterId}' deleted via dashboard",
+                GetClientIp()
+            );
 
             var result = await DynamicConfig.TryRemoveCluster(clusterId);
 
-            if (result.Success) InvalidateQueryCaches();
+            if (result.Success)
+                InvalidateQueryCaches();
             return result.Success
-                ? Ok(new { code = 200, message = result.Message, clusterId = clusterId })
+                ? Ok(
+                    new
+                    {
+                        code = 200,
+                        message = result.Message,
+                        clusterId = clusterId,
+                    }
+                )
                 : BadRequest(new { code = 400, message = result.Message });
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to delete cluster: {ClusterId}", clusterId);
-            return StatusCode(500, new { code = 500, message = SafeErrorMessages.Create(HttpContext, "Delete failed", ex) });
+            return StatusCode(
+                500,
+                new
+                {
+                    code = 500,
+                    message = SafeErrorMessages.Create(HttpContext, "Delete failed", ex),
+                }
+            );
         }
     }
 
@@ -166,19 +235,23 @@ public class ClusterConfigController : ConfigControllerBase
                 return BadRequest(new { code = 400, message = "newClusterId is required" });
 
             Dictionary<string, string> destinations = new();
-            if (config.TryGetProperty("destinations", out var destsProp) || config.TryGetProperty("Destinations", out destsProp))
+            if (
+                config.TryGetProperty("destinations", out var destsProp)
+                || config.TryGetProperty("Destinations", out destsProp)
+            )
             {
                 if (destsProp.ValueKind == JsonValueKind.Object)
                 {
                     foreach (var dest in destsProp.EnumerateObject())
                     {
-                        var address = dest.Value.ValueKind == JsonValueKind.String
-                            ? dest.Value.GetString() ?? string.Empty
+                        var address =
+                            dest.Value.ValueKind == JsonValueKind.String
+                                ? dest.Value.GetString() ?? string.Empty
                             : dest.Value.TryGetProperty("address", out var addrProp)
                                 ? addrProp.GetString() ?? string.Empty
-                                : dest.Value.TryGetProperty("Address", out var addrPascalProp)
-                                    ? addrPascalProp.GetString() ?? string.Empty
-                                    : string.Empty;
+                            : dest.Value.TryGetProperty("Address", out var addrPascalProp)
+                                ? addrPascalProp.GetString() ?? string.Empty
+                            : string.Empty;
                         if (!string.IsNullOrEmpty(address))
                             destinations[dest.Name] = address;
                     }
@@ -193,19 +266,40 @@ public class ClusterConfigController : ConfigControllerBase
                 loadBalancingPolicy = lbpProp.GetString();
 
             var result = await _identityService.RenameClusterAsync(
-                clusterId, newClusterId, destinations, loadBalancingPolicy,
-                clientIp: GetClientIp(), operatorName: "dashboard-user",
-                ct: HttpContext.RequestAborted);
+                clusterId,
+                newClusterId,
+                destinations,
+                loadBalancingPolicy,
+                clientIp: GetClientIp(),
+                operatorName: "dashboard-user",
+                ct: HttpContext.RequestAborted
+            );
 
-            if (result.Success) InvalidateQueryCaches();
+            if (result.Success)
+                InvalidateQueryCaches();
             return result.Success
-                ? Ok(new { code = 200, message = result.Message, oldClusterId = clusterId, newClusterId = newClusterId })
+                ? Ok(
+                    new
+                    {
+                        code = 200,
+                        message = result.Message,
+                        oldClusterId = clusterId,
+                        newClusterId = newClusterId,
+                    }
+                )
                 : BadRequest(new { code = 400, message = result.Message });
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to rename cluster: {ClusterId}", clusterId);
-            return StatusCode(500, new { code = 500, message = SafeErrorMessages.Create(HttpContext, "Rename failed", ex) });
+            return StatusCode(
+                500,
+                new
+                {
+                    code = 500,
+                    message = SafeErrorMessages.Create(HttpContext, "Rename failed", ex),
+                }
+            );
         }
     }
 
@@ -214,36 +308,59 @@ public class ClusterConfigController : ConfigControllerBase
     /// route are refused (per-item failure) and left intact.
     /// </summary>
     [HttpPost("clusters/batch-delete")]
-    public async Task<IActionResult> BatchDeleteClusters([FromBody] BatchDeleteClustersRequest request)
+    public async Task<IActionResult> BatchDeleteClusters(
+        [FromBody] BatchDeleteClustersRequest request
+    )
     {
         if (request is null || request.ClusterIds is null || request.ClusterIds.Count == 0)
-            return BadRequest(new { code = 400, message = "clusterIds is required and must be non-empty" });
+            return BadRequest(
+                new { code = 400, message = "clusterIds is required and must be non-empty" }
+            );
 
         try
         {
-            _logger.LogInformation("Batch delete {Count} cluster(s) requested", request.ClusterIds.Count);
-            await PersistenceService.SaveSnapshotAsync($"Before batch delete {request.ClusterIds.Count} cluster(s) via dashboard", GetClientIp());
+            _logger.LogInformation(
+                "Batch delete {Count} cluster(s) requested",
+                request.ClusterIds.Count
+            );
+            await PersistenceService.SaveSnapshotAsync(
+                $"Before batch delete {request.ClusterIds.Count} cluster(s) via dashboard",
+                GetClientIp()
+            );
 
-            var result = await DynamicConfig.BatchDeleteClustersAsync(request.ClusterIds, "dashboard-user");
-            if (result.Succeeded > 0) InvalidateQueryCaches();
+            var result = await DynamicConfig.BatchDeleteClustersAsync(
+                request.ClusterIds,
+                "dashboard-user"
+            );
+            if (result.Succeeded > 0)
+                InvalidateQueryCaches();
 
-            return Ok(new
-            {
-                code = 200,
-                message = result.Message,
-                data = new
+            return Ok(
+                new
                 {
-                    succeeded = result.Succeeded,
-                    failed = result.Failed,
-                    total = result.Total,
-                    items = result.Items
+                    code = 200,
+                    message = result.Message,
+                    data = new
+                    {
+                        succeeded = result.Succeeded,
+                        failed = result.Failed,
+                        total = result.Total,
+                        items = result.Items,
+                    },
                 }
-            });
+            );
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to batch delete clusters");
-            return StatusCode(500, new { code = 500, message = SafeErrorMessages.Create(HttpContext, "Batch delete failed", ex) });
+            return StatusCode(
+                500,
+                new
+                {
+                    code = 500,
+                    message = SafeErrorMessages.Create(HttpContext, "Batch delete failed", ex),
+                }
+            );
         }
     }
 }

@@ -9,10 +9,17 @@ public interface IAIConversationRepository
     Task SaveMessageAsync(AIConversationEntry entry, CancellationToken ct = default);
 
     /// <summary>Get recent messages for a session, ordered chronologically.</summary>
-    Task<IReadOnlyList<AIConversationEntry>> GetSessionMessagesAsync(string sessionId, int maxCount = 20, CancellationToken ct = default);
+    Task<IReadOnlyList<AIConversationEntry>> GetSessionMessagesAsync(
+        string sessionId,
+        int maxCount = 20,
+        CancellationToken ct = default
+    );
 
     /// <summary>List all sessions with their last activity time.</summary>
-    Task<IReadOnlyList<AISessionSummary>> ListSessionsAsync(int maxCount = 50, CancellationToken ct = default);
+    Task<IReadOnlyList<AISessionSummary>> ListSessionsAsync(
+        int maxCount = 50,
+        CancellationToken ct = default
+    );
 
     /// <summary>Delete a session and all its messages.</summary>
     Task DeleteSessionAsync(string sessionId, CancellationToken ct = default);

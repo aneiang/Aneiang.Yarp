@@ -11,15 +11,29 @@ namespace Aneiang.Yarp.Services;
 internal interface IClusterConfigManager
 {
     /// <summary>Add or update a cluster from a complete native <see cref="ClusterConfig"/>.</summary>
-    Task<RouteOperationResult> TryAddClusterConfig(ClusterConfig cluster, string source, string? createdBy);
+    Task<RouteOperationResult> TryAddClusterConfig(
+        ClusterConfig cluster,
+        string source,
+        string? createdBy
+    );
 
     /// <summary>Add or update a cluster with destinations dictionary.</summary>
-    Task<RouteOperationResult> TryAddCluster(string clusterId, Dictionary<string, string> destinations,
-        string? loadBalancingPolicy, Models.HealthCheckConfig? healthCheck, string source, string? createdBy,
-        Dictionary<string, string>? metadata = null);
+    Task<RouteOperationResult> TryAddCluster(
+        string clusterId,
+        Dictionary<string, string> destinations,
+        string? loadBalancingPolicy,
+        Models.HealthCheckConfig? healthCheck,
+        string source,
+        string? createdBy,
+        Dictionary<string, string>? metadata = null
+    );
 
     /// <summary>Add a new cluster from a creation request.</summary>
-    Task<RouteOperationResult> TryAddCluster(CreateClusterRequest request, string source, string? createdBy);
+    Task<RouteOperationResult> TryAddCluster(
+        CreateClusterRequest request,
+        string source,
+        string? createdBy
+    );
 
     /// <summary>Partially update an existing cluster.</summary>
     Task<RouteOperationResult> TryUpdateCluster(string clusterId, UpdateClusterRequest request);
@@ -28,9 +42,15 @@ internal interface IClusterConfigManager
     Task<RouteOperationResult> TryRemoveCluster(string clusterId);
 
     /// <summary>Atomically rename a cluster and update all referencing routes.</summary>
-    Task<RouteOperationResult> TryRenameCluster(string oldClusterId, string newClusterId,
-        Dictionary<string, string> destinations, string? loadBalancingPolicy,
-        Models.HealthCheckConfig? healthCheck, string source, string? createdBy);
+    Task<RouteOperationResult> TryRenameCluster(
+        string oldClusterId,
+        string newClusterId,
+        Dictionary<string, string> destinations,
+        string? loadBalancingPolicy,
+        Models.HealthCheckConfig? healthCheck,
+        string source,
+        string? createdBy
+    );
 
     /// <summary>Get all current clusters from the proxy provider.</summary>
     IReadOnlyList<ClusterConfig> GetClusters();

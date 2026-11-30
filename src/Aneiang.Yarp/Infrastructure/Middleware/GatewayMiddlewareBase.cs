@@ -24,7 +24,8 @@ public abstract class GatewayMiddlewareBase
         RequestDelegate next,
         IOptions<GatewayMiddlewareOptions> dashOptions,
         IGatewayPluginManager? pluginManager = null,
-        IDynamicYarpConfigService? yarpConfig = null)
+        IDynamicYarpConfigService? yarpConfig = null
+    )
     {
         Next = next;
         DashPrefix = "/" + dashOptions.Value.RoutePrefix.Trim('/');
@@ -38,23 +39,26 @@ public abstract class GatewayMiddlewareBase
     protected bool IsDashboardRequest(HttpContext context)
     {
         var path = context.Request.Path.Value ?? "";
-        return path.StartsWith(DashPrefix, StringComparison.OrdinalIgnoreCase) ||
-               path.StartsWith(ContentRoot, StringComparison.OrdinalIgnoreCase);
+        return path.StartsWith(DashPrefix, StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith(ContentRoot, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
     /// Returns <c>true</c> if the named plugin is currently enabled.
     /// Returns <c>true</c> when no plugin manager was provided (pass-through).
     /// </summary>
-    protected bool IsPluginEnabled(string pluginName)
-        => _pluginManager?.IsPluginEnabled(pluginName) ?? true;
+    protected bool IsPluginEnabled(string pluginName) =>
+        _pluginManager?.IsPluginEnabled(pluginName) ?? true;
 
     /// <summary>
     /// Resolves the stable cluster UID from the dynamic YARP configuration.
     /// Returns <c>null</c> when no config service was provided or the cluster is not found.
     /// </summary>
-    protected string? ResolveClusterUid(string clusterId)
-        => _yarpConfig?.GetDynamicConfig()?.Clusters.FirstOrDefault(c =>
-            string.Equals(c.Config.ClusterId, clusterId, StringComparison.OrdinalIgnoreCase))
+    protected string? ResolveClusterUid(string clusterId) =>
+        _yarpConfig
+            ?.GetDynamicConfig()
+            ?.Clusters.FirstOrDefault(c =>
+                string.Equals(c.Config.ClusterId, clusterId, StringComparison.OrdinalIgnoreCase)
+            )
             ?.ClusterUid;
 }

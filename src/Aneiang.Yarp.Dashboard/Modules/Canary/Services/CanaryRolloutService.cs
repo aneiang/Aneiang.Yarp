@@ -44,8 +44,9 @@ public sealed class CanaryRolloutService : ICanaryRolloutService
     /// restart the delta would be meaningless, which is exactly why restored rollouts come back
     /// paused instead of resuming on their own.
     /// </summary>
-    private readonly Dictionary<string, Dictionary<string, Counter>> _windowBaseline =
-        new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Dictionary<string, Counter>> _windowBaseline = new(
+        StringComparer.Ordinal
+    );
 
     public CanaryRolloutService(
         IDynamicYarpConfigService config,
@@ -54,7 +55,8 @@ public sealed class CanaryRolloutService : ICanaryRolloutService
         IOptions<CanaryOptions> options,
         ILogger<CanaryRolloutService> logger,
         NotificationDispatcher? notifications = null,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null
+    )
     {
         _config = config;
         _metrics = metrics;
@@ -73,20 +75,23 @@ public sealed class CanaryRolloutService : ICanaryRolloutService
         for (var i = 0; i < _rollouts.Count; i++)
         {
             var rollout = _rollouts[i];
-            if (rollout.Phase != CanaryPhase.Observing) continue;
+            if (rollout.Phase != CanaryPhase.Observing)
+                continue;
 
             _rollouts[i] = rollout with
             {
                 Phase = CanaryPhase.Paused,
                 LastVerdict = CanaryVerdict.Pause,
                 LastCode = "restarted",
-                LastReason = "Gateway restarted while this rollout was being observed. Weights were left "
-                             + "at the last applied step; resume to open a fresh window, or abort to restore."
+                LastReason =
+                    "Gateway restarted while this rollout was being observed. Weights were left "
+                    + "at the last applied step; resume to open a fresh window, or abort to restore.",
             };
             repaired = true;
         }
 
-        if (repaired) _ledger.Save(_rollouts);
+        if (repaired)
+            _ledger.Save(_rollouts);
     }
 
     /// <inheritdoc />
@@ -99,13 +104,14 @@ public sealed class CanaryRolloutService : ICanaryRolloutService
         }
         finally
         {
-            if (locked) _mutex.Release();
+            if (locked)
+                _mutex.Release();
         }
     }
 
     /// <inheritdoc />
-    public CanaryRollout? Get(string id)
-        => GetAll().FirstOrDefault(r => string.Equals(r.Id, id, StringComparison.OrdinalIgnoreCase));
+    public CanaryRollout? Get(string id) =>
+        GetAll().FirstOrDefault(r => string.Equals(r.Id, id, StringComparison.OrdinalIgnoreCase));
 
     /// <inheritdoc />
     public CanaryObservation? GetLiveObservation(string id)
@@ -114,16 +120,19 @@ public sealed class CanaryRolloutService : ICanaryRolloutService
         try
         {
             var rollout = FindLocked(id);
-            if (rollout is null || rollout.Phase != CanaryPhase.Observing) return null;
+            if (rollout is null || rollout.Phase != CanaryPhase.Observing)
+                return null;
 
             var cluster = _config.GetCluster(rollout.ClusterId);
-            if (cluster is null) return null;
+            if (cluster is null)
+                return null;
 
             return BuildObservation(rollout, cluster);
         }
         finally
         {
-            if (locked) _mutex.Release();
+            if (locked)
+                _mutex.Release();
         }
     }
 
@@ -131,9 +140,11 @@ public sealed class CanaryRolloutService : ICanaryRolloutService
     public async Task<CanaryOperationResult> StartAsync(
         CanaryStartRequest request,
         string? createdBy = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        if (request is null) return CanaryOperationResult.Fail("Request body is required");
+        if (request is null)
+            return CanaryOperationResult.Fail("Request body is required");
 
         var clusterId = request.ClusterId?.Trim();
         if (string.IsNullOrWhiteSpace(clusterId))
@@ -147,21 +158,38 @@ public sealed class CanaryRolloutService : ICanaryRolloutService
                 return CanaryOperationResult.Fail($"Cluster '{clusterId}' not found");
 
             var running = _rollouts.FirstOrDefault(r =>
-                r.IsActive && string.Equals(r.ClusterId, clusterId, StringComparison.OrdinalIgnoreCase));
+                r.IsActive
+                && string.Equals(r.ClusterId, clusterId, StringComparison.OrdinalIgnoreCase)
+            );
             if (running is not null)
                 return CanaryOperationResult.Fail(
-                    $"Cluster '{clusterId}' already has rollout {running.Id} in phase {running.Phase}", running);
+                    $"Cluster '{clusterId}' already has rollout {running.Id} in phase {running.Phase}",
+                    running
+                );
 
-            if (!TryResolveCanaryDestinations(cluster, request, out var canaryIds, out var resolveError))
+            if (
+                !TryResolveCanaryDestinations(
+                    cluster,
+                    request,
+                    out var canaryIds,
+                    out var resolveError
+                )
+            )
                 return CanaryOperationResult.Fail(resolveError!);
 
             if (!TryNormalizeSteps(request.Steps, out var steps, out var stepError))
                 return CanaryOperationResult.Fail(stepError!);
 
             var window = Math.Clamp(
-                request.ObservationWindowSeconds ?? _options.ObservationWindowSeconds, 10, 7200);
+                request.ObservationWindowSeconds ?? _options.ObservationWindowSeconds,
+                10,
+                7200
+            );
             var threshold = Math.Clamp(
-                request.ErrorRateThreshold ?? _options.ErrorRateThreshold, 0.001, 1);
+                request.ErrorRateThreshold ?? _options.ErrorRateThreshold,
+                0.001,
+                1
+            );
             var minSamples = Math.Clamp(request.MinSamples ?? _options.MinSamples, 1, 1_000_000);
 
             var weightKey = CanaryWeightPlanner.ResolveWeightKey(cluster);
@@ -169,26 +197,42 @@ public sealed class CanaryRolloutService : ICanaryRolloutService
             var baseline = cluster.Destinations!.ToDictionary(
                 d => d.Key,
                 d => CanaryWeightPlanner.ReadWeight(d.Value, weightKey, defaultWeight),
-                StringComparer.Ordinal);
-            var explicitIds = cluster.Destinations!
-                .Where(d => d.Value.Metadata is { Count: > 0 } md && md.ContainsKey(weightKey))
+                StringComparer.Ordinal
+            );
+            var explicitIds = cluster
+                .Destinations!.Where(d =>
+                    d.Value.Metadata is { Count: > 0 } md && md.ContainsKey(weightKey)
+                )
                 .Select(d => d.Key)
                 .ToList();
 
-            if (!CanaryWeightPlanner.TryPlan(cluster, canaryIds, steps[0], out var weights, out var planError))
+            if (
+                !CanaryWeightPlanner.TryPlan(
+                    cluster,
+                    canaryIds,
+                    steps[0],
+                    out var weights,
+                    out var planError
+                )
+            )
                 return CanaryOperationResult.Fail(planError!);
 
             // Weights are only honoured by the Weighted policy. Switching it here rather than asking
             // the operator to do it first removes the single most likely reason for "I set 10% and
             // nothing happened".
             var previousPolicy = string.Equals(
-                cluster.LoadBalancingPolicy, WeightedLoadBalancingPolicy.PolicyName, StringComparison.OrdinalIgnoreCase)
+                cluster.LoadBalancingPolicy,
+                WeightedLoadBalancingPolicy.PolicyName,
+                StringComparison.OrdinalIgnoreCase
+            )
                 ? null
                 : cluster.LoadBalancingPolicy;
 
             var applied = await ApplyWeightsAsync(cluster, weights, createdBy, ct);
             if (!applied.Success)
-                return CanaryOperationResult.Fail("Could not apply the first step: " + applied.Message);
+                return CanaryOperationResult.Fail(
+                    "Could not apply the first step: " + applied.Message
+                );
 
             var now = _time.GetUtcNow();
             var rollout = new CanaryRollout
@@ -211,7 +255,7 @@ public sealed class CanaryRolloutService : ICanaryRolloutService
                 MinSamples = minSamples,
                 AutoAdvance = request.AutoAdvance ?? true,
                 Reason = request.Reason,
-                CreatedBy = createdBy
+                CreatedBy = createdBy,
             };
 
             CaptureWindowBaseline(rollout);
@@ -221,10 +265,17 @@ public sealed class CanaryRolloutService : ICanaryRolloutService
 
             _logger.LogInformation(
                 "Canary rollout {RolloutId} started on cluster {ClusterId}: canary={Canary}, steps={Steps}",
-                rollout.Id, rollout.ClusterId, string.Join(",", canaryIds), string.Join(",", steps));
+                rollout.Id,
+                rollout.ClusterId,
+                string.Join(",", canaryIds),
+                string.Join(",", steps)
+            );
 
-            return new CanaryOperationResult(true,
-                $"Rollout {rollout.Id} started at {steps[0]}% (window {window}s)", rollout);
+            return new CanaryOperationResult(
+                true,
+                $"Rollout {rollout.Id} started at {steps[0]}% (window {window}s)",
+                rollout
+            );
         }
         finally
         {
@@ -236,19 +287,30 @@ public sealed class CanaryRolloutService : ICanaryRolloutService
     public async Task<CanaryOperationResult> PromoteAsync(
         string id,
         string? createdBy = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         await _mutex.WaitAsync(ct);
         try
         {
             var rollout = FindLocked(id);
-            if (rollout is null) return CanaryOperationResult.Fail($"Rollout '{id}' not found");
-            if (!rollout.IsActive) return CanaryOperationResult.Fail($"Rollout {rollout.Id} already ended ({rollout.Phase})", rollout);
+            if (rollout is null)
+                return CanaryOperationResult.Fail($"Rollout '{id}' not found");
+            if (!rollout.IsActive)
+                return CanaryOperationResult.Fail(
+                    $"Rollout {rollout.Id} already ended ({rollout.Phase})",
+                    rollout
+                );
 
             var cluster = _config.GetCluster(rollout.ClusterId);
             if (cluster is null)
             {
-                var aborted = await AbortInternalAsync(rollout, "Cluster no longer exists", restoreWeights: false, ct);
+                var aborted = await AbortInternalAsync(
+                    rollout,
+                    "Cluster no longer exists",
+                    restoreWeights: false,
+                    ct
+                );
                 return CanaryOperationResult.Fail("Cluster no longer exists", aborted.Rollout);
             }
 
@@ -265,20 +327,30 @@ public sealed class CanaryRolloutService : ICanaryRolloutService
     public async Task<CanaryOperationResult> ResumeAsync(
         string id,
         string? createdBy = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         await _mutex.WaitAsync(ct);
         try
         {
             var rollout = FindLocked(id);
-            if (rollout is null) return CanaryOperationResult.Fail($"Rollout '{id}' not found");
+            if (rollout is null)
+                return CanaryOperationResult.Fail($"Rollout '{id}' not found");
             if (rollout.Phase != CanaryPhase.Paused)
-                return CanaryOperationResult.Fail($"Rollout {rollout.Id} is {rollout.Phase}, not Paused", rollout);
+                return CanaryOperationResult.Fail(
+                    $"Rollout {rollout.Id} is {rollout.Phase}, not Paused",
+                    rollout
+                );
 
             var cluster = _config.GetCluster(rollout.ClusterId);
             if (cluster is null)
             {
-                var aborted = await AbortInternalAsync(rollout, "Cluster no longer exists", restoreWeights: false, ct);
+                var aborted = await AbortInternalAsync(
+                    rollout,
+                    "Cluster no longer exists",
+                    restoreWeights: false,
+                    ct
+                );
                 return CanaryOperationResult.Fail("Cluster no longer exists", aborted.Rollout);
             }
 
@@ -293,7 +365,7 @@ public sealed class CanaryRolloutService : ICanaryRolloutService
                 StepDeadline = now.AddSeconds(rollout.ObservationWindowSeconds),
                 WindowExtensions = 0,
                 LastCode = "resumed",
-                LastReason = $"Window reopened by {createdBy ?? "operator"}"
+                LastReason = $"Window reopened by {createdBy ?? "operator"}",
             };
 
             CaptureWindowBaseline(resumed);
@@ -314,15 +386,22 @@ public sealed class CanaryRolloutService : ICanaryRolloutService
         string id,
         string? reason = null,
         string? createdBy = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         await _mutex.WaitAsync(ct);
         try
         {
             var rollout = FindLocked(id);
-            if (rollout is null) return CanaryOperationResult.Fail($"Rollout '{id}' not found");
+            if (rollout is null)
+                return CanaryOperationResult.Fail($"Rollout '{id}' not found");
 
-            var stopped = await AbortInternalAsync(rollout, reason ?? $"Aborted by {createdBy ?? "operator"}", true, ct);
+            var stopped = await AbortInternalAsync(
+                rollout,
+                reason ?? $"Aborted by {createdBy ?? "operator"}",
+                true,
+                ct
+            );
             return stopped;
         }
         finally
@@ -343,8 +422,10 @@ public sealed class CanaryRolloutService : ICanaryRolloutService
             {
                 ct.ThrowIfCancellationRequested();
 
-                if (snapshot.Phase != CanaryPhase.Observing) continue;
-                if (now < snapshot.StepDeadline) continue;
+                if (snapshot.Phase != CanaryPhase.Observing)
+                    continue;
+                if (now < snapshot.StepDeadline)
+                    continue;
 
                 var cluster = _config.GetCluster(snapshot.ClusterId);
                 if (cluster is null)
@@ -364,7 +445,11 @@ public sealed class CanaryRolloutService : ICanaryRolloutService
 
     #region Core transitions
 
-    private async Task EvaluateAndActAsync(CanaryRollout rollout, ClusterConfig cluster, CancellationToken ct)
+    private async Task EvaluateAndActAsync(
+        CanaryRollout rollout,
+        ClusterConfig cluster,
+        CancellationToken ct
+    )
     {
         var observation = BuildObservation(rollout, cluster);
         var decision = CanaryRolloutEvaluator.Evaluate(
@@ -372,13 +457,17 @@ public sealed class CanaryRolloutService : ICanaryRolloutService
             rollout.ErrorRateThreshold,
             rollout.MinSamples,
             rollout.WindowExtensions,
-            _options.MaxWindowExtensions);
+            _options.MaxWindowExtensions
+        );
 
         var record = new CanaryStepRecord
         {
             StepIndex = rollout.StepIndex,
             CanaryPercent = rollout.CurrentPercent,
-            ObservedSeconds = Math.Round((_time.GetUtcNow() - rollout.StepStartedAt).TotalSeconds, 1),
+            ObservedSeconds = Math.Round(
+                (_time.GetUtcNow() - rollout.StepStartedAt).TotalSeconds,
+                1
+            ),
             CanaryRequests = observation.CanaryRequests,
             CanaryFailures = observation.CanaryFailures,
             BaselineRequests = observation.BaselineRequests,
@@ -386,7 +475,7 @@ public sealed class CanaryRolloutService : ICanaryRolloutService
             Verdict = decision.Verdict,
             Code = decision.Code,
             Reason = decision.Message,
-            ClosedAt = _time.GetUtcNow()
+            ClosedAt = _time.GetUtcNow(),
         };
 
         var updated = rollout with
@@ -394,7 +483,7 @@ public sealed class CanaryRolloutService : ICanaryRolloutService
             History = rollout.History.Append(record).ToList(),
             LastVerdict = decision.Verdict,
             LastCode = decision.Code,
-            LastReason = decision.Message
+            LastReason = decision.Message,
         };
 
         switch (decision.Verdict)
@@ -402,24 +491,35 @@ public sealed class CanaryRolloutService : ICanaryRolloutService
             case CanaryVerdict.Hold:
                 // Accumulate rather than restart: the point of extending is to reach the sample
                 // size, and resetting the counters each time would guarantee it never gets there.
-                ReplaceLocked(updated with
-                {
-                    StepDeadline = _time.GetUtcNow().AddSeconds(updated.ObservationWindowSeconds),
-                    WindowExtensions = updated.WindowExtensions + 1
-                });
+                ReplaceLocked(
+                    updated with
+                    {
+                        StepDeadline = _time
+                            .GetUtcNow()
+                            .AddSeconds(updated.ObservationWindowSeconds),
+                        WindowExtensions = updated.WindowExtensions + 1,
+                    }
+                );
                 _ledger.Save(_rollouts);
-                _logger.LogDebug("Rollout {RolloutId} extended: {Reason}", rollout.Id, decision.Message);
+                _logger.LogDebug(
+                    "Rollout {RolloutId} extended: {Reason}",
+                    rollout.Id,
+                    decision.Message
+                );
                 break;
 
             case CanaryVerdict.Advance:
                 if (!updated.AutoAdvance && updated.StepIndex < updated.Steps.Count - 1)
                 {
-                    ReplaceLocked(updated with
-                    {
-                        Phase = CanaryPhase.Paused,
-                        LastCode = "awaitingPromotion",
-                        LastReason = "Step is healthy; auto-advance is off, so this waits for a manual promotion."
-                    });
+                    ReplaceLocked(
+                        updated with
+                        {
+                            Phase = CanaryPhase.Paused,
+                            LastCode = "awaitingPromotion",
+                            LastReason =
+                                "Step is healthy; auto-advance is off, so this waits for a manual promotion.",
+                        }
+                    );
                     _ledger.Save(_rollouts);
                     break;
                 }
@@ -431,13 +531,17 @@ public sealed class CanaryRolloutService : ICanaryRolloutService
                         Phase = CanaryPhase.Completed,
                         EndedAt = _time.GetUtcNow(),
                         LastCode = "completed",
-                        LastReason = $"All {updated.Steps.Count} steps passed; canary is serving {updated.CurrentPercent}%"
+                        LastReason =
+                            $"All {updated.Steps.Count} steps passed; canary is serving {updated.CurrentPercent}%",
                     };
                     ReplaceLocked(completed);
                     _ledger.Save(_rollouts);
-                    _notifications?.EnqueueAlert("CanaryCompleted", completed.ClusterId,
+                    _notifications?.EnqueueAlert(
+                        "CanaryCompleted",
+                        completed.ClusterId,
                         $"Rollout {completed.Id} completed: {string.Join(",", completed.CanaryDestinations)} now serve {completed.CurrentPercent}%",
-                        "Info");
+                        "Info"
+                    );
                     _logger.LogInformation("Canary rollout {RolloutId} completed", completed.Id);
                     break;
                 }
@@ -448,9 +552,17 @@ public sealed class CanaryRolloutService : ICanaryRolloutService
             case CanaryVerdict.Pause:
                 ReplaceLocked(updated with { Phase = CanaryPhase.Paused });
                 _ledger.Save(_rollouts);
-                _notifications?.EnqueueAlert("CanaryPaused", rollout.ClusterId,
-                    $"Rollout {rollout.Id} paused at {record.CanaryPercent}%: {decision.Message}", "Warning");
-                _logger.LogWarning("Canary rollout {RolloutId} paused: {Reason}", rollout.Id, decision.Message);
+                _notifications?.EnqueueAlert(
+                    "CanaryPaused",
+                    rollout.ClusterId,
+                    $"Rollout {rollout.Id} paused at {record.CanaryPercent}%: {decision.Message}",
+                    "Warning"
+                );
+                _logger.LogWarning(
+                    "Canary rollout {RolloutId} paused: {Reason}",
+                    rollout.Id,
+                    decision.Message
+                );
                 break;
 
             case CanaryVerdict.Rollback:
@@ -462,15 +574,23 @@ public sealed class CanaryRolloutService : ICanaryRolloutService
                     LastCode = restored ? decision.Code : decision.Code + "-restoreFailed",
                     LastReason = restored
                         ? decision.Message
-                        : decision.Message + " — but restoring the previous weights failed; check the cluster manually"
+                        : decision.Message
+                            + " — but restoring the previous weights failed; check the cluster manually",
                 };
                 ReplaceLocked(rolledBack);
                 _ledger.Save(_rollouts);
                 _windowBaseline.Remove(rolledBack.Id);
-                _notifications?.EnqueueAlert("CanaryRolledBack", rolledBack.ClusterId,
+                _notifications?.EnqueueAlert(
+                    "CanaryRolledBack",
+                    rolledBack.ClusterId,
                     $"Rollout {rolledBack.Id} rolled back at {record.CanaryPercent}%: {decision.Message}",
-                    "Critical");
-                _logger.LogWarning("Canary rollout {RolloutId} rolled back: {Reason}", rolledBack.Id, decision.Message);
+                    "Critical"
+                );
+                _logger.LogWarning(
+                    "Canary rollout {RolloutId} rolled back: {Reason}",
+                    rolledBack.Id,
+                    decision.Message
+                );
                 break;
         }
     }
@@ -479,7 +599,8 @@ public sealed class CanaryRolloutService : ICanaryRolloutService
         CanaryRollout rollout,
         ClusterConfig cluster,
         string trigger,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var nextIndex = rollout.StepIndex + 1;
 
@@ -490,7 +611,7 @@ public sealed class CanaryRolloutService : ICanaryRolloutService
                 Phase = CanaryPhase.Completed,
                 EndedAt = _time.GetUtcNow(),
                 LastCode = "completed",
-                LastReason = $"Last step reached ({trigger})"
+                LastReason = $"Last step reached ({trigger})",
             };
             ReplaceLocked(completed);
             _ledger.Save(_rollouts);
@@ -499,13 +620,21 @@ public sealed class CanaryRolloutService : ICanaryRolloutService
         }
 
         var percent = rollout.Steps[nextIndex];
-        if (!CanaryWeightPlanner.TryPlan(cluster, rollout.CanaryDestinations, percent, out var weights, out var planError))
+        if (
+            !CanaryWeightPlanner.TryPlan(
+                cluster,
+                rollout.CanaryDestinations,
+                percent,
+                out var weights,
+                out var planError
+            )
+        )
         {
             var paused = rollout with
             {
                 Phase = CanaryPhase.Paused,
                 LastCode = "planFailed",
-                LastReason = "Cannot compute weights for the next step: " + planError
+                LastReason = "Cannot compute weights for the next step: " + planError,
             };
             ReplaceLocked(paused);
             _ledger.Save(_rollouts);
@@ -519,7 +648,7 @@ public sealed class CanaryRolloutService : ICanaryRolloutService
             {
                 Phase = CanaryPhase.Paused,
                 LastCode = "applyFailed",
-                LastReason = "Could not apply the next step: " + applied.Message
+                LastReason = "Could not apply the next step: " + applied.Message,
             };
             ReplaceLocked(paused);
             _ledger.Save(_rollouts);
@@ -536,24 +665,33 @@ public sealed class CanaryRolloutService : ICanaryRolloutService
             WindowExtensions = 0,
             Phase = CanaryPhase.Observing,
             LastCode = "advanced",
-            LastReason = $"Stepped to {percent}% ({trigger})"
+            LastReason = $"Stepped to {percent}% ({trigger})",
         };
 
         CaptureWindowBaseline(advanced);
         ReplaceLocked(advanced);
         _ledger.Save(_rollouts);
 
-        _logger.LogInformation("Canary rollout {RolloutId} advanced to {Percent}% ({Trigger})",
-            advanced.Id, percent, trigger);
+        _logger.LogInformation(
+            "Canary rollout {RolloutId} advanced to {Percent}% ({Trigger})",
+            advanced.Id,
+            percent,
+            trigger
+        );
 
-        return new CanaryOperationResult(true, $"Rollout {advanced.Id} now at {percent}%", advanced);
+        return new CanaryOperationResult(
+            true,
+            $"Rollout {advanced.Id} now at {percent}%",
+            advanced
+        );
     }
 
     private async Task<CanaryOperationResult> AbortInternalAsync(
         CanaryRollout rollout,
         string reason,
         bool restoreWeights,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var restored = true;
         if (restoreWeights)
@@ -567,7 +705,7 @@ public sealed class CanaryRolloutService : ICanaryRolloutService
             LastCode = restored ? "aborted" : "aborted-restoreFailed",
             LastReason = restored
                 ? reason
-                : reason + " — restoring the previous weights failed; check the cluster manually"
+                : reason + " — restoring the previous weights failed; check the cluster manually",
         };
 
         ReplaceLocked(aborted);
@@ -576,16 +714,21 @@ public sealed class CanaryRolloutService : ICanaryRolloutService
 
         _logger.LogInformation("Canary rollout {RolloutId} aborted: {Reason}", aborted.Id, reason);
 
-        return new CanaryOperationResult(true,
-            restored ? $"Rollout {aborted.Id} aborted and previous weights restored" : $"Rollout {aborted.Id} aborted (weights not restored)",
-            aborted);
+        return new CanaryOperationResult(
+            true,
+            restored
+                ? $"Rollout {aborted.Id} aborted and previous weights restored"
+                : $"Rollout {aborted.Id} aborted (weights not restored)",
+            aborted
+        );
     }
 
     private async Task<RouteOperationResult> ApplyWeightsAsync(
         ClusterConfig cluster,
         IReadOnlyDictionary<string, int> weights,
         string? createdBy,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         ct.ThrowIfCancellationRequested();
 
@@ -598,18 +741,29 @@ public sealed class CanaryRolloutService : ICanaryRolloutService
     private async Task<bool> RestoreBaselineAsync(CanaryRollout rollout, CancellationToken ct)
     {
         var cluster = _config.GetCluster(rollout.ClusterId);
-        if (cluster is null) return false;
+        if (cluster is null)
+            return false;
 
         var restored = CanaryWeightPlanner.RestoreWeights(
-            cluster, rollout.BaselineWeights, rollout.BaselineExplicitWeights);
+            cluster,
+            rollout.BaselineWeights,
+            rollout.BaselineExplicitWeights
+        );
 
         if (rollout.PreviousPolicy is not null)
             restored = restored with { LoadBalancingPolicy = rollout.PreviousPolicy };
 
-        var result = await _config.TryAddClusterConfig(restored, Source, rollout.CreatedBy ?? "canary");
+        var result = await _config.TryAddClusterConfig(
+            restored,
+            Source,
+            rollout.CreatedBy ?? "canary"
+        );
         if (!result.Success)
-            _logger.LogWarning("Restoring baseline weights for cluster {ClusterId} failed: {Message}",
-                rollout.ClusterId, result.Message);
+            _logger.LogWarning(
+                "Restoring baseline weights for cluster {ClusterId} failed: {Message}",
+                rollout.ClusterId,
+                result.Message
+            );
 
         return result.Success;
     }
@@ -640,7 +794,10 @@ public sealed class CanaryRolloutService : ICanaryRolloutService
             ? stored
             : new Dictionary<string, Counter>(StringComparer.Ordinal);
 
-        long canaryRequests = 0, canaryFailures = 0, baselineRequests = 0, baselineFailures = 0;
+        long canaryRequests = 0,
+            canaryFailures = 0,
+            baselineRequests = 0,
+            baselineFailures = 0;
 
         foreach (var item in _metrics.GetDestinationCounters())
         {
@@ -653,15 +810,20 @@ public sealed class CanaryRolloutService : ICanaryRolloutService
             var requests = item.Requests - before.Requests;
             var failures = item.Failures - before.Failures;
 
-            if (requests < 0) requests = 0;   // counter reset (process restart) — do not go negative
-            if (failures < 0) failures = 0;
+            if (requests < 0)
+                requests = 0; // counter reset (process restart) — do not go negative
+            if (failures < 0)
+                failures = 0;
 
             if (canarySet.Contains(item.Destination))
             {
                 canaryRequests += requests;
                 canaryFailures += failures;
             }
-            else if (cluster.Destinations is null || cluster.Destinations.ContainsKey(item.Destination))
+            else if (
+                cluster.Destinations is null
+                || cluster.Destinations.ContainsKey(item.Destination)
+            )
             {
                 baselineRequests += requests;
                 baselineFailures += failures;
@@ -671,7 +833,12 @@ public sealed class CanaryRolloutService : ICanaryRolloutService
         var expectBaseline = rollout.CurrentPercent < 100;
 
         return new CanaryObservation(
-            canaryRequests, canaryFailures, baselineRequests, baselineFailures, expectBaseline);
+            canaryRequests,
+            canaryFailures,
+            baselineRequests,
+            baselineFailures,
+            expectBaseline
+        );
     }
 
     #endregion
@@ -682,7 +849,8 @@ public sealed class CanaryRolloutService : ICanaryRolloutService
         ClusterConfig cluster,
         CanaryStartRequest request,
         out List<string> canaryIds,
-        out string? error)
+        out string? error
+    )
     {
         canaryIds = new List<string>();
         error = null;
@@ -695,8 +863,8 @@ public sealed class CanaryRolloutService : ICanaryRolloutService
 
         if (request.CanaryDestinations is { Count: > 0 })
         {
-            canaryIds = request.CanaryDestinations
-                .Where(id => !string.IsNullOrWhiteSpace(id))
+            canaryIds = request
+                .CanaryDestinations.Where(id => !string.IsNullOrWhiteSpace(id))
                 .Select(id => id.Trim())
                 .Distinct(StringComparer.Ordinal)
                 .ToList();
@@ -705,16 +873,19 @@ public sealed class CanaryRolloutService : ICanaryRolloutService
         {
             // Fall back to the tag convention so a rollout can be started from a manifest that only
             // marks the new node, without also having to list it again.
-            canaryIds = cluster.Destinations
-                .Where(d => d.Value.Metadata is { Count: > 0 } md
-                            && md.TryGetValue(_options.TagKey, out var tag)
-                            && string.Equals(tag, _options.CanaryTag, StringComparison.OrdinalIgnoreCase))
+            canaryIds = cluster
+                .Destinations.Where(d =>
+                    d.Value.Metadata is { Count: > 0 } md
+                    && md.TryGetValue(_options.TagKey, out var tag)
+                    && string.Equals(tag, _options.CanaryTag, StringComparison.OrdinalIgnoreCase)
+                )
                 .Select(d => d.Key)
                 .ToList();
 
             if (canaryIds.Count == 0)
             {
-                error = $"No canary destinations given and none is tagged {_options.TagKey}={_options.CanaryTag}";
+                error =
+                    $"No canary destinations given and none is tagged {_options.TagKey}={_options.CanaryTag}";
                 return false;
             }
         }
@@ -728,7 +899,8 @@ public sealed class CanaryRolloutService : ICanaryRolloutService
 
         if (canaryIds.Count == cluster.Destinations.Count)
         {
-            error = "Every destination would be the canary; leave at least one on the baseline side";
+            error =
+                "Every destination would be the canary; leave at least one on the baseline side";
             return false;
         }
 
@@ -742,7 +914,11 @@ public sealed class CanaryRolloutService : ICanaryRolloutService
 
         var source = input is { Count: > 0 }
             ? input
-            : (_options.DefaultSteps is { Length: > 0 } ? _options.DefaultSteps.ToList() : new List<int> { 10, 30, 50, 100 });
+            : (
+                _options.DefaultSteps is { Length: > 0 }
+                    ? _options.DefaultSteps.ToList()
+                    : new List<int> { 10, 30, 50, 100 }
+            );
 
         if (source.Count > 12)
         {
@@ -772,20 +948,25 @@ public sealed class CanaryRolloutService : ICanaryRolloutService
         return true;
     }
 
-    private CanaryRollout? FindLocked(string id)
-        => _rollouts.FirstOrDefault(r => string.Equals(r.Id, id, StringComparison.OrdinalIgnoreCase));
+    private CanaryRollout? FindLocked(string id) =>
+        _rollouts.FirstOrDefault(r => string.Equals(r.Id, id, StringComparison.OrdinalIgnoreCase));
 
     private void ReplaceLocked(CanaryRollout updated)
     {
-        var index = _rollouts.FindIndex(r => string.Equals(r.Id, updated.Id, StringComparison.Ordinal));
-        if (index >= 0) _rollouts[index] = updated;
-        else _rollouts.Add(updated);
+        var index = _rollouts.FindIndex(r =>
+            string.Equals(r.Id, updated.Id, StringComparison.Ordinal)
+        );
+        if (index >= 0)
+            _rollouts[index] = updated;
+        else
+            _rollouts.Add(updated);
     }
 
     private void Trim()
     {
         var excess = _rollouts.Count - Math.Max(1, _options.MaxRetainedRollouts);
-        if (excess <= 0) return;
+        if (excess <= 0)
+            return;
 
         // Only finished rollouts are evictable; an active one is never dropped for storage reasons.
         var removable = _rollouts
@@ -795,7 +976,8 @@ public sealed class CanaryRolloutService : ICanaryRolloutService
             .Select(r => r.Id)
             .ToHashSet(StringComparer.Ordinal);
 
-        if (removable.Count == 0) return;
+        if (removable.Count == 0)
+            return;
         _rollouts.RemoveAll(r => removable.Contains(r.Id));
     }
 

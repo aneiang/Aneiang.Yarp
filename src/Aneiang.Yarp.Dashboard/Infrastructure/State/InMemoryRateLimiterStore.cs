@@ -11,8 +11,8 @@ public sealed class InMemoryRateLimiterStore : IRateLimiterStore
 
     public int Count => _limiters.Count;
 
-    public RateLimiterEntry GetOrAdd(string key, Func<RateLimiter> factory)
-        => _limiters.GetOrAdd(key, _ => new RateLimiterEntry(factory()));
+    public RateLimiterEntry GetOrAdd(string key, Func<RateLimiter> factory) =>
+        _limiters.GetOrAdd(key, _ => new RateLimiterEntry(factory()));
 
     public void Cleanup(TimeSpan staleThreshold, int maxCount)
     {
@@ -31,7 +31,8 @@ public sealed class InMemoryRateLimiterStore : IRateLimiterStore
         // Safety fallback: if still too many, evict oldest half
         if (_limiters.Count > maxCount)
         {
-            var oldestKeys = _limiters.OrderBy(k => k.Value.LastAccessedAt)
+            var oldestKeys = _limiters
+                .OrderBy(k => k.Value.LastAccessedAt)
                 .Take(_limiters.Count / 2)
                 .Select(k => k.Key)
                 .ToList();

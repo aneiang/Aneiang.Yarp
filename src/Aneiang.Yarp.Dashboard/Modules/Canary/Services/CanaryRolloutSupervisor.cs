@@ -10,9 +10,8 @@ namespace Aneiang.Yarp.Dashboard.Modules.Canary.Services;
 /// Closes expired canary observation windows on a fixed cadence.
 /// </summary>
 /// <remarks>
-/// All the decision logic lives in <see cref="CanaryRolloutService.TickAsync"/>, which takes no
-/// timer and needs no clock. This class exists only to call it, so that "did it roll back?" can be
-/// answered by a unit test rather than by waiting two minutes.
+/// All decision logic lives in <see cref="CanaryRolloutService.TickAsync"/>, which takes no timer
+/// or clock. This class only schedules it, so the decision can be unit-tested directly.
 /// </remarks>
 public sealed class CanaryRolloutSupervisor : BackgroundService
 {
@@ -23,7 +22,8 @@ public sealed class CanaryRolloutSupervisor : BackgroundService
     public CanaryRolloutSupervisor(
         IServiceProvider services,
         IOptions<CanaryOptions> options,
-        ILogger<CanaryRolloutSupervisor> logger)
+        ILogger<CanaryRolloutSupervisor> logger
+    )
     {
         _services = services;
         _options = options.Value;
@@ -35,8 +35,14 @@ public sealed class CanaryRolloutSupervisor : BackgroundService
         var interval = TimeSpan.FromSeconds(Math.Clamp(_options.TickSeconds, 1, 60));
 
         // Let the host finish starting (config load, plugin domain) before the first evaluation.
-        try { await Task.Delay(TimeSpan.FromSeconds(10), stoppingToken); }
-        catch (OperationCanceledException) { return; }
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(10), stoppingToken);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
 
         using var timer = new PeriodicTimer(interval);
 
@@ -48,7 +54,8 @@ public sealed class CanaryRolloutSupervisor : BackgroundService
                     break;
 
                 var service = _services.GetService<ICanaryRolloutService>();
-                if (service is null) continue;
+                if (service is null)
+                    continue;
 
                 await service.TickAsync(stoppingToken);
             }

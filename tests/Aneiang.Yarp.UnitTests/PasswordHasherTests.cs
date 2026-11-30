@@ -65,7 +65,11 @@ public sealed class PasswordHasherTests
     {
         // A silent drop here would weaken every new credential without any visible change.
         Assert.Equal(210_000, PasswordHasher.DefaultIterations);
-        Assert.StartsWith("pbkdf2-sha256$210000$", PasswordHasher.Hash("pw"), StringComparison.Ordinal);
+        Assert.StartsWith(
+            "pbkdf2-sha256$210000$",
+            PasswordHasher.Hash("pw"),
+            StringComparison.Ordinal
+        );
     }
 
     [Fact]

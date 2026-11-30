@@ -11,8 +11,7 @@ internal static class ClusterEnsureHelper
     /// <summary>
     /// Build the IP-isolation destination key: &quot;ip-10-0-0-1&quot;.
     /// </summary>
-    public static string GetDestinationKey(string clientIp) =>
-        $"ip-{clientIp.Replace(".", "-")}";
+    public static string GetDestinationKey(string clientIp) => $"ip-{clientIp.Replace(".", "-")}";
 
     #region IP-isolation cluster
 
@@ -28,22 +27,24 @@ internal static class ClusterEnsureHelper
         List<ClusterConfig> clusters,
         string clusterName,
         string clientIp,
-        string destinationAddress)
+        string destinationAddress
+    )
     {
         var destKey = GetDestinationKey(clientIp);
         var existingIdx = clusters.FindIndex(c =>
-            string.Equals(c.ClusterId, clusterName, StringComparison.OrdinalIgnoreCase));
+            string.Equals(c.ClusterId, clusterName, StringComparison.OrdinalIgnoreCase)
+        );
 
         if (existingIdx >= 0)
         {
             var existing = clusters[existingIdx];
-            var destinations = existing.Destinations?.ToDictionary(
-                d => d.Key, d => d.Value) ?? new Dictionary<string, DestinationConfig>();
+            var destinations = existing.Destinations?.ToDictionary(d => d.Key, d => d.Value)
+                ?? new Dictionary<string, DestinationConfig>();
 
             destinations[destKey] = new DestinationConfig
             {
                 Address = destinationAddress,
-                Metadata = new Dictionary<string, string> { { "ClientIp", clientIp } }
+                Metadata = new Dictionary<string, string> { { "ClientIp", clientIp } },
             };
 
             clusters[existingIdx] = new ClusterConfig
@@ -51,25 +52,27 @@ internal static class ClusterEnsureHelper
                 ClusterId = clusterName,
                 Destinations = destinations,
                 LoadBalancingPolicy = existing.LoadBalancingPolicy ?? "IpBased",
-                HealthCheck = existing.HealthCheck
+                HealthCheck = existing.HealthCheck,
             };
         }
         else
         {
-            clusters.Add(new ClusterConfig
-            {
-                ClusterId = clusterName,
-                Destinations = new Dictionary<string, DestinationConfig>
+            clusters.Add(
+                new ClusterConfig
                 {
-                    [destKey] = new DestinationConfig
+                    ClusterId = clusterName,
+                    Destinations = new Dictionary<string, DestinationConfig>
                     {
-                        Address = destinationAddress,
-                        Metadata = new Dictionary<string, string> { { "ClientIp", clientIp } }
-                    }
-                },
-                LoadBalancingPolicy = "IpBased",
-                HealthCheck = DynamicYarpConfigHelpers.BuildClusterHealthCheck(null)
-            });
+                        [destKey] = new DestinationConfig
+                        {
+                            Address = destinationAddress,
+                            Metadata = new Dictionary<string, string> { { "ClientIp", clientIp } },
+                        },
+                    },
+                    LoadBalancingPolicy = "IpBased",
+                    HealthCheck = DynamicYarpConfigHelpers.BuildClusterHealthCheck(null),
+                }
+            );
         }
 
         return clusters;
@@ -89,10 +92,12 @@ internal static class ClusterEnsureHelper
     public static List<ClusterConfig> EnsureNormalCluster(
         List<ClusterConfig> clusters,
         string clusterName,
-        string destinationAddress)
+        string destinationAddress
+    )
     {
         var existingIdx = clusters.FindIndex(c =>
-            string.Equals(c.ClusterId, clusterName, StringComparison.OrdinalIgnoreCase));
+            string.Equals(c.ClusterId, clusterName, StringComparison.OrdinalIgnoreCase)
+        );
 
         if (existingIdx >= 0)
         {
@@ -104,9 +109,9 @@ internal static class ClusterEnsureHelper
                     ClusterId = clusterName,
                     Destinations = new Dictionary<string, DestinationConfig>
                     {
-                        ["d1"] = new() { Address = destinationAddress }
+                        ["d1"] = new() { Address = destinationAddress },
                     },
-                    HealthCheck = existing.HealthCheck
+                    HealthCheck = existing.HealthCheck,
                 };
             }
         }
@@ -114,14 +119,16 @@ internal static class ClusterEnsureHelper
         {
             if (!string.IsNullOrWhiteSpace(destinationAddress))
             {
-                clusters.Add(new ClusterConfig
-                {
-                    ClusterId = clusterName,
-                    Destinations = new Dictionary<string, DestinationConfig>
+                clusters.Add(
+                    new ClusterConfig
                     {
-                        ["d1"] = new() { Address = destinationAddress }
+                        ClusterId = clusterName,
+                        Destinations = new Dictionary<string, DestinationConfig>
+                        {
+                            ["d1"] = new() { Address = destinationAddress },
+                        },
                     }
-                });
+                );
             }
         }
 
@@ -136,28 +143,31 @@ internal static class ClusterEnsureHelper
     /// Remove the IP-specific destination from the cluster.
     /// Returns (updated clusters, destinationKey, wasClusterRemoved, wasDestinationFound).
     /// </summary>
-    public static (List<ClusterConfig> Clusters, string DestKey, bool ClusterRemoved, bool Found)
-        RemoveIpDestination(
-            List<ClusterConfig> clusters,
-            string clusterId,
-            string clientIp)
+    public static (
+        List<ClusterConfig> Clusters,
+        string DestKey,
+        bool ClusterRemoved,
+        bool Found
+    ) RemoveIpDestination(List<ClusterConfig> clusters, string clusterId, string clientIp)
     {
         var destKey = GetDestinationKey(clientIp);
         var cluster = clusters.FirstOrDefault(c =>
-            string.Equals(c.ClusterId, clusterId, StringComparison.OrdinalIgnoreCase));
+            string.Equals(c.ClusterId, clusterId, StringComparison.OrdinalIgnoreCase)
+        );
 
         if (cluster == null)
             return (clusters, destKey, false, false);
 
-        var destinations = cluster.Destinations?.ToDictionary(
-            d => d.Key, d => d.Value) ?? new Dictionary<string, DestinationConfig>();
+        var destinations = cluster.Destinations?.ToDictionary(d => d.Key, d => d.Value)
+            ?? new Dictionary<string, DestinationConfig>();
 
         if (!destinations.Remove(destKey))
             return (clusters, destKey, false, false); // destination not present
 
         var mutable = new List<ClusterConfig>(clusters);
         var idx = mutable.FindIndex(c =>
-            string.Equals(c.ClusterId, clusterId, StringComparison.OrdinalIgnoreCase));
+            string.Equals(c.ClusterId, clusterId, StringComparison.OrdinalIgnoreCase)
+        );
 
         if (idx < 0)
             return (clusters, destKey, false, true);
@@ -173,7 +183,7 @@ internal static class ClusterEnsureHelper
             ClusterId = cluster.ClusterId,
             Destinations = destinations,
             LoadBalancingPolicy = cluster.LoadBalancingPolicy,
-            Metadata = cluster.Metadata
+            Metadata = cluster.Metadata,
         };
 
         return (mutable, destKey, false, true);

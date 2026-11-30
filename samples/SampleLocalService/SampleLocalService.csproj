@@ -1,5 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
-
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -9,5 +8,4 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Aneiang.Yarp.Client\Aneiang.Yarp.Client.csproj" />
   </ItemGroup>
-
 </Project>

@@ -40,15 +40,16 @@ public sealed class BatchOperationResult
         var list = items as IReadOnlyList<BatchItemResult> ?? items.ToList();
         var succeeded = list.Count(x => x.Success);
         var failed = list.Count - succeeded;
-        var detail = failed == 0
-            ? $"{summary} ({succeeded} succeeded)"
-            : $"{summary} ({succeeded} succeeded, {failed} failed)";
+        var detail =
+            failed == 0
+                ? $"{summary} ({succeeded} succeeded)"
+                : $"{summary} ({succeeded} succeeded, {failed} failed)";
         return new BatchOperationResult
         {
             Items = list,
             Succeeded = succeeded,
             Failed = failed,
-            Message = detail
+            Message = detail,
         };
     }
 }

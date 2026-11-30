@@ -42,7 +42,12 @@ public sealed class LockFreeStatistics
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void RecordRequest(int statusCode, long latencyMicros, int routeIdHash, int clusterIdHash)
+    public void RecordRequest(
+        int statusCode,
+        long latencyMicros,
+        int routeIdHash,
+        int clusterIdHash
+    )
     {
         Interlocked.Increment(ref _totalRequests.Value);
 
@@ -93,7 +98,7 @@ public sealed class LockFreeStatistics
             StatusCodes = _statusCodes.ToArray(),
             TopRoutes = _routeCounts.GetTopN(10),
             TopClusters = _clusterCounts.GetTopN(10),
-            ComputedAt = DateTime.Now
+            ComputedAt = DateTime.Now,
         };
     }
 

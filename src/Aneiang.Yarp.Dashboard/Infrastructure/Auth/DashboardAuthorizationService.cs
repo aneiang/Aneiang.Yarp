@@ -22,7 +22,8 @@ public sealed class DashboardAuthorizationService : IDashboardAuthorizationServi
         IOptions<DashboardOptions> options,
         DashboardTokenRevocationStore revocations,
         DashboardCredentialStore credentials,
-        ILogger<DashboardAuthorizationService> logger)
+        ILogger<DashboardAuthorizationService> logger
+    )
     {
         _options = options.Value;
         _revocations = revocations;
@@ -40,7 +41,10 @@ public sealed class DashboardAuthorizationService : IDashboardAuthorizationServi
         }
 
         // Priority 2: API Key
-        if (_options.Auth.AuthMode == DashboardAuthMode.ApiKey && !string.IsNullOrEmpty(_options.Auth.ApiKey))
+        if (
+            _options.Auth.AuthMode == DashboardAuthMode.ApiKey
+            && !string.IsNullOrEmpty(_options.Auth.ApiKey)
+        )
         {
             return CheckApiKey(context);
         }
@@ -68,9 +72,10 @@ public sealed class DashboardAuthorizationService : IDashboardAuthorizationServi
         {
             DashboardAuthMode.None => "None",
             DashboardAuthMode.ApiKey => "API Key",
-            DashboardAuthMode.CustomJwt => $"JWT (User: {_options.Auth.JwtUsername ?? "N/A"}){suffix}",
+            DashboardAuthMode.CustomJwt =>
+                $"JWT (User: {_options.Auth.JwtUsername ?? "N/A"}){suffix}",
             DashboardAuthMode.DefaultJwt => $"JWT (Admin){suffix}",
-            _ => "Unknown"
+            _ => "Unknown",
         };
     }
 
@@ -118,7 +123,8 @@ public sealed class DashboardAuthorizationService : IDashboardAuthorizationServi
     private DashboardRole RoleOfConfiguredUser(string username)
     {
         var account = _options.Auth.Users.FirstOrDefault(user =>
-            string.Equals(user.Username, username, StringComparison.OrdinalIgnoreCase));
+            string.Equals(user.Username, username, StringComparison.OrdinalIgnoreCase)
+        );
 
         if (account is not null)
             return DashboardRoles.Parse(account.Role, DashboardRole.Admin, out _);
@@ -136,8 +142,10 @@ public sealed class DashboardAuthorizationService : IDashboardAuthorizationServi
 
         // Check header
         // Constant-time: with == the response time leaks how much of the key was correct.
-        if (context.Request.Headers.TryGetValue(headerName, out var hv) &&
-            hv.Any(v => PasswordHasher.SecureEquals(v, apiKey)))
+        if (
+            context.Request.Headers.TryGetValue(headerName, out var hv)
+            && hv.Any(v => PasswordHasher.SecureEquals(v, apiKey))
+        )
         {
             return true;
         }
@@ -166,7 +174,10 @@ public sealed class DashboardAuthorizationService : IDashboardAuthorizationServi
         // change timestamp say "and it is still allowed to be used".
         if (valid && !IsTokenUsable(token, username))
         {
-            _logger.LogInformation("Rejected a stale dashboard token for {Path}.", context.Request.Path);
+            _logger.LogInformation(
+                "Rejected a stale dashboard token for {Path}.",
+                context.Request.Path
+            );
             valid = false;
         }
 
@@ -175,7 +186,8 @@ public sealed class DashboardAuthorizationService : IDashboardAuthorizationServi
             _logger.LogWarning(
                 "Dashboard JWT validation failed for {Path}. RemoteIp: {RemoteIp}",
                 context.Request.Path,
-                context.Connection.RemoteIpAddress?.ToString() ?? "unknown");
+                context.Connection.RemoteIpAddress?.ToString() ?? "unknown"
+            );
         }
 
         return valid;
@@ -188,10 +200,12 @@ public sealed class DashboardAuthorizationService : IDashboardAuthorizationServi
     /// </summary>
     private bool IsTokenUsable(string token, string? username)
     {
-        if (_revocations.IsRevoked(DashboardJwtHelper.ReadTokenId(token))) return false;
+        if (_revocations.IsRevoked(DashboardJwtHelper.ReadTokenId(token)))
+            return false;
 
         var currentVersion = _credentials.GetVersion(username);
-        if (currentVersion is null) return true;
+        if (currentVersion is null)
+            return true;
 
         // A token issued before the rotation carries the old version — or none at all — so it
         // stops working the moment the new hash is persisted. A version rather than a timestamp
@@ -199,21 +213,28 @@ public sealed class DashboardAuthorizationService : IDashboardAuthorizationServi
         return string.Equals(
             DashboardJwtHelper.ReadPasswordVersion(token),
             currentVersion,
-            StringComparison.Ordinal);
+            StringComparison.Ordinal
+        );
     }
 
     private static string? ExtractJwtToken(HttpContext context)
     {
         // Authorization header (for XHR/API calls)
         var authHeader = context.Request.Headers["Authorization"].FirstOrDefault();
-        if (!string.IsNullOrEmpty(authHeader) && authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+        if (
+            !string.IsNullOrEmpty(authHeader)
+            && authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)
+        )
         {
             return authHeader[7..];
         }
 
         // SignalR only: browser WebSocket clients cannot always send Authorization headers.
         // Restrict query-string tokens to the two dashboard hub endpoints.
-        if (context.Request.Path.Value?.Contains("/hubs/", StringComparison.OrdinalIgnoreCase) == true)
+        if (
+            context.Request.Path.Value?.Contains("/hubs/", StringComparison.OrdinalIgnoreCase)
+            == true
+        )
         {
             var queryToken = context.Request.Query["access_token"].FirstOrDefault();
             if (!string.IsNullOrEmpty(queryToken))
@@ -221,8 +242,10 @@ public sealed class DashboardAuthorizationService : IDashboardAuthorizationServi
         }
 
         // dashboard_token cookie (for browser page loads)
-        if (context.Request.Cookies.TryGetValue("dashboard_token", out var cookieToken)
-            && !string.IsNullOrEmpty(cookieToken))
+        if (
+            context.Request.Cookies.TryGetValue("dashboard_token", out var cookieToken)
+            && !string.IsNullOrEmpty(cookieToken)
+        )
         {
             return cookieToken;
         }

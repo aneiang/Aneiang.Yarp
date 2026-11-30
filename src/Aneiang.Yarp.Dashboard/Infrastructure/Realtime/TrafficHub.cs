@@ -11,7 +11,8 @@ namespace Aneiang.Yarp.Dashboard.Infrastructure.Realtime;
 /// </summary>
 public class TrafficHub : Hub
 {
-    private static readonly ConcurrentDictionary<string, HashSet<string>> _routeSubscriptions = new();
+    private static readonly ConcurrentDictionary<string, HashSet<string>> _routeSubscriptions =
+        new();
     private readonly IDashboardAuthorizationService _authorizationService;
 
     public TrafficHub(IDashboardAuthorizationService authorizationService)
@@ -34,7 +35,12 @@ public class TrafficHub : Hub
             _routeSubscriptions.AddOrUpdate(
                 routeId,
                 _ => new HashSet<string> { Context.ConnectionId },
-                (_, set) => { set.Add(Context.ConnectionId); return set; });
+                (_, set) =>
+                {
+                    set.Add(Context.ConnectionId);
+                    return set;
+                }
+            );
         }
         await Groups.AddToGroupAsync(Context.ConnectionId, groupName);
     }

@@ -38,7 +38,10 @@ public sealed class RuntimeRatioSampler : Sampler
         set
         {
             var clamped = double.IsNaN(value) ? 0 : Math.Clamp(value, 0, 1);
-            Volatile.Write(ref _basisPoints, (int)Math.Round(clamped * BasisPoints, MidpointRounding.AwayFromZero));
+            Volatile.Write(
+                ref _basisPoints,
+                (int)Math.Round(clamped * BasisPoints, MidpointRounding.AwayFromZero)
+            );
         }
     }
 
@@ -61,7 +64,8 @@ public sealed class RuntimeRatioSampler : Sampler
         var parentTraceId = samplingParameters.ParentContext.TraceId.ToHexString();
         if (parentTraceId != "00000000000000000000000000000000")
         {
-            var recorded = (samplingParameters.ParentContext.TraceFlags & ActivityTraceFlags.Recorded) != 0;
+            var recorded =
+                (samplingParameters.ParentContext.TraceFlags & ActivityTraceFlags.Recorded) != 0;
             return recorded
                 ? new SamplingResult(SamplingDecision.RecordAndSample)
                 : new SamplingResult(SamplingDecision.Drop);
@@ -95,8 +99,14 @@ public sealed class RuntimeRatioSampler : Sampler
     private static int Bucket(ActivityTraceId traceId)
     {
         var hex = traceId.ToHexString();
-        if (!ulong.TryParse(hex.AsSpan(0, Math.Min(16, hex.Length)), NumberStyles.HexNumber,
-                CultureInfo.InvariantCulture, out var value))
+        if (
+            !ulong.TryParse(
+                hex.AsSpan(0, Math.Min(16, hex.Length)),
+                NumberStyles.HexNumber,
+                CultureInfo.InvariantCulture,
+                out var value
+            )
+        )
             return 0;
 
         return (int)(value % BasisPoints);

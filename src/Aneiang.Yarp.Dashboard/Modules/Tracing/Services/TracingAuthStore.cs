@@ -26,7 +26,8 @@ public sealed record TracingAuthStatus(
     int Count,
     IReadOnlyList<TracingAuthHeader> Headers,
     string OverrideFilePath,
-    string? EnvVariableName);
+    string? EnvVariableName
+);
 
 /// <summary>
 /// Resolves the OTLP export headers and owns the file the dashboard writes them to.
@@ -63,7 +64,7 @@ public sealed class TracingAuthStore
     private static readonly string[] EnvNames =
     [
         "OTEL_EXPORTER_OTLP_TRACES_HEADERS",
-        "OTEL_EXPORTER_OTLP_HEADERS"
+        "OTEL_EXPORTER_OTLP_HEADERS",
     ];
 
     private const int MaxHeaders = 32;
@@ -75,7 +76,10 @@ public sealed class TracingAuthStore
     private const string MaskedSentinel = "****";
 
     /// <summary>RFC 7230 token characters. Anything else is not a header name.</summary>
-    private static readonly Regex HeaderNamePattern = new(@"^[A-Za-z0-9!#$%&'*+\-.^_`|~]+$", RegexOptions.Compiled);
+    private static readonly Regex HeaderNamePattern = new(
+        @"^[A-Za-z0-9!#$%&'*+\-.^_`|~]+$",
+        RegexOptions.Compiled
+    );
 
     private readonly string _filePath;
     private readonly ILogger<TracingAuthStore> _logger;
@@ -102,7 +106,9 @@ public sealed class TracingAuthStore
     /// The headers that will actually be attached to every OTLP export, merged across the three
     /// sources with configuration winning.
     /// </summary>
-    public IReadOnlyDictionary<string, string> ResolveEffective(Models.GatewayTracingOptions options)
+    public IReadOnlyDictionary<string, string> ResolveEffective(
+        Models.GatewayTracingOptions options
+    )
     {
         var merged = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
@@ -117,14 +123,16 @@ public sealed class TracingAuthStore
         {
             foreach (var pair in options.Headers)
             {
-                if (string.IsNullOrWhiteSpace(pair.Key) || string.IsNullOrEmpty(pair.Value)) continue;
+                if (string.IsNullOrWhiteSpace(pair.Key) || string.IsNullOrEmpty(pair.Value))
+                    continue;
                 // A value pointing at an unresolved placeholder is worse than no value: it would be
                 // sent as-is and produce a 401 that looks like a credentials problem.
                 if (pair.Value.Contains("${", StringComparison.Ordinal))
                 {
                     _logger.LogWarning(
                         "OTLP header '{Header}' still contains a configuration placeholder and will be sent literally.",
-                        pair.Key);
+                        pair.Key
+                    );
                 }
 
                 merged[pair.Key] = pair.Value;
@@ -151,13 +159,24 @@ public sealed class TracingAuthStore
             .Select(pair => new TracingAuthHeader(
                 pair.Key,
                 Mask(pair.Value),
-                fromConfig.Contains(pair.Key) ? "config" : fromPanel.Contains(pair.Key) ? "panel" : "env"))
+                fromConfig.Contains(pair.Key) ? "config"
+                    : fromPanel.Contains(pair.Key) ? "panel"
+                    : "env"
+            ))
             .OrderBy(h => h.Name, StringComparer.OrdinalIgnoreCase)
             .ToArray();
 
-        var envName = EnvNames.FirstOrDefault(name => !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(name)));
+        var envName = EnvNames.FirstOrDefault(name =>
+            !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(name))
+        );
 
-        return new TracingAuthStatus(headers.Length > 0, headers.Length, headers, _filePath, envName);
+        return new TracingAuthStatus(
+            headers.Length > 0,
+            headers.Length,
+            headers,
+            _filePath,
+            envName
+        );
     }
 
     /// <summary>
@@ -178,7 +197,8 @@ public sealed class TracingAuthStore
             {
                 // A fully blank row is padding in the editor and means nothing. A value without a
                 // name is a mistake — dropping it silently would look like a successful save.
-                if (value.Length == 0) continue;
+                if (value.Length == 0)
+                    continue;
                 error = "A header value was provided without a header name.";
                 return false;
             }
@@ -186,7 +206,8 @@ public sealed class TracingAuthStore
             // Empty means "do not override from the panel". The page can only show a masked value,
             // so it must not round-trip one; leaving a row empty is how an operator withdraws a
             // panel-written header and lets configuration or the environment win again.
-            if (value.Length == 0) continue;
+            if (value.Length == 0)
+                continue;
 
             // Defence against the editor submitting the placeholder it was shown as if it were the
             // real credential — that would replace a working token with literal asterisks.
@@ -206,7 +227,8 @@ public sealed class TracingAuthStore
             // to the gRPC metadata / HTTP request the exporter sends.
             if (value.Length > MaxValueLength || value.Contains('\r') || value.Contains('\n'))
             {
-                error = $"Header '{name}' has an invalid value (too long, or contains a line break).";
+                error =
+                    $"Header '{name}' has an invalid value (too long, or contains a line break).";
                 return false;
             }
 
@@ -238,7 +260,7 @@ public sealed class TracingAuthStore
                 var payload = new OverrideFile
                 {
                     UpdatedAt = DateTimeOffset.UtcNow,
-                    Headers = incoming
+                    Headers = incoming,
                 };
 
                 var json = JsonSerializer.Serialize(payload, SerializerOptions);
@@ -250,21 +272,38 @@ public sealed class TracingAuthStore
                 {
                     try
                     {
-                        File.SetUnixFileMode(_filePath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+                        File.SetUnixFileMode(
+                            _filePath,
+                            UnixFileMode.UserRead | UnixFileMode.UserWrite
+                        );
                     }
-                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+                    catch (Exception ex)
+                        when (ex
+                                is IOException
+                                    or UnauthorizedAccessException
+                                    or PlatformNotSupportedException
+                        )
                     {
-                        _logger.LogWarning(ex, "Could not restrict permissions on {File}", _filePath);
+                        _logger.LogWarning(
+                            ex,
+                            "Could not restrict permissions on {File}",
+                            _filePath
+                        );
                     }
                 }
 
-                _cachedOverride = new Dictionary<string, string>(incoming, StringComparer.OrdinalIgnoreCase);
+                _cachedOverride = new Dictionary<string, string>(
+                    incoming,
+                    StringComparer.OrdinalIgnoreCase
+                );
                 _logger.LogInformation(
                     "OTLP export headers updated from the dashboard ({Count} header(s)). A restart is required for the exporter to pick them up.",
-                    incoming.Count);
+                    incoming.Count
+                );
                 return true;
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+            catch (Exception ex)
+                when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
             {
                 error = $"Could not write {_filePath}: {ex.Message}";
                 _logger.LogError(ex, "Failed to persist OTLP export headers to {File}", _filePath);
@@ -279,7 +318,8 @@ public sealed class TracingAuthStore
     /// </summary>
     public static string Mask(string? value)
     {
-        if (string.IsNullOrEmpty(value)) return string.Empty;
+        if (string.IsNullOrEmpty(value))
+            return string.Empty;
 
         var spaceIndex = value.IndexOf(' ');
         var scheme = spaceIndex > 0 ? value[..(spaceIndex + 1)] : string.Empty;
@@ -289,18 +329,23 @@ public sealed class TracingAuthStore
         if (secret.Length <= VisibleTailLength * 2)
             return scheme + MaskedSentinel;
 
-        return string.Create(CultureInfo.InvariantCulture,
-            $"{scheme}{MaskedSentinel}{secret[^VisibleTailLength..]}");
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $"{scheme}{MaskedSentinel}{secret[^VisibleTailLength..]}"
+        );
     }
 
     private IReadOnlyDictionary<string, string> ReadOverride()
     {
         lock (_sync)
         {
-            if (_cachedOverride is not null) return _cachedOverride;
+            if (_cachedOverride is not null)
+                return _cachedOverride;
 
             if (!File.Exists(_filePath))
-                return _cachedOverride = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                return _cachedOverride = new Dictionary<string, string>(
+                    StringComparer.OrdinalIgnoreCase
+                );
 
             try
             {
@@ -308,13 +353,21 @@ public sealed class TracingAuthStore
                 var parsed = JsonSerializer.Deserialize<OverrideFile>(json, SerializerOptions);
                 _cachedOverride = parsed?.Headers is null
                     ? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-                    : new Dictionary<string, string>(parsed.Headers, StringComparer.OrdinalIgnoreCase);
+                    : new Dictionary<string, string>(
+                        parsed.Headers,
+                        StringComparer.OrdinalIgnoreCase
+                    );
             }
-            catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+            catch (Exception ex)
+                when (ex is IOException or JsonException or UnauthorizedAccessException)
             {
                 // A corrupt file must not take the gateway down; it means "no overrides" plus a
                 // warning that points at the file the operator may want to inspect.
-                _logger.LogWarning(ex, "Could not read {File}; export headers from the dashboard are ignored", _filePath);
+                _logger.LogWarning(
+                    ex,
+                    "Could not read {File}; export headers from the dashboard are ignored",
+                    _filePath
+                );
                 _cachedOverride = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             }
 
@@ -333,7 +386,9 @@ public sealed class TracingAuthStore
                 if (File.Exists(_filePath))
                 {
                     File.Delete(_filePath);
-                    _logger.LogInformation("OTLP export header overrides cleared; falling back to configuration and environment.");
+                    _logger.LogInformation(
+                        "OTLP export header overrides cleared; falling back to configuration and environment."
+                    );
                 }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -352,12 +407,19 @@ public sealed class TracingAuthStore
         foreach (var name in EnvNames)
         {
             var raw = Environment.GetEnvironmentVariable(name);
-            if (string.IsNullOrWhiteSpace(raw)) continue;
+            if (string.IsNullOrWhiteSpace(raw))
+                continue;
 
-            foreach (var entry in raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            foreach (
+                var entry in raw.Split(
+                    ',',
+                    StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+                )
+            )
             {
                 var separator = entry.IndexOf('=');
-                if (separator <= 0) continue;
+                if (separator <= 0)
+                    continue;
 
                 var key = entry[..separator].Trim();
                 var value = entry[(separator + 1)..].Trim();
@@ -370,13 +432,14 @@ public sealed class TracingAuthStore
     private static readonly JsonSerializerOptions SerializerOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        WriteIndented = true
+        WriteIndented = true,
     };
 
     private sealed class OverrideFile
     {
         public DateTimeOffset UpdatedAt { get; set; }
 
-        public Dictionary<string, string> Headers { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, string> Headers { get; set; } =
+            new(StringComparer.OrdinalIgnoreCase);
     }
 }

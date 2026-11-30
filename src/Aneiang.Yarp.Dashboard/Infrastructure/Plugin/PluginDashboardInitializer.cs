@@ -9,19 +9,28 @@ namespace Aneiang.Yarp.Dashboard.Infrastructure.Plugin;
 /// </summary>
 public sealed class PluginDashboardInitializer
 {
-    public PluginDashboardInitializer(IEnumerable<IGatewayPlugin> plugins, IPluginDashboardBuilder builder)
+    public PluginDashboardInitializer(
+        IEnumerable<IGatewayPlugin> plugins,
+        IPluginDashboardBuilder builder
+    )
     {
         foreach (var plugin in plugins)
         {
             plugin.ConfigureDashboard(builder);
         }
 
-        NavItems = [.. builder.NavItems
-            .OrderBy(item => item.SortOrder)
-            .ThenBy(item => item.Id, StringComparer.OrdinalIgnoreCase)];
-        Widgets = [.. builder.Widgets
-            .OrderBy(widget => widget.SortOrder)
-            .ThenBy(widget => widget.Id, StringComparer.OrdinalIgnoreCase)];
+        NavItems =
+        [
+            .. builder
+                .NavItems.OrderBy(item => item.SortOrder)
+                .ThenBy(item => item.Id, StringComparer.OrdinalIgnoreCase),
+        ];
+        Widgets =
+        [
+            .. builder
+                .Widgets.OrderBy(widget => widget.SortOrder)
+                .ThenBy(widget => widget.Id, StringComparer.OrdinalIgnoreCase),
+        ];
     }
 
     /// <summary>Navigation items contributed by all plugins, ordered by <see cref="PluginNavItem.SortOrder"/>.</summary>

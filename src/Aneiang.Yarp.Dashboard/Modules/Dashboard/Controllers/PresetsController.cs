@@ -26,21 +26,23 @@ public class PresetsController : ControllerBase
             ? await _repository.GetPresetsAsync(ct)
             : await _repository.GetPresetsByPluginAsync(pluginId, ct);
 
-        return Ok(new
-        {
-            code = 200,
-            data = presets.Select(p => new
+        return Ok(
+            new
             {
-                id = p.Id,
-                name = p.Name,
-                description = p.Description,
-                pluginId = p.PluginId,
-                configJson = p.ConfigJson,
-                schemaVersion = p.SchemaVersion,
-                createdAt = p.CreatedAt,
-                updatedAt = p.UpdatedAt
-            })
-        });
+                code = 200,
+                data = presets.Select(p => new
+                {
+                    id = p.Id,
+                    name = p.Name,
+                    description = p.Description,
+                    pluginId = p.PluginId,
+                    configJson = p.ConfigJson,
+                    schemaVersion = p.SchemaVersion,
+                    createdAt = p.CreatedAt,
+                    updatedAt = p.UpdatedAt,
+                }),
+            }
+        );
     }
 
     /// <summary>Get a single preset by id.</summary>
@@ -51,26 +53,31 @@ public class PresetsController : ControllerBase
         if (preset == null)
             return NotFound(new { code = 404, message = "Preset not found" });
 
-        return Ok(new
-        {
-            code = 200,
-            data = new
+        return Ok(
+            new
             {
-                id = preset.Id,
-                name = preset.Name,
-                description = preset.Description,
-                pluginId = preset.PluginId,
-                configJson = preset.ConfigJson,
-                schemaVersion = preset.SchemaVersion,
-                createdAt = preset.CreatedAt,
-                updatedAt = preset.UpdatedAt
+                code = 200,
+                data = new
+                {
+                    id = preset.Id,
+                    name = preset.Name,
+                    description = preset.Description,
+                    pluginId = preset.PluginId,
+                    configJson = preset.ConfigJson,
+                    schemaVersion = preset.SchemaVersion,
+                    createdAt = preset.CreatedAt,
+                    updatedAt = preset.UpdatedAt,
+                },
             }
-        });
+        );
     }
 
     /// <summary>Save a new preset or update an existing one.</summary>
     [HttpPost]
-    public async Task<IActionResult> SavePreset([FromBody] SavePresetRequest request, CancellationToken ct)
+    public async Task<IActionResult> SavePreset(
+        [FromBody] SavePresetRequest request,
+        CancellationToken ct
+    )
     {
         if (string.IsNullOrWhiteSpace(request?.Name))
             return BadRequest(new { code = 400, message = "Name is required" });
@@ -86,11 +93,18 @@ public class PresetsController : ControllerBase
             ConfigJson = request.ConfigJson ?? "{}",
             SchemaVersion = request.SchemaVersion > 0 ? request.SchemaVersion : 1,
             CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow
+            UpdatedAt = DateTime.UtcNow,
         };
 
         await _repository.UpsertPresetAsync(preset, ct);
-        return Ok(new { code = 200, data = new { id = preset.Id }, message = "Preset saved" });
+        return Ok(
+            new
+            {
+                code = 200,
+                data = new { id = preset.Id },
+                message = "Preset saved",
+            }
+        );
     }
 
     /// <summary>Delete a preset by id.</summary>
@@ -106,7 +120,11 @@ public class PresetsController : ControllerBase
 
     /// <summary>Apply a preset to an existing binding.</summary>
     [HttpPost("{id}/apply")]
-    public async Task<IActionResult> ApplyPreset(string id, [FromBody] ApplyPresetRequest request, CancellationToken ct)
+    public async Task<IActionResult> ApplyPreset(
+        string id,
+        [FromBody] ApplyPresetRequest request,
+        CancellationToken ct
+    )
     {
         if (string.IsNullOrWhiteSpace(request?.BindingId))
             return BadRequest(new { code = 400, message = "BindingId is required" });
@@ -120,7 +138,13 @@ public class PresetsController : ControllerBase
             return NotFound(new { code = 404, message = "Binding not found" });
 
         if (!string.Equals(binding.PluginId, preset.PluginId, StringComparison.OrdinalIgnoreCase))
-            return Conflict(new { code = 409, message = $"Preset is for plugin '{preset.PluginId}' but binding uses '{binding.PluginId}'" });
+            return Conflict(
+                new
+                {
+                    code = 409,
+                    message = $"Preset is for plugin '{preset.PluginId}' but binding uses '{binding.PluginId}'",
+                }
+            );
 
         binding.ConfigJson = preset.ConfigJson;
         binding.SchemaVersion = preset.SchemaVersion;
@@ -128,7 +152,14 @@ public class PresetsController : ControllerBase
         binding.UpdatedAt = DateTime.UtcNow;
         await _repository.UpsertBindingAsync(binding, ct);
 
-        return Ok(new { code = 200, message = "Preset applied", data = new { bindingId = binding.Id, configVersion = binding.ConfigVersion } });
+        return Ok(
+            new
+            {
+                code = 200,
+                message = "Preset applied",
+                data = new { bindingId = binding.Id, configVersion = binding.ConfigVersion },
+            }
+        );
     }
 }
 

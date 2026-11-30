@@ -22,7 +22,8 @@ public static class PluginHostServiceExtensions
     /// </exception>
     public static IServiceCollection AddPluginHostServices(
         this IServiceCollection services,
-        IEnumerable<Type> pluginTypes)
+        IEnumerable<Type> pluginTypes
+    )
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(pluginTypes);
@@ -38,8 +39,9 @@ public static class PluginHostServiceExtensions
             if (type.GetConstructor(Type.EmptyTypes) is null)
             {
                 throw new InvalidOperationException(
-                    $"{type.FullName} implements {nameof(IGatewayPluginHostServices)} but has no parameterless constructor. " +
-                    "Host-scoped plugin services are registered before the host container exists, so they cannot use constructor injection.");
+                    $"{type.FullName} implements {nameof(IGatewayPluginHostServices)} but has no parameterless constructor. "
+                        + "Host-scoped plugin services are registered before the host container exists, so they cannot use constructor injection."
+                );
             }
 
             var contributor = (IGatewayPluginHostServices)Activator.CreateInstance(type)!;

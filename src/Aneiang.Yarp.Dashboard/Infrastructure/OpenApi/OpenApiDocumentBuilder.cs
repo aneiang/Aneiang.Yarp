@@ -13,21 +13,12 @@ namespace Aneiang.Yarp.Dashboard.Infrastructure.OpenApi;
 /// Builds an OpenAPI 3.1 document from the endpoints that are actually mapped.
 /// </summary>
 /// <remarks>
-/// <para>
-/// The document is generated from <see cref="EndpointDataSource"/> rather than from attributes on a
-/// separate contract, for one reason: the dashboard's controllers <em>are</em> the API. A hand-written
-/// spec drifts the first time somebody adds an endpoint, and a spec that lies is worse than no spec —
-/// it is a spec that makes a third party's integration fail in production.
-/// </para>
-/// <para>
-/// Schemas are derived from the CLR parameter types with a deliberately conservative mapping. Where
-/// the mapping cannot know better (open-ended JSON, dictionaries, deep graphs) it emits a permissive
-/// schema instead of a precise-looking wrong one.
-/// </para>
-/// <para>
-/// No dependency on <c>Microsoft.OpenApi</c> or Swashbuckle: this document is one JSON object, and a
-/// package that pulls in its own versioning of the OpenAPI model is a lot of assembly for that.
-/// </para>
+/// Generated from <see cref="EndpointDataSource"/>, not a separate contract: the dashboard's
+/// controllers are the API, and a hand-written spec drifts as endpoints are added. Schemas map
+/// conservatively from CLR types; where the mapping cannot know better (open-ended JSON,
+/// dictionaries) it emits a permissive schema rather than a precise-looking wrong one.
+/// No dependency on <c>Microsoft.OpenApi</c> or Swashbuckle: the document is one JSON object, and
+/// a package pulling its own OpenAPI model is a lot of assembly for that.
 /// </remarks>
 public sealed class OpenApiDocumentBuilder
 {
@@ -42,7 +33,10 @@ public sealed class OpenApiDocumentBuilder
     /// <summary>Creates a builder over the given endpoint sources.</summary>
     /// <param name="endpointSources">Sources enumerated at request time, so the document follows the app.</param>
     /// <param name="options">Naming and auth-scheme settings.</param>
-    public OpenApiDocumentBuilder(IEnumerable<EndpointDataSource> endpointSources, OpenApiBuilderOptions options)
+    public OpenApiDocumentBuilder(
+        IEnumerable<EndpointDataSource> endpointSources,
+        OpenApiBuilderOptions options
+    )
     {
         _endpointSources = endpointSources;
         _options = options;
@@ -69,15 +63,18 @@ public sealed class OpenApiDocumentBuilder
             // Scope by path, not by controller namespace: plugins ship their own controllers under
             // the same prefix, and a reference that silently omits them is a reference that wastes
             // the integrator's afternoon. Page routes are excluded by the /api/ requirement.
-            if (!path.StartsWith(_options.BasePath + "/api/", StringComparison.OrdinalIgnoreCase)) continue;
+            if (!path.StartsWith(_options.BasePath + "/api/", StringComparison.OrdinalIgnoreCase))
+                continue;
 
-            var methods = descriptor.ActionConstraints?
-                .OfType<HttpMethodActionConstraint>()
+            var methods = descriptor
+                .ActionConstraints?.OfType<HttpMethodActionConstraint>()
                 .SelectMany(c => c.HttpMethods)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToArray() ?? [];
+                .ToArray()
+                ?? [];
 
-            if (methods.Length == 0) continue;
+            if (methods.Length == 0)
+                continue;
 
             if (!operations.TryGetValue(path, out var pathItem))
             {
@@ -87,11 +84,17 @@ public sealed class OpenApiDocumentBuilder
 
             foreach (var method in methods)
             {
-                pathItem[method.ToLowerInvariant()] = BuildOperation(descriptor, path, xml, schemas);
+                pathItem[method.ToLowerInvariant()] = BuildOperation(
+                    descriptor,
+                    path,
+                    xml,
+                    schemas
+                );
             }
         }
 
-        foreach (var (path, item) in operations) paths[path] = item;
+        foreach (var (path, item) in operations)
+            paths[path] = item;
 
         var document = new JsonObject
         {
@@ -101,26 +104,26 @@ public sealed class OpenApiDocumentBuilder
                 ["title"] = "Aneiang.Yarp 管理 API",
                 ["version"] = _options.ProductVersion,
                 ["description"] =
-                    "由运行中的网关根据已映射的路由生成，不是手写契约：增删接口后本文件会跟着变。\n\n" +
-                    "请求体与响应体结构由 CLR 类型推导；无法确定的地方给出宽松 schema，而不是看起来精确的错误 schema。\n\n" +
-                    "`422` 之外的所有写操作都会做配置校验，校验失败返回 `400` 并在 `validation.errors` 里列出原因。"
+                    "由运行中的网关根据已映射的路由生成，不是手写契约：增删接口后本文件会跟着变。\n\n"
+                    + "请求体与响应体结构由 CLR 类型推导；无法确定的地方给出宽松 schema，而不是看起来精确的错误 schema。\n\n"
+                    + "`422` 之外的所有写操作都会做配置校验，校验失败返回 `400` 并在 `validation.errors` 里列出原因。",
             },
             ["servers"] = new JsonArray
             {
-                new JsonObject { ["url"] = _options.BasePath, ["description"] = "本站控制面" }
+                new JsonObject { ["url"] = _options.BasePath, ["description"] = "本站控制面" },
             },
             ["tags"] = BuildTags(),
             ["paths"] = paths,
             ["components"] = new JsonObject
             {
                 ["securitySchemes"] = BuildSecuritySchemes(),
-                ["schemas"] = schemas
+                ["schemas"] = schemas,
             },
             ["security"] = new JsonArray
             {
                 new JsonObject { [_options.BearerSchemeName] = new JsonArray() },
-                new JsonObject { [_options.ApiKeySchemeName] = new JsonArray() }
-            }
+                new JsonObject { [_options.ApiKeySchemeName] = new JsonArray() },
+            },
         };
 
         return document;
@@ -140,12 +143,16 @@ public sealed class OpenApiDocumentBuilder
         {
             foreach (var endpoint in source.Endpoints)
             {
-                if (endpoint is not RouteEndpoint routeEndpoint) continue;
+                if (endpoint is not RouteEndpoint routeEndpoint)
+                    continue;
                 var descriptor = routeEndpoint.Metadata.GetMetadata<ControllerActionDescriptor>();
-                if (descriptor is null) continue;
+                if (descriptor is null)
+                    continue;
 
-                var template = descriptor.AttributeRouteInfo?.Template ?? routeEndpoint.RoutePattern.RawText;
-                if (string.IsNullOrEmpty(template)) continue;
+                var template = descriptor.AttributeRouteInfo?.Template
+                    ?? routeEndpoint.RoutePattern.RawText;
+                if (string.IsNullOrEmpty(template))
+                    continue;
 
                 yield return (descriptor, template);
             }
@@ -156,7 +163,8 @@ public sealed class OpenApiDocumentBuilder
         ControllerActionDescriptor descriptor,
         string path,
         IReadOnlyDictionary<string, string> xml,
-        JsonObject schemas)
+        JsonObject schemas
+    )
     {
         var method = descriptor.MethodInfo;
         var summaryKey = XmlSummaryCache.Key(method);
@@ -173,7 +181,9 @@ public sealed class OpenApiDocumentBuilder
             // almost always lives in one of this repository's own namespaces, which is exactly what
             // IsService uses to spot injected services. Testing for a service first silently dropped
             // every body whose model was declared in Aneiang.Yarp.* — nearly all of them.
-            var fromBody = parameter.GetCustomAttribute<Microsoft.AspNetCore.Mvc.FromBodyAttribute>() is not null;
+            var fromBody =
+                parameter.GetCustomAttribute<Microsoft.AspNetCore.Mvc.FromBodyAttribute>()
+                is not null;
             if (fromBody)
             {
                 var bodyType = parameter.ParameterType;
@@ -187,15 +197,18 @@ public sealed class OpenApiDocumentBuilder
                     {
                         ["application/json"] = new JsonObject
                         {
-                            ["schema"] = SchemaFor(bodyType, schemas, 0, new HashSet<Type>())
-                        }
-                    }
+                            ["schema"] = SchemaFor(bodyType, schemas, 0, new HashSet<Type>()),
+                        },
+                    },
                 };
 
                 // Endpoints that accept raw JSON (the native YARP config shapes) cannot describe
                 // themselves from a CLR type. Saying "any JSON" and pointing at the shape is honest;
                 // emitting a plausible-looking but invented schema would not be.
-                if (typeof(JsonElement).IsAssignableFrom(bodyType) || typeof(JsonNode).IsAssignableFrom(bodyType))
+                if (
+                    typeof(JsonElement).IsAssignableFrom(bodyType)
+                    || typeof(JsonNode).IsAssignableFrom(bodyType)
+                )
                 {
                     requestBodyNode["description"] =
                         "原生 YARP 配置对象，结构见文档「配置参考」。本接口不校验字段名以外的形状，未知字段会被忽略。";
@@ -205,7 +218,8 @@ public sealed class OpenApiDocumentBuilder
                 continue;
             }
 
-            if (IsService(parameter.ParameterType)) continue;
+            if (IsService(parameter.ParameterType))
+                continue;
 
             if (routeParameterNames.Contains(parameter.Name!))
             {
@@ -216,7 +230,9 @@ public sealed class OpenApiDocumentBuilder
             // Anything else that is a scalar is a query parameter. Complex types without [FromBody]
             // are left out rather than guessed at: this API binds everything else from a service.
             if (IsScalar(parameter.ParameterType))
-                parameters.Add(ParameterObject(parameter, "query", required: !IsOptional(parameter)));
+                parameters.Add(
+                    ParameterObject(parameter, "query", required: !IsOptional(parameter))
+                );
         }
 
         var operation = new JsonObject
@@ -224,11 +240,13 @@ public sealed class OpenApiDocumentBuilder
             ["tags"] = new JsonArray(descriptor.ControllerName),
             ["summary"] = summary ?? Humanize(descriptor.ActionName),
             ["operationId"] = descriptor.ControllerName + "_" + descriptor.ActionName,
-            ["responses"] = BuildResponses()
+            ["responses"] = BuildResponses(),
         };
 
-        if (parameters.Count > 0) operation["parameters"] = parameters;
-        if (requestBody is not null) operation["requestBody"] = requestBody;
+        if (parameters.Count > 0)
+            operation["parameters"] = parameters;
+        if (requestBody is not null)
+            operation["requestBody"] = requestBody;
 
         return operation;
     }
@@ -241,124 +259,181 @@ public sealed class OpenApiDocumentBuilder
             ["name"] = parameter.Name,
             ["in"] = location,
             ["required"] = location == "path" || required,
-            ["schema"] = schema
+            ["schema"] = schema,
         };
     }
 
-    private static JsonObject BuildResponses() => new()
-    {
-        ["200"] = new JsonObject { ["description"] = "成功。控制面统一返回 `{ code, data }`，`code` 与 HTTP 状态码一致。" },
-        ["400"] = new JsonObject { ["description"] = "请求不合法或配置校验失败。" },
-        ["401"] = new JsonObject { ["description"] = "未认证。" },
-        ["403"] = new JsonObject
+    private static JsonObject BuildResponses() =>
+        new()
         {
-            ["description"] = "角色不允许该操作。`reason` 为 `read-only`（只读账号）或 `admin-required`（需要管理员）。"
-        }
-    };
+            ["200"] = new JsonObject
+            {
+                ["description"] =
+                    "成功。控制面统一返回 `{ code, data }`，`code` 与 HTTP 状态码一致。",
+            },
+            ["400"] = new JsonObject { ["description"] = "请求不合法或配置校验失败。" },
+            ["401"] = new JsonObject { ["description"] = "未认证。" },
+            ["403"] = new JsonObject
+            {
+                ["description"] =
+                    "角色不允许该操作。`reason` 为 `read-only`（只读账号）或 `admin-required`（需要管理员）。",
+            },
+        };
 
     private JsonArray BuildTags()
     {
         var tags = new JsonArray();
         foreach (var name in _options.TagDescriptions.Keys.OrderBy(k => k, StringComparer.Ordinal))
-            tags.Add(new JsonObject { ["name"] = name, ["description"] = _options.TagDescriptions[name] });
+            tags.Add(
+                new JsonObject { ["name"] = name, ["description"] = _options.TagDescriptions[name] }
+            );
         return tags;
     }
 
-    private JsonObject BuildSecuritySchemes() => new()
-    {
-        [_options.BearerSchemeName] = new JsonObject
+    private JsonObject BuildSecuritySchemes() =>
+        new()
         {
-            ["type"] = "http",
-            ["scheme"] = "bearer",
-            ["bearerFormat"] = "JWT",
-            ["description"] = "`POST {prefix}/login` 返回的 token。token 里带角色，降权需要重新登录。"
-        },
-        [_options.ApiKeySchemeName] = new JsonObject
-        {
-            ["type"] = "apiKey",
-            ["in"] = "header",
-            ["name"] = _options.ApiKeyHeaderName,
-            ["description"] = "仅在 `Gateway:Dashboard:Auth:AuthMode = ApiKey` 时可用；这种模式下没有账号，角色视为隐式管理员。"
-        }
-    };
+            [_options.BearerSchemeName] = new JsonObject
+            {
+                ["type"] = "http",
+                ["scheme"] = "bearer",
+                ["bearerFormat"] = "JWT",
+                ["description"] =
+                    "`POST {prefix}/login` 返回的 token。token 里带角色，降权需要重新登录。",
+            },
+            [_options.ApiKeySchemeName] = new JsonObject
+            {
+                ["type"] = "apiKey",
+                ["in"] = "header",
+                ["name"] = _options.ApiKeyHeaderName,
+                ["description"] =
+                    "仅在 `Gateway:Dashboard:Auth:AuthMode = ApiKey` 时可用；这种模式下没有账号，角色视为隐式管理员。",
+            },
+        };
 
     /// <summary>
     /// Maps a CLR type to a JSON Schema. Returns a permissive schema rather than throwing: a single
     /// unmappable property must not take the whole document down.
     /// </summary>
-    private JsonObject? SchemaFor(Type type, JsonObject? components, int depth, HashSet<Type>? visiting)
+    private JsonObject? SchemaFor(
+        Type type,
+        JsonObject? components,
+        int depth,
+        HashSet<Type>? visiting
+    )
     {
         var underlying = Nullable.GetUnderlyingType(type);
         var nullable = underlying is not null || !type.IsValueType;
-        if (underlying is not null) type = underlying;
+        if (underlying is not null)
+            type = underlying;
 
-        if (type == typeof(string) || type == typeof(char) || type == typeof(Guid) || type == typeof(Uri))
+        if (
+            type == typeof(string)
+            || type == typeof(char)
+            || type == typeof(Guid)
+            || type == typeof(Uri)
+        )
             return WithNullable(new JsonObject { ["type"] = "string" }, nullable);
         if (type == typeof(DateTime) || type == typeof(DateTimeOffset))
-            return WithNullable(new JsonObject { ["type"] = "string", ["format"] = "date-time" }, nullable);
+            return WithNullable(
+                new JsonObject { ["type"] = "string", ["format"] = "date-time" },
+                nullable
+            );
         if (type == typeof(TimeSpan))
-            return WithNullable(new JsonObject { ["type"] = "string", ["format"] = "duration" }, nullable);
+            return WithNullable(
+                new JsonObject { ["type"] = "string", ["format"] = "duration" },
+                nullable
+            );
         if (type == typeof(bool))
             return WithNullable(new JsonObject { ["type"] = "boolean" }, nullable);
         if (type == typeof(int) || type == typeof(short) || type == typeof(byte))
             return WithNullable(new JsonObject { ["type"] = "integer" }, nullable);
         if (type == typeof(long))
-            return WithNullable(new JsonObject { ["type"] = "integer", ["format"] = "int64" }, nullable);
+            return WithNullable(
+                new JsonObject { ["type"] = "integer", ["format"] = "int64" },
+                nullable
+            );
         if (type == typeof(double) || type == typeof(float) || type == typeof(decimal))
             return WithNullable(new JsonObject { ["type"] = "number" }, nullable);
-        if (type == typeof(object) || typeof(JsonElement).IsAssignableFrom(type) || typeof(JsonNode).IsAssignableFrom(type))
-            return new JsonObject();  // Anything goes — better empty than wrong.
+        if (
+            type == typeof(object)
+            || typeof(JsonElement).IsAssignableFrom(type)
+            || typeof(JsonNode).IsAssignableFrom(type)
+        )
+            return new JsonObject(); // Anything goes — better empty than wrong.
 
         if (type.IsEnum)
         {
             var values = new JsonArray();
-            foreach (var value in Enum.GetNames(type)) values.Add(value);
-            return WithNullable(new JsonObject { ["type"] = "string", ["enum"] = values }, nullable);
+            foreach (var value in Enum.GetNames(type))
+                values.Add(value);
+            return WithNullable(
+                new JsonObject { ["type"] = "string", ["enum"] = values },
+                nullable
+            );
         }
 
         var dictionaryValue = DictionaryValueType(type);
         if (dictionaryValue is not null)
         {
-            return WithNullable(new JsonObject
-            {
-                ["type"] = "object",
-                ["additionalProperties"] = SchemaFor(dictionaryValue, components, depth + 1, visiting) ?? new JsonObject()
-            }, nullable);
+            return WithNullable(
+                new JsonObject
+                {
+                    ["type"] = "object",
+                    ["additionalProperties"] = SchemaFor(
+                        dictionaryValue,
+                        components,
+                        depth + 1,
+                        visiting
+                    ) ?? new JsonObject(),
+                },
+                nullable
+            );
         }
 
         var element = ElementType(type);
         if (element is not null)
         {
-            return WithNullable(new JsonObject
-            {
-                ["type"] = "array",
-                ["items"] = SchemaFor(element, components, depth + 1, visiting) ?? new JsonObject()
-            }, nullable);
+            return WithNullable(
+                new JsonObject
+                {
+                    ["type"] = "array",
+                    ["items"] = SchemaFor(element, components, depth + 1, visiting)
+                        ?? new JsonObject(),
+                },
+                nullable
+            );
         }
 
         if (depth >= MaxSchemaDepth || type.IsPrimitive || type.IsPointer)
             return new JsonObject();
 
         visiting ??= [];
-        if (!visiting.Add(type)) return new JsonObject();  // Cycle: stop, do not recurse forever.
+        if (!visiting.Add(type))
+            return new JsonObject(); // Cycle: stop, do not recurse forever.
 
         var properties = new JsonObject();
         var required = new JsonArray();
 
         foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
         {
-            if (property.GetIndexParameters().Length > 0) continue;
-            if (!property.CanRead) continue;
+            if (property.GetIndexParameters().Length > 0)
+                continue;
+            if (!property.CanRead)
+                continue;
 
             var name = JsonNamingPolicy.CamelCase.ConvertName(property.Name);
             var propertySchema = SchemaFor(property.PropertyType, components, depth + 1, visiting);
-            if (propertySchema is null) continue;
+            if (propertySchema is null)
+                continue;
 
             // The controllers use Newtonsoft-style nullability in places; a reference type without a
             // non-nullable annotation is not required, which is the safe reading for a published contract.
-            var isRequired = property.PropertyType.IsValueType
-                             && Nullable.GetUnderlyingType(property.PropertyType) is null;
-            if (isRequired) required.Add(name);
+            var isRequired =
+                property.PropertyType.IsValueType
+                && Nullable.GetUnderlyingType(property.PropertyType) is null;
+            if (isRequired)
+                required.Add(name);
 
             properties[name] = propertySchema;
         }
@@ -366,7 +441,8 @@ public sealed class OpenApiDocumentBuilder
         visiting.Remove(type);
 
         var schema = new JsonObject { ["type"] = "object", ["properties"] = properties };
-        if (required.Count > 0) schema["required"] = required;
+        if (required.Count > 0)
+            schema["required"] = required;
 
         // Nested objects are inlined rather than pushed into components.schemas: the graph here is
         // shallow, and inlining keeps the document readable in a plain JSON viewer.
@@ -375,7 +451,8 @@ public sealed class OpenApiDocumentBuilder
 
     private static JsonObject WithNullable(JsonObject schema, bool nullable)
     {
-        if (nullable) schema["type"] = new JsonArray(schema["type"]!.GetValue<string>(), "null");
+        if (nullable)
+            schema["type"] = new JsonArray(schema["type"]!.GetValue<string>(), "null");
         return schema;
     }
 
@@ -383,7 +460,10 @@ public sealed class OpenApiDocumentBuilder
     {
         foreach (var candidate in Interfaces(type))
         {
-            if (candidate.IsGenericType && candidate.GetGenericTypeDefinition() == typeof(IDictionary<,>))
+            if (
+                candidate.IsGenericType
+                && candidate.GetGenericTypeDefinition() == typeof(IDictionary<,>)
+            )
                 return candidate.GetGenericArguments()[1];
         }
         return null;
@@ -391,10 +471,14 @@ public sealed class OpenApiDocumentBuilder
 
     private static Type? ElementType(Type type)
     {
-        if (type.IsArray) return type.GetElementType();
+        if (type.IsArray)
+            return type.GetElementType();
         foreach (var candidate in Interfaces(type))
         {
-            if (candidate.IsGenericType && candidate.GetGenericTypeDefinition() == typeof(IEnumerable<>))
+            if (
+                candidate.IsGenericType
+                && candidate.GetGenericTypeDefinition() == typeof(IEnumerable<>)
+            )
                 return candidate.GetGenericArguments()[0];
         }
         return null;
@@ -402,22 +486,28 @@ public sealed class OpenApiDocumentBuilder
 
     private static IEnumerable<Type> Interfaces(Type type)
     {
-        if (type.IsInterface) yield return type;
-        foreach (var candidate in type.GetInterfaces()) yield return candidate;
+        if (type.IsInterface)
+            yield return type;
+        foreach (var candidate in type.GetInterfaces())
+            yield return candidate;
     }
 
     private static bool IsScalar(Type type)
     {
         var underlying = Nullable.GetUnderlyingType(type) ?? type;
-        return underlying.IsPrimitive || underlying.IsEnum
-            || underlying == typeof(string) || underlying == typeof(Guid)
-            || underlying == typeof(DateTime) || underlying == typeof(DateTimeOffset);
+        return underlying.IsPrimitive
+            || underlying.IsEnum
+            || underlying == typeof(string)
+            || underlying == typeof(Guid)
+            || underlying == typeof(DateTime)
+            || underlying == typeof(DateTimeOffset);
     }
 
-    private static bool IsOptional(ParameterInfo parameter)
-        => parameter.HasDefaultValue || parameter.IsOptional
-           || Nullable.GetUnderlyingType(parameter.ParameterType) is not null
-           || !parameter.ParameterType.IsValueType;
+    private static bool IsOptional(ParameterInfo parameter) =>
+        parameter.HasDefaultValue
+        || parameter.IsOptional
+        || Nullable.GetUnderlyingType(parameter.ParameterType) is not null
+        || !parameter.ParameterType.IsValueType;
 
     /// <summary>
     /// Whether a <c>[FromBody]</c> parameter must be sent. Mirrors MVC: a default value or a
@@ -425,25 +515,27 @@ public sealed class OpenApiDocumentBuilder
     /// </summary>
     private static bool IsRequiredBody(ParameterInfo parameter, NullabilityInfoContext context)
     {
-        if (parameter.HasDefaultValue || parameter.IsOptional) return false;
+        if (parameter.HasDefaultValue || parameter.IsOptional)
+            return false;
         if (parameter.ParameterType.IsValueType)
             return Nullable.GetUnderlyingType(parameter.ParameterType) is null;
 
         return context.Create(parameter).WriteState != NullabilityState.Nullable;
     }
 
-    private static bool IsService(Type type)
-        => type.Namespace?.StartsWith("Microsoft.Extensions", StringComparison.Ordinal) == true
-           || type.Namespace?.StartsWith("Microsoft.AspNetCore", StringComparison.Ordinal) == true
-           || type.Namespace?.StartsWith("Aneiang.Yarp", StringComparison.Ordinal) == true
-           || type == typeof(CancellationToken);
+    private static bool IsService(Type type) =>
+        type.Namespace?.StartsWith("Microsoft.Extensions", StringComparison.Ordinal) == true
+        || type.Namespace?.StartsWith("Microsoft.AspNetCore", StringComparison.Ordinal) == true
+        || type.Namespace?.StartsWith("Aneiang.Yarp", StringComparison.Ordinal) == true
+        || type == typeof(CancellationToken);
 
     private static HashSet<string> RouteParameterNames(string path)
     {
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var segment in path.Split('/'))
         {
-            if (segment.Length < 3 || segment[0] != '{' || segment[^1] != '}') continue;
+            if (segment.Length < 3 || segment[0] != '{' || segment[^1] != '}')
+                continue;
             var name = segment[1..^1].TrimStart('*', '?').Split(':')[0];
             names.Add(name);
         }
@@ -457,7 +549,8 @@ public sealed class OpenApiDocumentBuilder
         var builder = new System.Text.StringBuilder(actionName.Length + 4);
         for (var i = 0; i < actionName.Length; i++)
         {
-            if (i > 0 && char.IsUpper(actionName[i]) && !char.IsUpper(actionName[i - 1])) builder.Append(' ');
+            if (i > 0 && char.IsUpper(actionName[i]) && !char.IsUpper(actionName[i - 1]))
+                builder.Append(' ');
             builder.Append(actionName[i]);
         }
         return builder.ToString();
@@ -507,18 +600,23 @@ internal static class XmlSummaryCache
     /// <summary>Member id used by the C# compiler, e.g. <c>M:Ns.Type.Method(System.String)</c>.</summary>
     public static string Key(MethodInfo method)
     {
-        var parameters = string.Join(",", method.GetParameters().Select(p => p.ParameterType.FullName ?? p.ParameterType.Name));
+        var parameters = string.Join(
+            ",",
+            method.GetParameters().Select(p => p.ParameterType.FullName ?? p.ParameterType.Name)
+        );
         var type = method.DeclaringType?.FullName ?? method.DeclaringType?.Name;
         return $"M:{type}.{method.Name}{(parameters.Length > 0 ? $"({parameters})" : string.Empty)}";
     }
 
     public static IReadOnlyDictionary<string, string> TryLoad(Assembly? assembly)
     {
-        if (assembly is null) return _cache;
+        if (assembly is null)
+            return _cache;
 
         lock (Gate)
         {
-            if (ReferenceEquals(_loadedFor, assembly)) return _cache;
+            if (ReferenceEquals(_loadedFor, assembly))
+                return _cache;
             _loadedFor = assembly;
 
             var path = Path.ChangeExtension(assembly.Location, ".xml");
@@ -535,12 +633,14 @@ internal static class XmlSummaryCache
                 {
                     var name = member.Attribute("name")?.Value;
                     var summary = member.Element("summary")?.Value;
-                    if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(summary)) continue;
+                    if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(summary))
+                        continue;
                     map[name!] = Normalize(summary);
                 }
                 _cache = map;
             }
-            catch (Exception ex) when (ex is IOException or System.Xml.XmlException or UnauthorizedAccessException)
+            catch (Exception ex)
+                when (ex is IOException or System.Xml.XmlException or UnauthorizedAccessException)
             {
                 // Documentation is a nicety. A locked or corrupt file must not fail the request.
                 _cache = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -552,9 +652,7 @@ internal static class XmlSummaryCache
 
     private static string Normalize(string summary)
     {
-        var lines = summary.Split('\n')
-            .Select(line => line.Trim())
-            .Where(line => line.Length > 0);
+        var lines = summary.Split('\n').Select(line => line.Trim()).Where(line => line.Length > 0);
         return string.Join(" ", lines);
     }
 }

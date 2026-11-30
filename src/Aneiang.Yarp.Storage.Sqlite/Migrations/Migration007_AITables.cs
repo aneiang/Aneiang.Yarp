@@ -10,8 +10,15 @@ internal sealed class Migration007_AITables : ISchemaMigration
     public string Id => "007_ai_tables";
     public string Description => "Create AI conversation and analysis tables";
 
-    public Task UpAsync(SqliteConnection conn, SqliteTransaction transaction, CancellationToken ct)
-        => ExecuteAsync(conn, transaction, """
+    public Task UpAsync(
+        SqliteConnection conn,
+        SqliteTransaction transaction,
+        CancellationToken ct
+    ) =>
+        ExecuteAsync(
+            conn,
+            transaction,
+            """
             CREATE TABLE IF NOT EXISTS ai_conversations (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 session_id TEXT NOT NULL,
@@ -36,5 +43,7 @@ internal sealed class Migration007_AITables : ISchemaMigration
             CREATE INDEX IF NOT EXISTS ix_ai_analysis_type ON ai_analysis(analysis_type);
             CREATE INDEX IF NOT EXISTS ix_ai_analysis_created ON ai_analysis(created_at DESC);
             CREATE INDEX IF NOT EXISTS ix_ai_analysis_severity ON ai_analysis(severity DESC);
-            """, ct);
+            """,
+            ct
+        );
 }

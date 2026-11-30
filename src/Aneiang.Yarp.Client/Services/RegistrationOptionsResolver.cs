@@ -13,14 +13,15 @@ namespace Aneiang.Yarp.Services;
 internal static class RegistrationOptionsResolver
 {
     /// <summary>Determines whether registration is enabled.</summary>
-    public static bool IsEnabled(GatewayRegistrationOptions options)
-        => options.Enabled ?? !string.IsNullOrWhiteSpace(options.GatewayUrl);
+    public static bool IsEnabled(GatewayRegistrationOptions options) =>
+        options.Enabled ?? !string.IsNullOrWhiteSpace(options.GatewayUrl);
 
     /// <summary>Gets the resolved route name.</summary>
     public static string GetRouteName(GatewayRegistrationOptions options)
     {
         return !string.IsNullOrWhiteSpace(options.RouteName)
-            ? options.RouteName : Assembly.GetEntryAssembly()?.GetName().Name ?? "my-service";
+            ? options.RouteName
+            : Assembly.GetEntryAssembly()?.GetName().Name ?? "my-service";
     }
 
     /// <summary>Gets the resolved cluster name.</summary>
@@ -28,14 +29,21 @@ internal static class RegistrationOptionsResolver
     {
         return !string.IsNullOrWhiteSpace(options.ClusterName)
             ? options.ClusterName
-            : (!string.IsNullOrWhiteSpace(options.RouteName) ? options.RouteName : Assembly.GetEntryAssembly()?.GetName().Name ?? "my-service");
+            : (
+                !string.IsNullOrWhiteSpace(options.RouteName)
+                    ? options.RouteName
+                    : Assembly.GetEntryAssembly()?.GetName().Name ?? "my-service"
+            );
     }
 
     /// <summary>Gets the resolved match path.</summary>
     public static string GetMatchPath(GatewayRegistrationOptions options)
     {
-        var path = !string.IsNullOrWhiteSpace(options.MatchPath) ? options.MatchPath : "/{**catch-all}";
-        if (!path.StartsWith("/")) path = "/" + path;
+        var path = !string.IsNullOrWhiteSpace(options.MatchPath)
+            ? options.MatchPath
+            : "/{**catch-all}";
+        if (!path.StartsWith("/"))
+            path = "/" + path;
         return path;
     }
 
@@ -51,7 +59,8 @@ internal static class RegistrationOptionsResolver
             .Select(p => p.StartsWith("/") ? p : "/" + p)
             .ToList();
 
-        if (paths.Count > 0) return paths;
+        if (paths.Count > 0)
+            return paths;
         return new List<string> { GetMatchPath(options) };
     }
 
@@ -65,24 +74,28 @@ internal static class RegistrationOptionsResolver
     }
 
     /// <summary>Gets the configured registration metadata (never null).</summary>
-    public static Dictionary<string, string> GetMetadata(GatewayRegistrationOptions options)
-        => options.Metadata ?? new Dictionary<string, string>();
+    public static Dictionary<string, string> GetMetadata(GatewayRegistrationOptions options) =>
+        options.Metadata ?? new Dictionary<string, string>();
 
     /// <summary>Gets the resolved route order. Default: 50.</summary>
     public static int GetOrder(GatewayRegistrationOptions options) => options.Order ?? int.MaxValue;
 
     /// <summary>Gets whether auto IP resolution is enabled. Default: true.</summary>
-    public static bool GetAutoResolveIp(GatewayRegistrationOptions options) => options.AutoResolveIp ?? true;
+    public static bool GetAutoResolveIp(GatewayRegistrationOptions options) =>
+        options.AutoResolveIp ?? true;
 
     /// <summary>Gets the HTTP timeout in seconds. Default: 5.</summary>
-    public static int GetTimeoutSeconds(GatewayRegistrationOptions options) => options.TimeoutSeconds ?? 5;
+    public static int GetTimeoutSeconds(GatewayRegistrationOptions options) =>
+        options.TimeoutSeconds ?? 5;
 
     /// <summary>
     /// Build transforms list based on configuration priority:
     /// 1. Custom Transforms (highest)
     /// 2. DownstreamPathPrefix
     /// </summary>
-    public static List<Dictionary<string, string>>? GetTransforms(GatewayRegistrationOptions options)
+    public static List<Dictionary<string, string>>? GetTransforms(
+        GatewayRegistrationOptions options
+    )
     {
         // Priority 1: User-defined custom transforms
         if (options.Transforms != null && options.Transforms.Count > 0)
@@ -93,7 +106,7 @@ internal static class RegistrationOptionsResolver
         {
             return new List<Dictionary<string, string>>
             {
-                new() { { "PathSet", options.DownstreamPathPrefix + "/{**catch-all}" } }
+                new() { { "PathSet", options.DownstreamPathPrefix + "/{**catch-all}" } },
             };
         }
 
@@ -101,9 +114,13 @@ internal static class RegistrationOptionsResolver
     }
 
     /// <summary>Resolves the destination address (auto-detects from Kestrel if not set).</summary>
-    public static string? GetDestinationAddress(GatewayRegistrationOptions options, IServiceProvider sp)
+    public static string? GetDestinationAddress(
+        GatewayRegistrationOptions options,
+        IServiceProvider sp
+    )
     {
-        if (!string.IsNullOrWhiteSpace(options.DestinationAddress)) return options.DestinationAddress;
+        if (!string.IsNullOrWhiteSpace(options.DestinationAddress))
+            return options.DestinationAddress;
 
         var config = sp.GetRequiredService<IConfiguration>();
         var endpoints = new List<string>();
@@ -116,7 +133,10 @@ internal static class RegistrationOptionsResolver
             foreach (var ep in kestrelSection.GetChildren())
             {
                 var url = ep["Url"]?.Trim();
-                if (!string.IsNullOrEmpty(url) && url.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+                if (
+                    !string.IsNullOrEmpty(url)
+                    && url.StartsWith("http", StringComparison.OrdinalIgnoreCase)
+                )
                     endpoints.Add(url);
             }
         }
@@ -147,19 +167,26 @@ internal static class RegistrationOptionsResolver
 
         // Determine preferred scheme based on gateway URL protocol
         var gwUrl = options.GatewayUrl;
-        var preferHttps = !string.IsNullOrWhiteSpace(gwUrl) &&
-                          gwUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+        var preferHttps =
+            !string.IsNullOrWhiteSpace(gwUrl)
+            && gwUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
 
         // Select matching endpoint by protocol
         var preferred = preferHttps
-            ? endpoints.FirstOrDefault(e => e.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
-            : endpoints.FirstOrDefault(e => e.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
-                                           && !e.StartsWith("https://", StringComparison.OrdinalIgnoreCase));
+            ? endpoints.FirstOrDefault(e =>
+                e.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+            )
+            : endpoints.FirstOrDefault(e =>
+                e.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+                && !e.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+            );
 
-        if (preferred != null) return preferred;
+        if (preferred != null)
+            return preferred;
 
         // Fallback: use first available endpoint
-        if (endpoints.Count > 0) return endpoints[0];
+        if (endpoints.Count > 0)
+            return endpoints[0];
 
         // Default fallback
         var env = sp.GetRequiredService<IHostEnvironment>();
@@ -168,5 +195,6 @@ internal static class RegistrationOptionsResolver
     }
 
     /// <summary>Gets whether IP-based isolation is enabled.</summary>
-    public static bool UseIpIsolation(GatewayRegistrationOptions options) => options.UseIpIsolation ?? false;
+    public static bool UseIpIsolation(GatewayRegistrationOptions options) =>
+        options.UseIpIsolation ?? false;
 }

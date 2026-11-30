@@ -27,9 +27,7 @@ public static class DashboardI18n
     /// <summary>Returns the translation dictionary for the given locale.</summary>
     public static Dictionary<string, string> GetDict(string? locale)
     {
-        return string.Equals(locale, "en-US", StringComparison.OrdinalIgnoreCase)
-            ? EnUS
-            : ZhCN;
+        return string.Equals(locale, "en-US", StringComparison.OrdinalIgnoreCase) ? EnUS : ZhCN;
     }
 
     /// <summary>Serializes the full translation dictionary to JSON for client-side consumption.</summary>
@@ -54,7 +52,9 @@ public static class DashboardI18n
             if (stream is null)
             {
                 // Log a warning but continue — partial translation sets are acceptable
-                Console.Error.WriteLine($"[DashboardI18n] Warning: embedded resource not found: {resourceName}");
+                Console.Error.WriteLine(
+                    $"[DashboardI18n] Warning: embedded resource not found: {resourceName}"
+                );
                 continue;
             }
 

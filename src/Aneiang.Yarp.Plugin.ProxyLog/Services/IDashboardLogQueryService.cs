@@ -28,7 +28,10 @@ public interface IDashboardLogQueryService
     /// Query historical log metadata from SQLite with pagination and filtering.
     /// Only reads from proxy_logs_meta — no large fields loaded.
     /// </summary>
-    Task<ProxyLogSearchResult> GetHistoryLogsAsync(ProxyLogSearchRequest request, CancellationToken ct = default);
+    Task<ProxyLogSearchResult> GetHistoryLogsAsync(
+        ProxyLogSearchRequest request,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Get a single log detail (full body/headers) from SQLite proxy_logs_body table.

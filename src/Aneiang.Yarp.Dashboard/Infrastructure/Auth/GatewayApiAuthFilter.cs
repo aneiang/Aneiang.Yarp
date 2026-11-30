@@ -1,6 +1,6 @@
 using System.Text;
-using Aneiang.Yarp.Models;
 using Aneiang.Yarp.Infrastructure;
+using Aneiang.Yarp.Models;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
@@ -12,6 +12,7 @@ namespace Aneiang.Yarp.Dashboard.Infrastructure.Auth;
 internal sealed class GatewayApiAuthFilter : IAsyncAuthorizationFilter
 {
     private readonly GatewayApiAuthOptions _opts;
+
     public GatewayApiAuthFilter(IOptions<GatewayApiAuthOptions> options) => _opts = options.Value;
 
     public Task OnAuthorizationAsync(AuthorizationFilterContext ctx)
@@ -22,11 +23,14 @@ internal sealed class GatewayApiAuthFilter : IAsyncAuthorizationFilter
             GatewayApiAuthMode.None => true,
             GatewayApiAuthMode.BasicAuth => ValidateBasic(req),
             GatewayApiAuthMode.ApiKey => ValidateApiKey(req),
-            _ => false
+            _ => false,
         };
 
         if (!ok)
-            ctx.Result = new JsonResult(new { code = 401, message = "Unauthorized" }) { StatusCode = 401 };
+            ctx.Result = new JsonResult(new { code = 401, message = "Unauthorized" })
+            {
+                StatusCode = 401,
+            };
 
         return Task.CompletedTask;
     }
@@ -37,7 +41,10 @@ internal sealed class GatewayApiAuthFilter : IAsyncAuthorizationFilter
             return false;
 
         var h = req.Headers["Authorization"].FirstOrDefault();
-        if (string.IsNullOrWhiteSpace(h) || !h.StartsWith("Basic ", StringComparison.OrdinalIgnoreCase))
+        if (
+            string.IsNullOrWhiteSpace(h)
+            || !h.StartsWith("Basic ", StringComparison.OrdinalIgnoreCase)
+        )
             return false;
 
         try
@@ -59,10 +66,13 @@ internal sealed class GatewayApiAuthFilter : IAsyncAuthorizationFilter
 
     private bool ValidateApiKey(HttpRequest req)
     {
-        if (string.IsNullOrWhiteSpace(_opts.ApiKey)) return false;
+        if (string.IsNullOrWhiteSpace(_opts.ApiKey))
+            return false;
 
-        if (req.Headers.TryGetValue(_opts.ApiKeyHeaderName, out var hv)
-            && hv.Any(v => SecureCompare.Equals(v, _opts.ApiKey)))
+        if (
+            req.Headers.TryGetValue(_opts.ApiKeyHeaderName, out var hv)
+            && hv.Any(v => SecureCompare.Equals(v, _opts.ApiKey))
+        )
             return true;
 
         return _opts.AllowApiKeyInQuery

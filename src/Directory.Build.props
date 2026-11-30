@@ -1,5 +1,4 @@
 <Project>
-
   <PropertyGroup>
     <Version>2.3.0.41</Version>
     <Authors>AneiangSoft Team</Authors>
@@ -40,9 +39,25 @@
     fails the whole pack with NU5050 ("logo.png" used multiple times). One spelling, one entry.
   -->
   <ItemGroup>
-    <None Include="$(MSBuildThisFileDirectory)../README.md" Link="README.md" Pack="true" PackagePath="/" />
-    <None Include="$(MSBuildThisFileDirectory)../README.zh-CN.md" Link="README.zh-CN.md" Pack="true" PackagePath="/" />
-    <None Include="$(MSBuildThisFileDirectory)../logo.png" Link="logo.png" Pack="true" PackagePath="/" Visible="false" />
+    <None
+      Include="$(MSBuildThisFileDirectory)../README.md"
+      Link="README.md"
+      Pack="true"
+      PackagePath="/"
+    />
+    <None
+      Include="$(MSBuildThisFileDirectory)../README.zh-CN.md"
+      Link="README.zh-CN.md"
+      Pack="true"
+      PackagePath="/"
+    />
+    <None
+      Include="$(MSBuildThisFileDirectory)../logo.png"
+      Link="logo.png"
+      Pack="true"
+      PackagePath="/"
+      Visible="false"
+    />
   </ItemGroup>
 
   <!--
@@ -56,13 +71,23 @@
     Match on PackagePath, not file name: a file-name match also removes the Dashboard's static asset
     (staticwebassets/images/logo.png), leaving its props pointing at a file missing from the package.
   -->
-  <Target Name="_AneiangPackIconOnce" AfterTargets="_GetPackageFiles" Condition="'$(PackageIcon)' != ''">
+  <Target
+    Name="_AneiangPackIconOnce"
+    AfterTargets="_GetPackageFiles"
+    Condition="'$(PackageIcon)' != ''"
+  >
     <ItemGroup>
-      <_AneiangIconEntry Include="@(_PackageFiles)"
-        Condition="'%(PackagePath)' == '/$(PackageIcon)' Or '%(PackagePath)' == '$(PackageIcon)'" />
+      <_AneiangIconEntry
+        Include="@(_PackageFiles)"
+        Condition="'%(PackagePath)' == '/$(PackageIcon)' Or '%(PackagePath)' == '$(PackageIcon)'"
+      />
       <_PackageFiles Remove="@(_AneiangIconEntry)" />
-      <_PackageFiles Include="$(MSBuildThisFileDirectory)../logo.png" Link="$(PackageIcon)" PackagePath="/" BuildAction="None" />
+      <_PackageFiles
+        Include="$(MSBuildThisFileDirectory)../logo.png"
+        Link="$(PackageIcon)"
+        PackagePath="/"
+        BuildAction="None"
+      />
     </ItemGroup>
   </Target>
-
 </Project>

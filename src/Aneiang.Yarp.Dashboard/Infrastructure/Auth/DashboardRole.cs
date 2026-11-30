@@ -26,7 +26,7 @@ public enum DashboardRole
     Operator = 2,
 
     /// <summary>Can also install/remove plugins and change notification settings.</summary>
-    Admin = 3
+    Admin = 3,
 }
 
 /// <summary>Parsing and display helpers for <see cref="DashboardRole"/>.</summary>
@@ -42,7 +42,8 @@ public static class DashboardRoles
     public static DashboardRole Parse(string? value, DashboardRole fallback, out string? error)
     {
         error = null;
-        if (string.IsNullOrWhiteSpace(value)) return fallback;
+        if (string.IsNullOrWhiteSpace(value))
+            return fallback;
 
         switch (value.Trim().ToLowerInvariant())
         {
@@ -62,12 +63,13 @@ public static class DashboardRoles
     }
 
     /// <summary>Stable lowercase name, used in the JWT claim and in the UI.</summary>
-    public static string ToClaimValue(this DashboardRole role) => role switch
-    {
-        DashboardRole.Viewer => "viewer",
-        DashboardRole.Operator => "operator",
-        _ => "admin"
-    };
+    public static string ToClaimValue(this DashboardRole role) =>
+        role switch
+        {
+            DashboardRole.Viewer => "viewer",
+            DashboardRole.Operator => "operator",
+            _ => "admin",
+        };
 
     /// <summary>
     /// True when the role may issue writes at all. The UI uses this to decide whether to offer a
@@ -85,8 +87,10 @@ public static class DashboardRoles
     /// a write.
     /// </remarks>
     public static bool IsReadOnlyMethod(string? method) =>
-        !string.IsNullOrEmpty(method) &&
-        (HttpMethods.IsGet(method) || HttpMethods.IsHead(method) || HttpMethods.IsOptions(method));
+        !string.IsNullOrEmpty(method)
+        && (
+            HttpMethods.IsGet(method) || HttpMethods.IsHead(method) || HttpMethods.IsOptions(method)
+        );
 }
 
 /// <summary>One dashboard account.</summary>
@@ -126,4 +130,8 @@ public sealed class DashboardUserOptions
 /// True when the role was not chosen by anyone — auth is off, or an API key is in use. The UI uses
 /// this to avoid showing a role badge that would imply an access control that does not exist.
 /// </param>
-public readonly record struct DashboardPrincipal(string Username, DashboardRole Role, bool Implicit);
+public readonly record struct DashboardPrincipal(
+    string Username,
+    DashboardRole Role,
+    bool Implicit
+);

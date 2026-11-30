@@ -36,9 +36,10 @@ public sealed class ProxyConfigErrorStore : IProxyConfigErrorStore
                 LastErrorAt = _lastErrorAt,
                 LastHealthyAt = _lastHealthyAt,
                 // Dedupe returns most-recent-first; FirstError is the latest captured fault.
-                FirstError = _status == ProxyConfigHealthStatus.Error && effective.Count > 0
-                    ? effective[0]
-                    : null
+                FirstError =
+                    _status == ProxyConfigHealthStatus.Error && effective.Count > 0
+                        ? effective[0]
+                        : null,
             };
         }
     }
@@ -82,20 +83,25 @@ public sealed class ProxyConfigErrorStore : IProxyConfigErrorStore
     private static IReadOnlyList<ProxyConfigError> Dedupe(IEnumerable<ProxyConfigError> errors)
     {
         var list = errors as IReadOnlyList<ProxyConfigError> ?? errors.ToList();
-        if (list.Count <= 1) return list;
+        if (list.Count <= 1)
+            return list;
 
         // reload is the authoritative apply result → highest priority (lowest rank).
         var priority = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
         {
             ["reload"] = 0,
-            ["prevalidate"] = 1
+            ["prevalidate"] = 1,
         };
 
         var seen = new Dictionary<string, ProxyConfigError>(StringComparer.Ordinal);
-        foreach (var err in list.OrderBy(e =>
-            priority.TryGetValue(e.Source ?? string.Empty, out var p) ? p : int.MaxValue))
+        foreach (
+            var err in list.OrderBy(e =>
+                priority.TryGetValue(e.Source ?? string.Empty, out var p) ? p : int.MaxValue
+            )
+        )
         {
-            var key = $"{err.ClusterId ?? string.Empty}\u0001{err.RouteId ?? string.Empty}\u0001{err.Message ?? string.Empty}";
+            var key =
+                $"{err.ClusterId ?? string.Empty}\u0001{err.RouteId ?? string.Empty}\u0001{err.Message ?? string.Empty}";
             if (!seen.ContainsKey(key))
             {
                 seen[key] = err;
@@ -107,12 +113,11 @@ public sealed class ProxyConfigErrorStore : IProxyConfigErrorStore
     /// <inheritdoc />
     public void ReplaceErrors(string source, IEnumerable<ProxyConfigError> errors)
     {
-        if (string.IsNullOrEmpty(source)) return;
+        if (string.IsNullOrEmpty(source))
+            return;
 
         var newErrors = (errors ?? Enumerable.Empty<ProxyConfigError>()).ToList();
-        var latestAt = newErrors.Count > 0
-            ? newErrors.Max(e => e.OccurredAt)
-            : (DateTime?)null;
+        var latestAt = newErrors.Count > 0 ? newErrors.Max(e => e.OccurredAt) : (DateTime?)null;
 
         lock (_gate)
         {
@@ -139,7 +144,8 @@ public sealed class ProxyConfigErrorStore : IProxyConfigErrorStore
             }
 
             // Recompute status: error if anything remains, otherwise healthy.
-            _status = _errors.Count > 0 ? ProxyConfigHealthStatus.Error : ProxyConfigHealthStatus.Healthy;
+            _status =
+                _errors.Count > 0 ? ProxyConfigHealthStatus.Error : ProxyConfigHealthStatus.Healthy;
             if (latestAt.HasValue && latestAt.Value > (_lastErrorAt ?? DateTime.MinValue))
             {
                 _lastErrorAt = latestAt;
@@ -150,7 +156,9 @@ public sealed class ProxyConfigErrorStore : IProxyConfigErrorStore
         {
             _logger.LogWarning(
                 "Captured {Count} proxy config error(s) from source={Source}.",
-                newErrors.Count, source);
+                newErrors.Count,
+                source
+            );
         }
     }
 

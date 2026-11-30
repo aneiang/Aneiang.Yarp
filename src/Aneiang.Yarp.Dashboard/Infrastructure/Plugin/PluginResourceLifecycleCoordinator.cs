@@ -9,20 +9,24 @@ namespace Aneiang.Yarp.Dashboard.Infrastructure.Plugin;
 /// Reconciles plugin-owned resources against effective activation. This controls resource loops only;
 /// it deliberately does not add or remove registrations from the built service provider.
 /// </summary>
-public sealed class PluginResourceLifecycleCoordinator : BackgroundService, IPluginResourceLifecycleCoordinator
+public sealed class PluginResourceLifecycleCoordinator
+    : BackgroundService,
+        IPluginResourceLifecycleCoordinator
 {
     private readonly IGatewayPluginManager _pluginManager;
     private readonly GatewayPluginExecutionPlanProvider _executionPlans;
     private readonly IReadOnlyList<IPluginRuntimeResource> _resources;
     private readonly ILogger<PluginResourceLifecycleCoordinator> _logger;
     private readonly SemaphoreSlim _reconcileLock = new(1, 1);
-    private volatile IReadOnlyList<PluginRuntimeResourceSnapshot> _snapshots = Array.Empty<PluginRuntimeResourceSnapshot>();
+    private volatile IReadOnlyList<PluginRuntimeResourceSnapshot> _snapshots =
+        Array.Empty<PluginRuntimeResourceSnapshot>();
 
     public PluginResourceLifecycleCoordinator(
         IGatewayPluginManager pluginManager,
         GatewayPluginExecutionPlanProvider executionPlans,
         IEnumerable<IPluginRuntimeResource> resources,
-        ILogger<PluginResourceLifecycleCoordinator> logger)
+        ILogger<PluginResourceLifecycleCoordinator> logger
+    )
     {
         _pluginManager = pluginManager;
         _executionPlans = executionPlans;
@@ -31,7 +35,11 @@ public sealed class PluginResourceLifecycleCoordinator : BackgroundService, IPlu
     }
 
     public IReadOnlyList<PluginRuntimeResourceSnapshot> GetRuntimeResources(string pluginId) =>
-        _snapshots.Where(resource => resource.ResourceId.StartsWith(pluginId + ":", StringComparison.OrdinalIgnoreCase)).ToArray();
+        _snapshots
+            .Where(resource =>
+                resource.ResourceId.StartsWith(pluginId + ":", StringComparison.OrdinalIgnoreCase)
+            )
+            .ToArray();
 
     public async Task ReconcileAsync(CancellationToken cancellationToken = default)
     {
@@ -43,8 +51,12 @@ public sealed class PluginResourceLifecycleCoordinator : BackgroundService, IPlu
             {
                 try
                 {
-                    var shouldRun = _pluginManager.IsPluginEnabled(resource.PluginId) && HasEnabledBinding(resource.PluginId, plan);
-                    var current = await resource.CheckHealthAsync(cancellationToken).ConfigureAwait(false);
+                    var shouldRun =
+                        _pluginManager.IsPluginEnabled(resource.PluginId)
+                        && HasEnabledBinding(resource.PluginId, plan);
+                    var current = await resource
+                        .CheckHealthAsync(cancellationToken)
+                        .ConfigureAwait(false);
                     if (shouldRun && !current.Running)
                         await resource.StartResourceAsync(cancellationToken).ConfigureAwait(false);
                     else if (!shouldRun && current.Health != PluginResourceHealthStatus.Stopped)
@@ -56,7 +68,11 @@ public sealed class PluginResourceLifecycleCoordinator : BackgroundService, IPlu
                 }
                 catch (Exception exception)
                 {
-                    _logger.LogError(exception, "Failed to reconcile runtime resource {ResourceId}", resource.ResourceId);
+                    _logger.LogError(
+                        exception,
+                        "Failed to reconcile runtime resource {ResourceId}",
+                        resource.ResourceId
+                    );
                 }
             }
 
@@ -90,7 +106,11 @@ public sealed class PluginResourceLifecycleCoordinator : BackgroundService, IPlu
                 }
                 catch (Exception exception)
                 {
-                    _logger.LogError(exception, "Failed to stop runtime resource {ResourceId}", resource.ResourceId);
+                    _logger.LogError(
+                        exception,
+                        "Failed to stop runtime resource {ResourceId}",
+                        resource.ResourceId
+                    );
                 }
             }
             await RefreshSnapshotsAsync(cancellationToken).ConfigureAwait(false);
@@ -109,7 +129,9 @@ public sealed class PluginResourceLifecycleCoordinator : BackgroundService, IPlu
         {
             try
             {
-                snapshots.Add(await resource.CheckHealthAsync(cancellationToken).ConfigureAwait(false));
+                snapshots.Add(
+                    await resource.CheckHealthAsync(cancellationToken).ConfigureAwait(false)
+                );
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -117,26 +139,36 @@ public sealed class PluginResourceLifecycleCoordinator : BackgroundService, IPlu
             }
             catch (Exception exception)
             {
-                _logger.LogError(exception, "Failed to check runtime resource {ResourceId}", resource.ResourceId);
-                snapshots.Add(new PluginRuntimeResourceSnapshot(
-                    resource.ResourceId,
-                    resource.ResourceType,
-                    false,
-                    PluginResourceHealthStatus.Faulted,
-                    null,
-                    DateTimeOffset.UtcNow,
-                    exception.Message,
-                    new Dictionary<string, long>()));
+                _logger.LogError(
+                    exception,
+                    "Failed to check runtime resource {ResourceId}",
+                    resource.ResourceId
+                );
+                snapshots.Add(
+                    new PluginRuntimeResourceSnapshot(
+                        resource.ResourceId,
+                        resource.ResourceType,
+                        false,
+                        PluginResourceHealthStatus.Faulted,
+                        null,
+                        DateTimeOffset.UtcNow,
+                        exception.Message,
+                        new Dictionary<string, long>()
+                    )
+                );
             }
         }
         _snapshots = snapshots;
     }
 
-    private static bool HasEnabledBinding(string pluginId, GatewayPluginExecutionPlan plan) => pluginId switch
-    {
-        "proxy-log" => plan.ProxyLogByRoute.Count > 0,
-        "circuit-breaker" => plan.CircuitBreakerByCluster.Count > 0,
-        "service-discovery" => plan.ServiceDiscoveryByCluster.Values.Any(config => config.Enabled),
-        _ => false
-    };
+    private static bool HasEnabledBinding(string pluginId, GatewayPluginExecutionPlan plan) =>
+        pluginId switch
+        {
+            "proxy-log" => plan.ProxyLogByRoute.Count > 0,
+            "circuit-breaker" => plan.CircuitBreakerByCluster.Count > 0,
+            "service-discovery" => plan.ServiceDiscoveryByCluster.Values.Any(config =>
+                config.Enabled
+            ),
+            _ => false,
+        };
 }

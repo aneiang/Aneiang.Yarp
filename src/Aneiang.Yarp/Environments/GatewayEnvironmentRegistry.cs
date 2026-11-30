@@ -38,27 +38,41 @@ public sealed class GatewayEnvironmentRegistry : IStorageEnvironmentResolver
 
     public GatewayEnvironmentRegistry(
         IOptions<StorageOptions> options,
-        ILogger<GatewayEnvironmentRegistry> logger)
+        ILogger<GatewayEnvironmentRegistry> logger
+    )
     {
         _logger = logger;
 
         var settings = options.Value.Environments;
-        var runtime = Normalize(settings.Runtime, StorageEnvironmentOptions.DefaultRuntime, "Runtime");
+        var runtime = Normalize(
+            settings.Runtime,
+            StorageEnvironmentOptions.DefaultRuntime,
+            "Runtime"
+        );
 
         var names = new List<string> { runtime };
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { runtime };
 
         foreach (var raw in settings.Names ?? new List<string>())
         {
-            if (string.IsNullOrWhiteSpace(raw)) continue;
+            if (string.IsNullOrWhiteSpace(raw))
+                continue;
 
             var name = Normalize(raw, runtime, "Names");
-            if (seen.Add(name)) names.Add(name);
-            else _logger.LogDebug("Environment '{Environment}' is listed more than once; ignoring the duplicate", name);
+            if (seen.Add(name))
+                names.Add(name);
+            else
+                _logger.LogDebug(
+                    "Environment '{Environment}' is listed more than once; ignoring the duplicate",
+                    name
+                );
         }
 
         _environments = names
-            .Select(name => new StorageEnvironmentInfo(name, string.Equals(name, runtime, StringComparison.OrdinalIgnoreCase)))
+            .Select(name => new StorageEnvironmentInfo(
+                name,
+                string.Equals(name, runtime, StringComparison.OrdinalIgnoreCase)
+            ))
             .ToArray();
 
         RuntimeEnvironment = runtime;
@@ -68,7 +82,9 @@ public sealed class GatewayEnvironmentRegistry : IStorageEnvironmentResolver
         {
             _logger.LogInformation(
                 "Multi-environment mode: serving '{Runtime}', editable [{Environments}]. Switching the editing view does not change what is forwarded",
-                RuntimeEnvironment, string.Join(", ", names));
+                RuntimeEnvironment,
+                string.Join(", ", names)
+            );
         }
     }
 
@@ -78,15 +94,19 @@ public sealed class GatewayEnvironmentRegistry : IStorageEnvironmentResolver
     /// <inheritdoc />
     public string CurrentEnvironment
     {
-        get { lock (_gate) return _current; }
+        get
+        {
+            lock (_gate)
+                return _current;
+        }
     }
 
     /// <inheritdoc />
     public IReadOnlyList<StorageEnvironmentInfo> Environments => _environments;
 
     /// <inheritdoc />
-    public bool IsEditingRuntime
-        => string.Equals(CurrentEnvironment, RuntimeEnvironment, StringComparison.OrdinalIgnoreCase);
+    public bool IsEditingRuntime =>
+        string.Equals(CurrentEnvironment, RuntimeEnvironment, StringComparison.OrdinalIgnoreCase);
 
     /// <inheritdoc />
     public void SwitchTo(string environment)
@@ -95,13 +115,15 @@ public sealed class GatewayEnvironmentRegistry : IStorageEnvironmentResolver
             throw new ArgumentException("Environment is required.", nameof(environment));
 
         var match = _environments.FirstOrDefault(e =>
-            string.Equals(e.Name, environment, StringComparison.OrdinalIgnoreCase));
+            string.Equals(e.Name, environment, StringComparison.OrdinalIgnoreCase)
+        );
 
         if (match == null)
         {
             throw new ArgumentException(
                 $"Unknown environment '{environment}'. Available: {string.Join(", ", _environments.Select(e => e.Name))}.",
-                nameof(environment));
+                nameof(environment)
+            );
         }
 
         lock (_gate)
@@ -114,21 +136,26 @@ public sealed class GatewayEnvironmentRegistry : IStorageEnvironmentResolver
 
             _logger.LogInformation(
                 "Editing view switched {Previous} → {Current} (serving '{Runtime}' unchanged)",
-                previous, match.Name, RuntimeEnvironment);
+                previous,
+                match.Name,
+                RuntimeEnvironment
+            );
         }
     }
 
     private static string Normalize(string? name, string fallback, string settingName)
     {
-        if (string.IsNullOrWhiteSpace(name)) return fallback;
+        if (string.IsNullOrWhiteSpace(name))
+            return fallback;
 
         var trimmed = name.Trim();
         if (trimmed.Any(c => Array.IndexOf(AllowedNameChars, c) < 0))
         {
             throw new ArgumentException(
-                $"Invalid environment name '{name}' in Gateway:Storage:Environments:{settingName}. " +
-                "Only letters, digits, '_' and '-' are allowed (the name becomes part of a database file name).",
-                settingName);
+                $"Invalid environment name '{name}' in Gateway:Storage:Environments:{settingName}. "
+                    + "Only letters, digits, '_' and '-' are allowed (the name becomes part of a database file name).",
+                settingName
+            );
         }
 
         return trimmed;

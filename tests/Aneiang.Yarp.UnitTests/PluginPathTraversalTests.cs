@@ -14,7 +14,9 @@ namespace Aneiang.Yarp.UnitTests;
 public sealed class PluginPathTraversalTests : IDisposable
 {
     private readonly string _sandbox = Path.Combine(
-        Path.GetTempPath(), "aneiang-plugin-" + Guid.NewGuid().ToString("N"));
+        Path.GetTempPath(),
+        "aneiang-plugin-" + Guid.NewGuid().ToString("N")
+    );
 
     private string PluginRoot => Path.Combine(_sandbox, "plugins");
 
@@ -77,7 +79,8 @@ public sealed class PluginPathTraversalTests : IDisposable
         // manifest list - the state that reads as "install did nothing" and takes a debugger to fix.
         var source = WritePlugin("rate-limit");
 
-        var installed = Host().TryInstall(source, isIdReserved: id => id == "rate-limit", out var error);
+        var installed = Host()
+            .TryInstall(source, isIdReserved: id => id == "rate-limit", out var error);
 
         Assert.False(installed);
         Assert.Contains("built-in", error, StringComparison.Ordinal);
@@ -93,7 +96,9 @@ public sealed class PluginPathTraversalTests : IDisposable
         var root = Path.Combine(_sandbox, "root");
         Directory.CreateDirectory(root);
 
-        Assert.Throws<InvalidDataException>(() => ExternalGatewayPluginHost.EnsureWithin(root, relative));
+        Assert.Throws<InvalidDataException>(() =>
+            ExternalGatewayPluginHost.EnsureWithin(root, relative)
+        );
     }
 
     [Fact]
@@ -115,22 +120,27 @@ public sealed class PluginPathTraversalTests : IDisposable
         var root = Path.Combine(_sandbox, "root3");
         Directory.CreateDirectory(root);
 
-        Assert.Throws<InvalidDataException>(() => ExternalGatewayPluginHost.EnsureWithin(root, "../root3-evil/x"));
+        Assert.Throws<InvalidDataException>(() =>
+            ExternalGatewayPluginHost.EnsureWithin(root, "../root3-evil/x")
+        );
     }
 
     private ExternalGatewayPluginHost Host()
     {
         var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["Gateway:Dashboard:PluginDirectory"] = PluginRoot
-            })
+            .AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    ["Gateway:Dashboard:PluginDirectory"] = PluginRoot,
+                }
+            )
             .Build();
 
         return new ExternalGatewayPluginHost(
             new FakeEnvironment(_sandbox),
             configuration,
-            NullLogger<ExternalGatewayPluginHost>.Instance);
+            NullLogger<ExternalGatewayPluginHost>.Instance
+        );
     }
 
     private string WritePlugin(string id)
@@ -144,19 +154,23 @@ public sealed class PluginPathTraversalTests : IDisposable
         File.Copy(
             typeof(PluginPathTraversalTests).Assembly.Location,
             Path.Combine(source, "Test.dll"),
-            overwrite: true);
+            overwrite: true
+        );
 
-        File.WriteAllText(Path.Combine(source, "plugin.json"), $$"""
-        {
-          "id": {{System.Text.Json.JsonSerializer.Serialize(id)}},
-          "name": "Test",
-          "version": "1.0.0",
-          "entryAssembly": "Test.dll",
-          "entryType": "Test.Plugin",
-          "scopes": [ "Route" ],
-          "schemas": []
-        }
-        """);
+        File.WriteAllText(
+            Path.Combine(source, "plugin.json"),
+            $$"""
+            {
+              "id": {{System.Text.Json.JsonSerializer.Serialize(id)}},
+              "name": "Test",
+              "version": "1.0.0",
+              "entryAssembly": "Test.dll",
+              "entryType": "Test.Plugin",
+              "scopes": [ "Route" ],
+              "schemas": []
+            }
+            """
+        );
         return source;
     }
 
@@ -164,7 +178,8 @@ public sealed class PluginPathTraversalTests : IDisposable
     {
         try
         {
-            if (Directory.Exists(_sandbox)) Directory.Delete(_sandbox, recursive: true);
+            if (Directory.Exists(_sandbox))
+                Directory.Delete(_sandbox, recursive: true);
         }
         catch (IOException) { }
     }

@@ -21,7 +21,7 @@ public enum SecurityEventType
     PluginUninstalled,
     PluginUpgraded,
     WebhookTargetChanged,
-    ExportCredentialChanged
+    ExportCredentialChanged,
 }
 
 /// <summary>One security event. <see cref="Reason"/> carries the machine-readable cause.</summary>
@@ -41,7 +41,8 @@ public sealed record SecurityEvent(
     string? UserAgent = null,
     bool Success = true,
     string? Reason = null,
-    string? Target = null);
+    string? Target = null
+);
 
 /// <summary>Records <see cref="SecurityEvent"/>s. Implementations must never throw.</summary>
 public interface ISecurityAuditWriter

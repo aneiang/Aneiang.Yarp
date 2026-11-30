@@ -30,7 +30,8 @@ public sealed class DownstreamCaptureTransformProvider : ITransformProvider
 
     public DownstreamCaptureTransformProvider(
         GatewayPluginExecutionPlanProvider executionPlans,
-        ProxyLogRuntimeSettings runtimeSettings)
+        ProxyLogRuntimeSettings runtimeSettings
+    )
     {
         _executionPlans = executionPlans;
         _runtimeSettings = runtimeSettings;
@@ -38,12 +39,14 @@ public sealed class DownstreamCaptureTransformProvider : ITransformProvider
 
     public void Apply(TransformBuilderContext context)
     {
-        if (!RouteProxyLogSettingsResolver.TryResolve(
+        if (
+            !RouteProxyLogSettingsResolver.TryResolve(
                 _executionPlans.Current,
                 context.Route.RouteId,
                 _runtimeSettings.Current,
-                out var settings) ||
-            !settings.RequestBodyCaptureEnabled)
+                out var settings
+            ) || !settings.RequestBodyCaptureEnabled
+        )
             return;
 
         // Add at the END so metadata reflects the final transformed request.
@@ -51,5 +54,6 @@ public sealed class DownstreamCaptureTransformProvider : ITransformProvider
     }
 
     public void ValidateRoute(TransformRouteValidationContext context) { }
+
     public void ValidateCluster(TransformClusterValidationContext context) { }
 }

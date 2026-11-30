@@ -20,17 +20,19 @@ public class ConfigConcurrencyTests
         if (header != null)
             context.Request.Headers[ConfigConcurrency.VersionHeaderName] = header;
         if (query != null)
-            context.Request.QueryString = new QueryString("?" + ConfigConcurrency.VersionQueryName + "=" + query);
+            context.Request.QueryString = new QueryString(
+                "?" + ConfigConcurrency.VersionQueryName + "=" + query
+            );
         return context.Request;
     }
 
     [Fact]
-    public void NoHeaderAndNoQuery_MeansNoExpectation()
-        => Assert.Null(ConfigConcurrency.ReadExpectedVersion(Request()));
+    public void NoHeaderAndNoQuery_MeansNoExpectation() =>
+        Assert.Null(ConfigConcurrency.ReadExpectedVersion(Request()));
 
     [Fact]
-    public void Header_IsRead()
-        => Assert.Equal(5, ConfigConcurrency.ReadExpectedVersion(Request(header: "5")));
+    public void Header_IsRead() =>
+        Assert.Equal(5, ConfigConcurrency.ReadExpectedVersion(Request(header: "5")));
 
     [Theory]
     [InlineData("abc")]
@@ -38,34 +40,32 @@ public class ConfigConcurrencyTests
     [InlineData("  ")]
     [InlineData("0")]
     [InlineData("-3")]
-    public void UnusableHeader_IsTreatedAsAbsent(string raw)
-        => Assert.Null(ConfigConcurrency.ReadExpectedVersion(Request(header: raw)));
+    public void UnusableHeader_IsTreatedAsAbsent(string raw) =>
+        Assert.Null(ConfigConcurrency.ReadExpectedVersion(Request(header: raw)));
 
     [Fact]
-    public void QueryString_IsAValidAlternative()
-        => Assert.Equal(7, ConfigConcurrency.ReadExpectedVersion(Request(query: "7")));
+    public void QueryString_IsAValidAlternative() =>
+        Assert.Equal(7, ConfigConcurrency.ReadExpectedVersion(Request(query: "7")));
 
     [Fact]
-    public void Header_WinsOverQueryString()
-        => Assert.Equal(5, ConfigConcurrency.ReadExpectedVersion(Request(header: "5", query: "7")));
+    public void Header_WinsOverQueryString() =>
+        Assert.Equal(5, ConfigConcurrency.ReadExpectedVersion(Request(header: "5", query: "7")));
 
     [Fact]
-    public void StaleHeader_WithGarbageQuery_StillReadsHeader()
-        => Assert.Equal(5, ConfigConcurrency.ReadExpectedVersion(Request(header: "5", query: "nope")));
+    public void StaleHeader_WithGarbageQuery_StillReadsHeader() =>
+        Assert.Equal(5, ConfigConcurrency.ReadExpectedVersion(Request(header: "5", query: "nope")));
 
     [Fact]
-    public void NoExpectation_IsNeverStale()
-        => Assert.False(ConfigConcurrency.IsStale(null, 42));
+    public void NoExpectation_IsNeverStale() => Assert.False(ConfigConcurrency.IsStale(null, 42));
 
     [Fact]
-    public void MatchingVersion_IsNotStale()
-        => Assert.False(ConfigConcurrency.IsStale(42, 42));
+    public void MatchingVersion_IsNotStale() => Assert.False(ConfigConcurrency.IsStale(42, 42));
 
     [Theory]
     [InlineData(41)]
     [InlineData(43)]
-    public void DivergingVersion_IsStale(long expected)
-        => Assert.True(ConfigConcurrency.IsStale(expected, 42));
+    public void DivergingVersion_IsStale(long expected) =>
+        Assert.True(ConfigConcurrency.IsStale(expected, 42));
 
     [Fact]
     public void ConflictPayload_CarriesBothVersions()
@@ -85,16 +85,17 @@ public class ConfigConcurrencyTests
 /// </summary>
 public class ConfigurationValidatorGuardTests
 {
-    private static ConfigurationValidatorGuard Guard(ConfigValidationReport report)
-        => new(new StubValidator(report));
+    private static ConfigurationValidatorGuard Guard(ConfigValidationReport report) =>
+        new(new StubValidator(report));
 
     [Fact]
     public async Task Errors_MakeTheResultNotOk()
     {
-        var guard = Guard(ConfigValidationReport.From(new[]
-        {
-            new ConfigValidationIssue("Error", "ClusterId", "boom")
-        }));
+        var guard = Guard(
+            ConfigValidationReport.From(
+                new[] { new ConfigValidationIssue("Error", "ClusterId", "boom") }
+            )
+        );
 
         var result = await guard.CheckRouteAsync(new RouteConfig(), false);
 
@@ -105,10 +106,19 @@ public class ConfigurationValidatorGuardTests
     [Fact]
     public async Task Warnings_DoNotBlock()
     {
-        var guard = Guard(ConfigValidationReport.From(new[]
-        {
-            new ConfigValidationIssue("Warning", "LoadBalancingPolicy", "not built in", "register it")
-        }));
+        var guard = Guard(
+            ConfigValidationReport.From(
+                new[]
+                {
+                    new ConfigValidationIssue(
+                        "Warning",
+                        "LoadBalancingPolicy",
+                        "not built in",
+                        "register it"
+                    ),
+                }
+            )
+        );
 
         var result = await guard.CheckClusterAsync(new ClusterConfig());
 
@@ -120,10 +130,19 @@ public class ConfigurationValidatorGuardTests
     [Fact]
     public async Task Hint_IsPreserved()
     {
-        var guard = Guard(ConfigValidationReport.From(new[]
-        {
-            new ConfigValidationIssue("Error", "Destinations.d1.Address", "bad", "http://host:port")
-        }));
+        var guard = Guard(
+            ConfigValidationReport.From(
+                new[]
+                {
+                    new ConfigValidationIssue(
+                        "Error",
+                        "Destinations.d1.Address",
+                        "bad",
+                        "http://host:port"
+                    ),
+                }
+            )
+        );
 
         var result = await guard.CheckClusterAsync(new ClusterConfig());
 
@@ -142,8 +161,8 @@ public class ConfigurationValidatorGuardTests
         Assert.Equal(2, stub.Calls);
     }
 
-    private static ConfigValidationReport ConfigurationGuardResult_ToReport()
-        => ConfigValidationReport.From(Array.Empty<ConfigValidationIssue>());
+    private static ConfigValidationReport ConfigurationGuardResult_ToReport() =>
+        ConfigValidationReport.From(Array.Empty<ConfigValidationIssue>());
 
     private sealed class StubValidator : IConfigurationValidator
     {
@@ -154,11 +173,15 @@ public class ConfigurationValidatorGuardTests
         public int Calls { get; private set; }
 
         public Task<ConfigValidationReport> ValidateRouteAsync(
-            RouteConfig route, bool clusterWillBeCreated, CancellationToken ct = default)
-            => Task.FromResult(_report);
+            RouteConfig route,
+            bool clusterWillBeCreated,
+            CancellationToken ct = default
+        ) => Task.FromResult(_report);
 
-        public Task<ConfigValidationReport> ValidateClusterAsync(ClusterConfig cluster, CancellationToken ct = default)
-            => Task.FromResult(_report);
+        public Task<ConfigValidationReport> ValidateClusterAsync(
+            ClusterConfig cluster,
+            CancellationToken ct = default
+        ) => Task.FromResult(_report);
 
         public Task<ConfigValidationReport> ValidateAllAsync(CancellationToken ct = default)
         {
@@ -169,7 +192,8 @@ public class ConfigurationValidatorGuardTests
         public Task<ConfigValidationReport> ValidateBatchAsync(
             IReadOnlyList<RouteConfig> routes,
             IReadOnlyList<ClusterConfig> clusters,
-            CancellationToken ct = default)
+            CancellationToken ct = default
+        )
         {
             Calls++;
             return Task.FromResult(_report);

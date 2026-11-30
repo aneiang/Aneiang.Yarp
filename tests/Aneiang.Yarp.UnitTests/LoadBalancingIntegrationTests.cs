@@ -33,8 +33,10 @@ public sealed class LoadBalancingIntegrationTests
     [Fact]
     public async Task Weighted_policy_splits_traffic_by_destination_weight()
     {
-        await using var harness = await ProxyHarness.CreateAsync(policy: WeightedLoadBalancingPolicy.PolicyName,
-            weights: new Dictionary<string, string> { ["a"] = "1000", ["b"] = "9000" });
+        await using var harness = await ProxyHarness.CreateAsync(
+            policy: WeightedLoadBalancingPolicy.PolicyName,
+            weights: new Dictionary<string, string> { ["a"] = "1000", ["b"] = "9000" }
+        );
 
         var counts = await harness.FireAsync("/probe", total: 100);
 
@@ -47,8 +49,10 @@ public sealed class LoadBalancingIntegrationTests
     [Fact]
     public async Task Weight_zero_parks_a_destination()
     {
-        await using var harness = await ProxyHarness.CreateAsync(policy: WeightedLoadBalancingPolicy.PolicyName,
-            weights: new Dictionary<string, string> { ["a"] = "0", ["b"] = "1" });
+        await using var harness = await ProxyHarness.CreateAsync(
+            policy: WeightedLoadBalancingPolicy.PolicyName,
+            weights: new Dictionary<string, string> { ["a"] = "0", ["b"] = "1" }
+        );
 
         var counts = await harness.FireAsync("/probe", total: 20);
 
@@ -100,20 +104,25 @@ public sealed class LoadBalancingIntegrationTests
     {
         await using var harness = await ProxyHarness.CreateAsync(
             policy: WeightedLoadBalancingPolicy.PolicyName,
-            weights: new Dictionary<string, string> { ["a"] = "1", ["b"] = "1" });
+            weights: new Dictionary<string, string> { ["a"] = "1", ["b"] = "1" }
+        );
 
         var before = await harness.FireAsync("/probe", total: 10);
         Assert.Equal(5, before["a"]);
 
         // Park "a" — the 100% step of a rollout.
-        harness.Update(cluster => cluster with
-        {
-            Destinations = new Dictionary<string, DestinationConfig>(StringComparer.OrdinalIgnoreCase)
+        harness.Update(cluster =>
+            cluster with
             {
-                ["a"] = WithWeight(cluster.Destinations!["a"], "0"),
-                ["b"] = WithWeight(cluster.Destinations!["b"], "1")
+                Destinations = new Dictionary<string, DestinationConfig>(
+                    StringComparer.OrdinalIgnoreCase
+                )
+                {
+                    ["a"] = WithWeight(cluster.Destinations!["a"], "0"),
+                    ["b"] = WithWeight(cluster.Destinations!["b"], "1"),
+                },
             }
-        });
+        );
 
         await harness.WaitForAsync(async () =>
         {
@@ -135,16 +144,20 @@ public sealed class LoadBalancingIntegrationTests
         await using var harness = await ProxyHarness.CreateAsync(policy: "FirstAlphabetical");
         await harness.FireAsync("/probe", total: 3);
 
-        Assert.DoesNotContain(harness.Logs, x => x.Contains("load balancing may not be configured", StringComparison.Ordinal));
+        Assert.DoesNotContain(harness.Logs, x =>
+            x.Contains("load balancing may not be configured", StringComparison.Ordinal)
+        );
     }
 
-    private static DestinationConfig WithWeight(DestinationConfig destination, string weight)
-        => destination with
+    private static DestinationConfig WithWeight(DestinationConfig destination, string weight) =>
+        destination with
         {
-            Metadata = new Dictionary<string, string>(destination.Metadata ?? new Dictionary<string, string>())
+            Metadata = new Dictionary<string, string>(
+                destination.Metadata ?? new Dictionary<string, string>()
+            )
             {
-                [WeightedLoadBalancingPolicy.DefaultWeightKey] = weight
-            }
+                [WeightedLoadBalancingPolicy.DefaultWeightKey] = weight,
+            },
         };
 
     /// <summary>Two backend apps behind one in-process YARP proxy, all on ephemeral ports.</summary>
@@ -167,7 +180,8 @@ public sealed class LoadBalancingIntegrationTests
             HttpClient client,
             AneiangProxyConfigProvider provider,
             ClusterLogSink sink,
-            CountingChangeListener listener)
+            CountingChangeListener listener
+        )
         {
             _proxy = proxy;
             _backendA = a;
@@ -186,7 +200,8 @@ public sealed class LoadBalancingIntegrationTests
 
         public static async Task<ProxyHarness> CreateAsync(
             string? policy,
-            Dictionary<string, string>? weights = null)
+            Dictionary<string, string>? weights = null
+        )
         {
             var backendA = await StartBackendAsync("a");
             var backendB = await StartBackendAsync("b");
@@ -197,17 +212,19 @@ public sealed class LoadBalancingIntegrationTests
                 LoadBalancingPolicy = policy,
                 // Destination ids deliberately alphabetical: "a" is both the first destination and
                 // the first id, so a FirstAlphabetical run is unambiguous.
-                Destinations = new Dictionary<string, DestinationConfig>(StringComparer.OrdinalIgnoreCase)
+                Destinations = new Dictionary<string, DestinationConfig>(
+                    StringComparer.OrdinalIgnoreCase
+                )
                 {
                     ["a"] = Destination(backendA, weights, "a"),
-                    ["b"] = Destination(backendB, weights, "b")
-                }
+                    ["b"] = Destination(backendB, weights, "b"),
+                },
             };
             var route = new RouteConfig
             {
                 RouteId = "probe",
                 ClusterId = "lb",
-                Match = new RouteMatch { Path = "/probe" }
+                Match = new RouteMatch { Path = "/probe" },
             };
 
             var provider = new AneiangProxyConfigProvider(new[] { route }, new[] { cluster });
@@ -231,10 +248,18 @@ public sealed class LoadBalancingIntegrationTests
             var client = new HttpClient(new SocketsHttpHandler { UseProxy = false })
             {
                 BaseAddress = new Uri(AddressOf(proxy)),
-                Timeout = TimeSpan.FromSeconds(10)
+                Timeout = TimeSpan.FromSeconds(10),
             };
 
-            var harness = new ProxyHarness(proxy, backendA, backendB, client, provider, sink, listener);
+            var harness = new ProxyHarness(
+                proxy,
+                backendA,
+                backendB,
+                client,
+                provider,
+                sink,
+                listener
+            );
             harness._routes.Add(route);
             harness._cluster = cluster;
             return harness;
@@ -251,7 +276,7 @@ public sealed class LoadBalancingIntegrationTests
                 .ToList();
             var dynamicClusters = new List<DynamicClusterConfig>
             {
-                new() { Config = _cluster, Source = "test" }
+                new() { Config = _cluster, Source = "test" },
             };
 
             _provider.ApplyFromDynamic(dynamicRoutes, dynamicClusters, _version);
@@ -265,14 +290,16 @@ public sealed class LoadBalancingIntegrationTests
             while (DateTime.UtcNow < deadline)
             {
                 attempts++;
-                if (await converged()) return;
+                if (await converged())
+                    return;
                 await Task.Delay(25);
             }
             var sample = await FireAsync("/probe", total: 10);
             Assert.Fail(
-                $"Load balancing did not converge within 10s ({attempts} attempts, {Reloads} YARP reloads, " +
-                $"last sample: {string.Join(", ", sample.Select(x => $"{x.Key}={x.Value}"))}). " +
-                $"Logs: {string.Join(" | ", Logs)}");
+                $"Load balancing did not converge within 10s ({attempts} attempts, {Reloads} YARP reloads, "
+                    + $"last sample: {string.Join(", ", sample.Select(x => $"{x.Key}={x.Value}"))}). "
+                    + $"Logs: {string.Join(" | ", Logs)}"
+            );
         }
 
         /// <summary>Hit the proxied path and tally which backend served each response.</summary>
@@ -287,13 +314,21 @@ public sealed class LoadBalancingIntegrationTests
             return new Dictionary<string, int>(counts, StringComparer.Ordinal);
         }
 
-        private static DestinationConfig Destination(WebApplication backend, Dictionary<string, string>? weights, string id)
-            => new()
+        private static DestinationConfig Destination(
+            WebApplication backend,
+            Dictionary<string, string>? weights,
+            string id
+        ) =>
+            new()
             {
                 Address = AddressOf(backend),
-                Metadata = weights is not null && weights.TryGetValue(id, out var weight)
-                    ? new Dictionary<string, string> { [WeightedLoadBalancingPolicy.DefaultWeightKey] = weight }
-                    : null
+                Metadata =
+                    weights is not null && weights.TryGetValue(id, out var weight)
+                        ? new Dictionary<string, string>
+                        {
+                            [WeightedLoadBalancingPolicy.DefaultWeightKey] = weight,
+                        }
+                        : null,
             };
 
         private static async Task<WebApplication> StartBackendAsync(string id)
@@ -307,9 +342,11 @@ public sealed class LoadBalancingIntegrationTests
             return app;
         }
 
-        private static string AddressOf(WebApplication app)
-            => app.Services.GetRequiredService<IServer>().Features
-                .Get<IServerAddressesFeature>()!.Addresses.First();
+        private static string AddressOf(WebApplication app) =>
+            app
+                .Services.GetRequiredService<IServer>()
+                .Features.Get<IServerAddressesFeature>()!
+                .Addresses.First();
 
         public async ValueTask DisposeAsync()
         {
@@ -330,19 +367,20 @@ public sealed class LoadBalancingIntegrationTests
 
         public int Loaded => Volatile.Read(ref _loaded);
 
-        public void ConfigurationLoadingFailed(IProxyConfigProvider configProvider, Exception exception)
-        {
-        }
+        public void ConfigurationLoadingFailed(
+            IProxyConfigProvider configProvider,
+            Exception exception
+        ) { }
 
-        public void ConfigurationLoaded(IReadOnlyList<IProxyConfig> proxyConfigs)
-        {
-        }
+        public void ConfigurationLoaded(IReadOnlyList<IProxyConfig> proxyConfigs) { }
 
-        public void ConfigurationApplyingFailed(IReadOnlyList<IProxyConfig> proxyConfigs, Exception exception)
-        {
-        }
+        public void ConfigurationApplyingFailed(
+            IReadOnlyList<IProxyConfig> proxyConfigs,
+            Exception exception
+        ) { }
 
-        public void ConfigurationApplied(IReadOnlyList<IProxyConfig> proxyConfigs) => Interlocked.Increment(ref _loaded);
+        public void ConfigurationApplied(IReadOnlyList<IProxyConfig> proxyConfigs) =>
+            Interlocked.Increment(ref _loaded);
     }
 
     /// <summary>Captures proxy log lines so tests can assert on what YARP complained about.</summary>
@@ -352,25 +390,31 @@ public sealed class LoadBalancingIntegrationTests
 
         public ILogger CreateLogger(string categoryName) => new SinkLogger(this, categoryName);
 
-        public void Dispose()
-        {
-        }
+        public void Dispose() { }
 
         private sealed class SinkLogger : ILogger
         {
             private readonly ClusterLogSink _sink;
             private readonly string _category;
 
-            public SinkLogger(ClusterLogSink sink, string category) => (_sink, _category) = (sink, category);
+            public SinkLogger(ClusterLogSink sink, string category) =>
+                (_sink, _category) = (sink, category);
 
-            public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+            public IDisposable? BeginScope<TState>(TState state)
+                where TState : notnull => null;
 
             public bool IsEnabled(LogLevel logLevel) => true;
 
-            public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
-                Func<TState, Exception?, string> formatter)
+            public void Log<TState>(
+                LogLevel logLevel,
+                EventId eventId,
+                TState state,
+                Exception? exception,
+                Func<TState, Exception?, string> formatter
+            )
             {
-                if (logLevel < LogLevel.Warning) return;
+                if (logLevel < LogLevel.Warning)
+                    return;
                 lock (_sink.Messages)
                 {
                     _sink.Messages.Add($"[{_category}] {formatter(state, exception)}");

@@ -21,7 +21,9 @@ namespace Aneiang.Yarp.UnitTests;
 /// </remarks>
 public class DashboardI18nTests
 {
-    private static readonly Lazy<Dictionary<string, Dictionary<string, string>>> Locales = new(LoadAll);
+    private static readonly Lazy<Dictionary<string, Dictionary<string, string>>> Locales = new(
+        LoadAll
+    );
 
     private static Dictionary<string, string> Zh => Locales.Value["zh-CN"];
     private static Dictionary<string, string> En => Locales.Value["en-US"];
@@ -44,16 +46,26 @@ public class DashboardI18nTests
             }
         }
 
-        Assert.True(problems.Count == 0,
-            "Placeholder mismatch between zh-CN and en-US:" + Environment.NewLine + string.Join(Environment.NewLine, problems));
+        Assert.True(
+            problems.Count == 0,
+            "Placeholder mismatch between zh-CN and en-US:"
+                + Environment.NewLine
+                + string.Join(Environment.NewLine, problems)
+        );
     }
 
     /// <summary>Every key defined in one locale is defined in the other.</summary>
     [Fact]
     public void Both_locales_define_the_same_keys()
     {
-        var zhOnly = Zh.Keys.Except(En.Keys, StringComparer.Ordinal).OrderBy(k => k, StringComparer.Ordinal).ToArray();
-        var enOnly = En.Keys.Except(Zh.Keys, StringComparer.Ordinal).OrderBy(k => k, StringComparer.Ordinal).ToArray();
+        var zhOnly = Zh
+            .Keys.Except(En.Keys, StringComparer.Ordinal)
+            .OrderBy(k => k, StringComparer.Ordinal)
+            .ToArray();
+        var enOnly = En
+            .Keys.Except(Zh.Keys, StringComparer.Ordinal)
+            .OrderBy(k => k, StringComparer.Ordinal)
+            .ToArray();
 
         Assert.True(zhOnly.Length == 0, "Keys only in zh-CN: " + string.Join(", ", zhOnly));
         Assert.True(enOnly.Length == 0, "Keys only in en-US: " + string.Join(", ", enOnly));
@@ -75,25 +87,37 @@ public class DashboardI18nTests
         foreach (var locale in new[] { "zh-CN", "en-US" })
         {
             var owners = new Dictionary<string, List<string>>(StringComparer.Ordinal);
-            foreach (var file in Directory.EnumerateFiles(Path.Combine(root, locale), "*.json").OrderBy(f => f, StringComparer.Ordinal))
+            foreach (
+                var file in Directory
+                    .EnumerateFiles(Path.Combine(root, locale), "*.json")
+                    .OrderBy(f => f, StringComparer.Ordinal)
+            )
             {
-                var domain = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(file))
-                    ?? new Dictionary<string, string>();
+                var domain = JsonSerializer.Deserialize<Dictionary<string, string>>(
+                    File.ReadAllText(file)
+                ) ?? new Dictionary<string, string>();
                 foreach (var key in domain.Keys)
                 {
-                    if (!owners.TryGetValue(key, out var list)) owners[key] = list = new List<string>();
+                    if (!owners.TryGetValue(key, out var list))
+                        owners[key] = list = new List<string>();
                     list.Add(Path.GetFileName(file));
                 }
             }
 
-            problems.AddRange(owners
-                .Where(kv => kv.Value.Count > 1)
-                .OrderBy(kv => kv.Key, StringComparer.Ordinal)
-                .Select(kv => $"{locale}/{kv.Key} in {string.Join(" + ", kv.Value)}"));
+            problems.AddRange(
+                owners
+                    .Where(kv => kv.Value.Count > 1)
+                    .OrderBy(kv => kv.Key, StringComparer.Ordinal)
+                    .Select(kv => $"{locale}/{kv.Key} in {string.Join(" + ", kv.Value)}")
+            );
         }
 
-        Assert.True(problems.Count == 0,
-            "A translation key must live in exactly one domain file:" + Environment.NewLine + string.Join(Environment.NewLine, problems));
+        Assert.True(
+            problems.Count == 0,
+            "A translation key must live in exactly one domain file:"
+                + Environment.NewLine
+                + string.Join(Environment.NewLine, problems)
+        );
     }
 
     /// <summary>An empty value is worse than a missing one: the fallback never fires.</summary>
@@ -107,15 +131,20 @@ public class DashboardI18nTests
     {
         var intentionallyBlank = new HashSet<string>(StringComparer.Ordinal)
         {
-            "malert.unit.count", "notif.pageUnit", "pc.state.unit"
+            "malert.unit.count",
+            "notif.pageUnit",
+            "pc.state.unit",
         };
 
         var blanks = new List<string>();
         foreach (var (locale, dict) in Locales.Value)
         {
-            blanks.AddRange(dict
-                .Where(kv => string.IsNullOrWhiteSpace(kv.Value) && !intentionallyBlank.Contains(kv.Key))
-                .Select(kv => $"{locale}/{kv.Key}"));
+            blanks.AddRange(
+                dict.Where(kv =>
+                        string.IsNullOrWhiteSpace(kv.Value) && !intentionallyBlank.Contains(kv.Key)
+                    )
+                    .Select(kv => $"{locale}/{kv.Key}")
+            );
         }
 
         Assert.True(blanks.Count == 0, "Blank translations: " + string.Join(", ", blanks));
@@ -130,21 +159,31 @@ public class DashboardI18nTests
     public void Keys_used_by_views_exist()
     {
         var root = FindRepositoryDirectory("src/Aneiang.Yarp.Dashboard/Views");
-        var pattern = new Regex("data-i18n(?:-title|-placeholder)?=\"([^\"]+)\"", RegexOptions.Compiled);
+        var pattern = new Regex(
+            "data-i18n(?:-title|-placeholder)?=\"([^\"]+)\"",
+            RegexOptions.Compiled
+        );
         var missing = new SortedSet<string>(StringComparer.Ordinal);
 
-        foreach (var file in Directory.EnumerateFiles(root, "*.cshtml", SearchOption.AllDirectories))
+        foreach (
+            var file in Directory.EnumerateFiles(root, "*.cshtml", SearchOption.AllDirectories)
+        )
         {
             foreach (Match match in pattern.Matches(File.ReadAllText(file)))
             {
                 var key = match.Groups[1].Value.Trim();
                 // Razor expressions and composed keys are not literals.
-                if (key.Length == 0 || key.Contains('@') || key.Contains('<') || key.Contains('%')) continue;
-                if (!Zh.ContainsKey(key)) missing.Add($"{key} ({Path.GetFileName(file)})");
+                if (key.Length == 0 || key.Contains('@') || key.Contains('<') || key.Contains('%'))
+                    continue;
+                if (!Zh.ContainsKey(key))
+                    missing.Add($"{key} ({Path.GetFileName(file)})");
             }
         }
 
-        Assert.True(missing.Count == 0, "View references missing translations: " + string.Join(", ", missing));
+        Assert.True(
+            missing.Count == 0,
+            "View references missing translations: " + string.Join(", ", missing)
+        );
     }
 
     /// <summary>
@@ -163,7 +202,10 @@ public class DashboardI18nTests
     {
         var root = FindRepositoryDirectory("src/Aneiang.Yarp.Dashboard/wwwroot/js");
         var callPattern = new Regex(@"\b(?:t|__)\(\s*'([A-Za-z0-9._]+)'", RegexOptions.Compiled);
-        var prefixPattern = new Regex(@"__\(\s*'([A-Za-z0-9._]*)'\s*\+\s*(?:key|k|name|id)\b", RegexOptions.Compiled);
+        var prefixPattern = new Regex(
+            @"__\(\s*'([A-Za-z0-9._]*)'\s*\+\s*(?:key|k|name|id)\b",
+            RegexOptions.Compiled
+        );
         var missing = new SortedSet<string>(StringComparer.Ordinal);
 
         foreach (var file in Directory.EnumerateFiles(root, "*.js", SearchOption.AllDirectories))
@@ -177,41 +219,60 @@ public class DashboardI18nTests
                 var key = match.Groups[1].Value;
                 // Prefixes of composed keys, e.g. t('plugin.name.' + id, ...) - the trailing dot
                 // is the tell, and the composed result is covered by the plugin-name assertions.
-                if (key.EndsWith(".", StringComparison.Ordinal)) continue;
+                if (key.EndsWith(".", StringComparison.Ordinal))
+                    continue;
 
                 // Concatenated suffixes, e.g. t('verdict' + record.verdict) -> canary.verdictAdvance.
                 // Only an identifier after the '+' counts: `'a.b' + ' text'` is still a real key.
                 var tail = source[(match.Index + match.Length)..];
-                if (Regex.IsMatch(tail, @"^\s*\+\s*[A-Za-z_$]")) continue;
+                if (Regex.IsMatch(tail, @"^\s*\+\s*[A-Za-z_$]"))
+                    continue;
 
-                if (Zh.ContainsKey(key)) continue;
-                if (prefix.Length > 0 && Zh.ContainsKey(prefix + key)) continue;
+                if (Zh.ContainsKey(key))
+                    continue;
+                if (prefix.Length > 0 && Zh.ContainsKey(prefix + key))
+                    continue;
                 missing.Add($"{key} ({Path.GetFileName(file)})");
             }
         }
 
-        Assert.True(missing.Count == 0, "Script references missing translations: " + string.Join(", ", missing));
+        Assert.True(
+            missing.Count == 0,
+            "Script references missing translations: " + string.Join(", ", missing)
+        );
     }
 
     private static HashSet<string> Placeholders(string text) =>
-        Regex.Matches(text, @"\{([A-Za-z0-9_]+)\}").Select(m => m.Groups[1].Value)
+        Regex
+            .Matches(text, @"\{([A-Za-z0-9_]+)\}")
+            .Select(m => m.Groups[1].Value)
             .ToHashSet(StringComparer.Ordinal);
 
     private static Dictionary<string, Dictionary<string, string>> LoadAll()
     {
         var root = FindRepositoryDirectory("src/Aneiang.Yarp.Dashboard/Infrastructure/I18n");
-        var result = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
+        var result = new Dictionary<string, Dictionary<string, string>>(
+            StringComparer.OrdinalIgnoreCase
+        );
 
         foreach (var locale in new[] { "zh-CN", "en-US" })
         {
             var merged = new Dictionary<string, string>(StringComparer.Ordinal);
             var directory = Path.Combine(root, locale);
-            Assert.True(Directory.Exists(directory), $"Translation directory not found: {directory}");
+            Assert.True(
+                Directory.Exists(directory),
+                $"Translation directory not found: {directory}"
+            );
 
-            foreach (var file in Directory.EnumerateFiles(directory, "*.json").OrderBy(f => f, StringComparer.Ordinal))
+            foreach (
+                var file in Directory
+                    .EnumerateFiles(directory, "*.json")
+                    .OrderBy(f => f, StringComparer.Ordinal)
+            )
             {
-                var domain = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(file))
-                    ?? new Dictionary<string, string>();
+                var domain = JsonSerializer.Deserialize<Dictionary<string, string>>(
+                    File.ReadAllText(file)
+                ) ?? new Dictionary<string, string>();
                 foreach (var (key, value) in domain)
                 {
                     // Same precedence as DashboardI18n.LoadLocale: later domains win.
@@ -232,10 +293,13 @@ public class DashboardI18nTests
         while (directory is not null)
         {
             var candidate = Path.Combine(directory.FullName, relativePath);
-            if (Directory.Exists(candidate)) return candidate;
+            if (Directory.Exists(candidate))
+                return candidate;
             directory = directory.Parent;
         }
 
-        throw new DirectoryNotFoundException($"Could not find '{relativePath}' above '{AppContext.BaseDirectory}'.");
+        throw new DirectoryNotFoundException(
+            $"Could not find '{relativePath}' above '{AppContext.BaseDirectory}'."
+        );
     }
 }

@@ -22,7 +22,8 @@ public sealed class PluginResourceMonitor : IPluginResourceMonitor
     public PluginResourceMonitor(
         IGatewayPluginManager pluginManager,
         IPluginResourceLifecycleCoordinator lifecycleCoordinator,
-        ILogger<PluginResourceMonitor> logger)
+        ILogger<PluginResourceMonitor> logger
+    )
     {
         _pluginManager = pluginManager;
         _lifecycleCoordinator = lifecycleCoordinator;
@@ -48,7 +49,8 @@ public sealed class PluginResourceMonitor : IPluginResourceMonitor
     {
         var states = _pluginManager.GetPluginStates();
         var state = states.FirstOrDefault(s => s.Manifest.Id == pluginId);
-        if (state == null) return null;
+        if (state == null)
+            return null;
         return BuildUsage(state);
     }
 
@@ -71,9 +73,10 @@ public sealed class PluginResourceMonitor : IPluginResourceMonitor
         var totalRequests = allUsage.Sum(u => u.RequestCount);
         var totalErrors = allUsage.Sum(u => u.ErrorCount);
         var totalActive = allUsage.Sum(u => u.ActiveResources);
-        var avgLatency = totalRequests > 0
-            ? allUsage.Sum(u => u.AverageLatencyMs * u.RequestCount) / totalRequests
-            : 0;
+        var avgLatency =
+            totalRequests > 0
+                ? allUsage.Sum(u => u.AverageLatencyMs * u.RequestCount) / totalRequests
+                : 0;
 
         return new PluginResourceUsageTotals(
             allUsage.Count,
@@ -82,7 +85,8 @@ public sealed class PluginResourceMonitor : IPluginResourceMonitor
             totalRequests,
             totalErrors,
             avgLatency,
-            totalActive);
+            totalActive
+        );
     }
 
     private PluginResourceUsage? BuildUsage(PluginRuntimeState state)
@@ -127,7 +131,12 @@ public sealed class PluginResourceMonitor : IPluginResourceMonitor
 
         // Calculate uptime from plugin enable time; fall back to first observed request time.
         var uptime = TimeSpan.Zero;
-        var startTime = state.EnabledAt ?? (_pluginStartTimes.TryGetValue(pluginId, out var requestStart) ? requestStart : (DateTimeOffset?)null);
+        var startTime = state.EnabledAt
+            ?? (
+                _pluginStartTimes.TryGetValue(pluginId, out var requestStart)
+                    ? requestStart
+                    : (DateTimeOffset?)null
+            );
         if (startTime.HasValue)
             uptime = DateTimeOffset.UtcNow - startTime.Value;
 
@@ -159,7 +168,8 @@ public sealed class PluginResourceMonitor : IPluginResourceMonitor
             overallHealth,
             uptime,
             DateTimeOffset.UtcNow,
-            customStats);
+            customStats
+        );
     }
 
     /// <summary>Set a custom memory counter for a plugin (e.g., from GC tracking).</summary>

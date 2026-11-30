@@ -18,7 +18,9 @@ public sealed class AneiangProxyConfigProvider : IProxyConfigProvider
 {
     private volatile AneiangProxyConfig _current;
     private CancellationTokenSource _changeTokenSource = new();
-    private readonly ConcurrentDictionary<string, DateTime> _heartbeats = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, DateTime> _heartbeats = new(
+        StringComparer.OrdinalIgnoreCase
+    );
     private readonly object _swapLock = new();
 
     // Heartbeat cleanup: remove entries for clusters no longer in current config
@@ -29,23 +31,30 @@ public sealed class AneiangProxyConfigProvider : IProxyConfigProvider
     /// <summary>Initializes the provider with static routes/clusters from configuration.</summary>
     public AneiangProxyConfigProvider(
         IReadOnlyList<RouteConfig> initialRoutes,
-        IReadOnlyList<ClusterConfig> initialClusters)
+        IReadOnlyList<ClusterConfig> initialClusters
+    )
     {
-        var normalizedRoutes = initialRoutes.Select(r => r.Order == null ? r with { Order = int.MaxValue } : r).ToList();
+        var normalizedRoutes = initialRoutes
+            .Select(r => r.Order == null ? r with { Order = int.MaxValue } : r)
+            .ToList();
 
-        var dynRoutes = normalizedRoutes.Select(r => new DynamicRouteConfig
-        {
-            Config = r,
-            Source = "config",
-            CreatedBy = "appsettings.json"
-        }).ToList();
+        var dynRoutes = normalizedRoutes
+            .Select(r => new DynamicRouteConfig
+            {
+                Config = r,
+                Source = "config",
+                CreatedBy = "appsettings.json",
+            })
+            .ToList();
 
-        var dynClusters = initialClusters.Select(c => new DynamicClusterConfig
-        {
-            Config = c,
-            Source = "config",
-            CreatedBy = "appsettings.json"
-        }).ToList();
+        var dynClusters = initialClusters
+            .Select(c => new DynamicClusterConfig
+            {
+                Config = c,
+                Source = "config",
+                CreatedBy = "appsettings.json",
+            })
+            .ToList();
 
         _current = new AneiangProxyConfig
         {
@@ -54,7 +63,7 @@ public sealed class AneiangProxyConfigProvider : IProxyConfigProvider
             DynamicRoutes = dynRoutes,
             DynamicClusters = dynClusters,
             ChangeToken = new CancellationChangeToken(_changeTokenSource.Token),
-            Version = 0
+            Version = 0,
         };
     }
 
@@ -71,9 +80,10 @@ public sealed class AneiangProxyConfigProvider : IProxyConfigProvider
     public IReadOnlyList<ClusterConfig> GetClusters() => _current.Clusters;
 
     /// <summary>Get a single cluster by id (lock-free).</summary>
-    public ClusterConfig? GetCluster(string clusterId)
-        => _current.Clusters.FirstOrDefault(c =>
-            string.Equals(c.ClusterId, clusterId, StringComparison.OrdinalIgnoreCase));
+    public ClusterConfig? GetCluster(string clusterId) =>
+        _current.Clusters.FirstOrDefault(c =>
+            string.Equals(c.ClusterId, clusterId, StringComparison.OrdinalIgnoreCase)
+        );
 
     /// <summary>
     /// Build a <see cref="GatewayDynamicConfig"/> view for dashboard/middleware consumption (lock-free).
@@ -87,11 +97,14 @@ public sealed class AneiangProxyConfigProvider : IProxyConfigProvider
             Version = snap.Version,
             LastModified = DateTime.Now,
             Routes = snap.DynamicRoutes.ToList(),
-            Clusters = snap.DynamicClusters.Select(c =>
-            {
-                if (_heartbeats.TryGetValue(c.Config.ClusterId ?? string.Empty, out var hb)) c.LastHeartbeat = hb;
-                return c;
-            }).ToList()
+            Clusters = snap
+                .DynamicClusters.Select(c =>
+                {
+                    if (_heartbeats.TryGetValue(c.Config.ClusterId ?? string.Empty, out var hb))
+                        c.LastHeartbeat = hb;
+                    return c;
+                })
+                .ToList(),
         };
     }
 
@@ -102,7 +115,8 @@ public sealed class AneiangProxyConfigProvider : IProxyConfigProvider
     internal AneiangProxyConfig CreateSnapshot(
         IReadOnlyList<DynamicRouteConfig> dynRoutes,
         IReadOnlyList<DynamicClusterConfig> dynClusters,
-        long version)
+        long version
+    )
     {
         return new AneiangProxyConfig
         {
@@ -111,7 +125,7 @@ public sealed class AneiangProxyConfigProvider : IProxyConfigProvider
             DynamicRoutes = dynRoutes,
             DynamicClusters = dynClusters,
             ChangeToken = new CancellationChangeToken(_changeTokenSource.Token),
-            Version = version
+            Version = version,
         };
     }
 
@@ -129,7 +143,7 @@ public sealed class AneiangProxyConfigProvider : IProxyConfigProvider
                 DynamicRoutes = snapshot.DynamicRoutes,
                 DynamicClusters = snapshot.DynamicClusters,
                 ChangeToken = new CancellationChangeToken(newSource.Token),
-                Version = snapshot.Version
+                Version = snapshot.Version,
             };
 
             oldSource = _changeTokenSource;
@@ -145,7 +159,8 @@ public sealed class AneiangProxyConfigProvider : IProxyConfigProvider
     /// Also performs periodic cleanup of stale heartbeat entries.</summary>
     public bool UpdateHeartbeat(string clusterId)
     {
-        if (string.IsNullOrWhiteSpace(clusterId)) return false;
+        if (string.IsNullOrWhiteSpace(clusterId))
+            return false;
         _heartbeats[clusterId] = DateTime.Now;
 
         // Periodic cleanup: remove heartbeat entries for clusters not in current config
@@ -156,7 +171,8 @@ public sealed class AneiangProxyConfigProvider : IProxyConfigProvider
             _lastHeartbeatCleanup = now;
             var activeClusterIds = new HashSet<string>(
                 _current.Clusters.Select(c => c.ClusterId ?? string.Empty),
-                StringComparer.OrdinalIgnoreCase);
+                StringComparer.OrdinalIgnoreCase
+            );
             foreach (var kvp in _heartbeats)
             {
                 // Remove if cluster no longer exists in config OR entry is too old
@@ -175,7 +191,8 @@ public sealed class AneiangProxyConfigProvider : IProxyConfigProvider
     public void ApplyFromDynamic(
         IReadOnlyList<DynamicRouteConfig> dynRoutes,
         IReadOnlyList<DynamicClusterConfig> dynClusters,
-        long version)
+        long version
+    )
     {
         var routesCopy = dynRoutes.ToList();
         var clustersCopy = dynClusters.ToList();
@@ -190,8 +207,14 @@ public sealed class AneiangProxyConfigProvider : IProxyConfigProvider
     public void Update(IReadOnlyList<RouteConfig> routes, IReadOnlyList<ClusterConfig> clusters)
     {
         var snap = _current;
-        var routeMeta = snap.DynamicRoutes.ToDictionary(r => r.Config.RouteId ?? string.Empty, StringComparer.OrdinalIgnoreCase);
-        var clusterMeta = snap.DynamicClusters.ToDictionary(c => c.Config.ClusterId ?? string.Empty, StringComparer.OrdinalIgnoreCase);
+        var routeMeta = snap.DynamicRoutes.ToDictionary(
+            r => r.Config.RouteId ?? string.Empty,
+            StringComparer.OrdinalIgnoreCase
+        );
+        var clusterMeta = snap.DynamicClusters.ToDictionary(
+            c => c.Config.ClusterId ?? string.Empty,
+            StringComparer.OrdinalIgnoreCase
+        );
 
         var dynRoutes = new List<DynamicRouteConfig>(routes.Count);
         foreach (var r in routes)

@@ -1,4 +1,3 @@
-
 using Aneiang.Yarp.Dashboard.Modules.Dashboard.Controllers;
 using Microsoft.AspNetCore.Mvc.ApplicationModels;
 
@@ -13,6 +12,7 @@ namespace Aneiang.Yarp.Dashboard.Infrastructure;
 internal sealed class DashboardRouteConvention : IApplicationModelConvention
 {
     private readonly string _prefix;
+
     public DashboardRouteConvention(string prefix) => _prefix = prefix;
 
     public void Apply(ApplicationModel application)
@@ -20,14 +20,18 @@ internal sealed class DashboardRouteConvention : IApplicationModelConvention
         foreach (var ctrl in application.Controllers)
         {
             var controllerAssembly = ctrl.ControllerType.Assembly;
-            var isDashboardController = controllerAssembly == typeof(DashboardPagesController).Assembly;
-            var isPluginController = controllerAssembly.GetName().Name?.StartsWith(
-                "Aneiang.Yarp.Plugin.", StringComparison.Ordinal) == true;
+            var isDashboardController =
+                controllerAssembly == typeof(DashboardPagesController).Assembly;
+            var isPluginController =
+                controllerAssembly
+                    .GetName()
+                    .Name?.StartsWith("Aneiang.Yarp.Plugin.", StringComparison.Ordinal) == true;
             if (!isDashboardController && !isPluginController)
                 continue;
 
-            var controllerSelector = ctrl.Selectors
-                .FirstOrDefault(s => s.AttributeRouteModel?.Template != null);
+            var controllerSelector = ctrl.Selectors.FirstOrDefault(s =>
+                s.AttributeRouteModel?.Template != null
+            );
 
             if (controllerSelector != null)
             {
@@ -48,7 +52,8 @@ internal sealed class DashboardRouteConvention : IApplicationModelConvention
                 {
                     foreach (var selector in action.Selectors)
                     {
-                        if (selector.AttributeRouteModel == null) continue;
+                        if (selector.AttributeRouteModel == null)
+                            continue;
                         var template = selector.AttributeRouteModel.Template ?? "";
                         selector.AttributeRouteModel.Template = template.StartsWith("/")
                             ? _prefix + template

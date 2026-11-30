@@ -17,8 +17,8 @@ public class ConfigurationValidatorTests
 {
     private static ConfigurationValidator Create(
         FakeDynamicConfig config,
-        FakePolicyCatalog? policies = null)
-        => new(config, policies ?? new FakePolicyCatalog());
+        FakePolicyCatalog? policies = null
+    ) => new(config, policies ?? new FakePolicyCatalog());
 
     private static RouteConfig Route(
         string id = "r1",
@@ -33,19 +33,26 @@ public class ConfigurationValidatorTests
         string? outputCachePolicy = null,
         TimeSpan? timeout = null,
         string? timeoutPolicy = null,
-        Dictionary<string, string>? metadata = null)
-        => new()
+        Dictionary<string, string>? metadata = null
+    ) =>
+        new()
         {
             RouteId = id,
             ClusterId = clusterId,
-            Match = new RouteMatch { Path = path, Hosts = hosts, Methods = methods, Headers = headers },
+            Match = new RouteMatch
+            {
+                Path = path,
+                Hosts = hosts,
+                Methods = methods,
+                Headers = headers,
+            },
             AuthorizationPolicy = authorizationPolicy,
             CorsPolicy = corsPolicy,
             RateLimiterPolicy = rateLimiterPolicy,
             OutputCachePolicy = outputCachePolicy,
             Timeout = timeout,
             TimeoutPolicy = timeoutPolicy,
-            Metadata = metadata
+            Metadata = metadata,
         };
 
     private static ClusterConfig Cluster(
@@ -55,30 +62,36 @@ public class ConfigurationValidatorTests
         SessionAffinityConfig? sessionAffinity = null,
         HealthCheckConfig? healthCheck = null,
         HttpClientConfig? httpClient = null,
-        ForwarderRequestConfig? httpRequest = null)
-        => new()
+        ForwarderRequestConfig? httpRequest = null
+    ) =>
+        new()
         {
             ClusterId = id,
-            Destinations = address == null
-                ? null
-                : new Dictionary<string, DestinationConfig> { ["d1"] = new() { Address = address } },
+            Destinations =
+                address == null
+                    ? null
+                    : new Dictionary<string, DestinationConfig>
+                    {
+                        ["d1"] = new() { Address = address },
+                    },
             LoadBalancingPolicy = loadBalancingPolicy,
             SessionAffinity = sessionAffinity,
             HealthCheck = healthCheck,
             HttpClient = httpClient,
-            HttpRequest = httpRequest
+            HttpRequest = httpRequest,
         };
 
-    private static bool HasError(ConfigValidationReport report, string field)
-        => report.Errors.Any(e => e.Field == field);
+    private static bool HasError(ConfigValidationReport report, string field) =>
+        report.Errors.Any(e => e.Field == field);
 
-    private static bool HasWarning(ConfigValidationReport report, string field)
-        => report.Warnings.Any(w => w.Field == field);
+    private static bool HasWarning(ConfigValidationReport report, string field) =>
+        report.Warnings.Any(w => w.Field == field);
 
     /// <summary>Builds a cluster whose destinations carry the canary weight/tag metadata.</summary>
     private static ClusterConfig WeightedCluster(
         string loadBalancingPolicy,
-        params (string Id, string? Weight, string? Tag)[] destinations)
+        params (string Id, string? Weight, string? Tag)[] destinations
+    )
     {
         var map = new Dictionary<string, DestinationConfig>(StringComparer.Ordinal);
 
@@ -90,18 +103,14 @@ public class ConfigurationValidatorTests
             if (tag is not null)
                 metadata["Tag"] = tag;
 
-            map[id] = new DestinationConfig
-            {
-                Address = $"http://{id}.local",
-                Metadata = metadata
-            };
+            map[id] = new DestinationConfig { Address = $"http://{id}.local", Metadata = metadata };
         }
 
         return new ClusterConfig
         {
             ClusterId = "c1",
             Destinations = map,
-            LoadBalancingPolicy = loadBalancingPolicy
+            LoadBalancingPolicy = loadBalancingPolicy,
         };
     }
 
@@ -128,7 +137,8 @@ public class ConfigurationValidatorTests
     [Fact]
     public async Task Route_WithoutCluster_IsRejected()
     {
-        var report = await Create(new FakeDynamicConfig()).ValidateRouteAsync(Route(clusterId: null), true);
+        var report = await Create(new FakeDynamicConfig())
+            .ValidateRouteAsync(Route(clusterId: null), true);
 
         Assert.True(HasError(report, "ClusterId"));
     }
@@ -138,7 +148,8 @@ public class ConfigurationValidatorTests
     {
         // Without at least one of them YARP builds a route that can never be matched —
         // it appears in the list, looks healthy, and forwards nothing.
-        var report = await Create(new FakeDynamicConfig()).ValidateRouteAsync(Route(path: null), true);
+        var report = await Create(new FakeDynamicConfig())
+            .ValidateRouteAsync(Route(path: null), true);
 
         Assert.True(HasError(report, "Match"));
     }
@@ -173,7 +184,10 @@ public class ConfigurationValidatorTests
     [Fact]
     public async Task Route_HeaderWithoutName_IsRejected()
     {
-        var headers = new[] { new RouteHeader { Name = "", Values = new[] { "x" } } };
+        var headers = new[]
+        {
+            new RouteHeader { Name = "", Values = new[] { "x" } },
+        };
 
         var report = await Create(new FakeDynamicConfig())
             .ValidateRouteAsync(Route(headers: headers), true);
@@ -184,7 +198,10 @@ public class ConfigurationValidatorTests
     [Fact]
     public async Task Route_HeaderWithName_IsAccepted()
     {
-        var headers = new[] { new RouteHeader { Name = "X-Tenant", Values = new[] { "a" } } };
+        var headers = new[]
+        {
+            new RouteHeader { Name = "X-Tenant", Values = new[] { "a" } },
+        };
 
         var report = await Create(new FakeDynamicConfig())
             .ValidateRouteAsync(Route(headers: headers), true);
@@ -227,7 +244,8 @@ public class ConfigurationValidatorTests
     [Fact]
     public async Task Route_ToMissingCluster_IsRejected_WithHint()
     {
-        var report = await Create(new FakeDynamicConfig()).ValidateRouteAsync(Route(clusterId: "ghost"), false);
+        var report = await Create(new FakeDynamicConfig())
+            .ValidateRouteAsync(Route(clusterId: "ghost"), false);
 
         var issue = Assert.Single(report.Errors, e => e.Field == "ClusterId");
         Assert.Contains("ghost", issue.Message);
@@ -239,7 +257,8 @@ public class ConfigurationValidatorTests
     {
         // Creating a route and its cluster in one submit is the normal path; the
         // "cluster does not exist" check must not fire on it.
-        var report = await Create(new FakeDynamicConfig()).ValidateRouteAsync(Route(clusterId: "ghost"), true);
+        var report = await Create(new FakeDynamicConfig())
+            .ValidateRouteAsync(Route(clusterId: "ghost"), true);
 
         Assert.False(HasError(report, "ClusterId"));
     }
@@ -260,12 +279,16 @@ public class ConfigurationValidatorTests
     [Fact]
     public async Task Route_WithUnknownAuthorizationPolicy_IsRejected()
     {
-        var policies = new FakePolicyCatalog()
-            .Answer(GatewayPolicyKind.Authorization, "typo-policy", PolicyResolutionStatus.Unknown);
+        var policies = new FakePolicyCatalog().Answer(
+            GatewayPolicyKind.Authorization,
+            "typo-policy",
+            PolicyResolutionStatus.Unknown
+        );
 
         var route = Route(authorizationPolicy: "typo-policy");
 
-        var report = await Create(new FakeDynamicConfig(), policies).ValidateRouteAsync(route, true);
+        var report = await Create(new FakeDynamicConfig(), policies)
+            .ValidateRouteAsync(route, true);
 
         Assert.False(report.Ok);
         Assert.True(HasError(report, "AuthorizationPolicy"));
@@ -276,8 +299,11 @@ public class ConfigurationValidatorTests
     {
         // Rate limiter policy names cannot be enumerated, so an unknown name must not
         // block the save — it would break every custom host-registered policy.
-        var policies = new FakePolicyCatalog()
-            .Answer(GatewayPolicyKind.RateLimiter, "my-custom", PolicyResolutionStatus.Unverifiable);
+        var policies = new FakePolicyCatalog().Answer(
+            GatewayPolicyKind.RateLimiter,
+            "my-custom",
+            PolicyResolutionStatus.Unverifiable
+        );
 
         var report = await Create(new FakeDynamicConfig(), policies)
             .ValidateRouteAsync(Route(rateLimiterPolicy: "my-custom"), true);
@@ -294,9 +320,11 @@ public class ConfigurationValidatorTests
             authorizationPolicy: "",
             corsPolicy: "",
             rateLimiterPolicy: "",
-            outputCachePolicy: "");
+            outputCachePolicy: ""
+        );
 
-        var report = await Create(new FakeDynamicConfig(), policies).ValidateRouteAsync(route, true);
+        var report = await Create(new FakeDynamicConfig(), policies)
+            .ValidateRouteAsync(route, true);
 
         Assert.True(report.Ok);
         Assert.Empty(policies.Queried);
@@ -310,7 +338,8 @@ public class ConfigurationValidatorTests
             authorizationPolicy: "a",
             corsPolicy: "b",
             rateLimiterPolicy: "c",
-            outputCachePolicy: "d");
+            outputCachePolicy: "d"
+        );
 
         await Create(new FakeDynamicConfig(), policies).ValidateRouteAsync(route, true);
 
@@ -341,7 +370,8 @@ public class ConfigurationValidatorTests
     [Fact]
     public async Task Cluster_WithoutDestinations_IsRejected()
     {
-        var report = await Create(new FakeDynamicConfig()).ValidateClusterAsync(Cluster(address: null));
+        var report = await Create(new FakeDynamicConfig())
+            .ValidateClusterAsync(Cluster(address: null));
 
         Assert.True(HasError(report, "Destinations"));
     }
@@ -349,7 +379,8 @@ public class ConfigurationValidatorTests
     [Fact]
     public async Task Cluster_WithEmptyAddress_IsRejected_AgainstTheNodePath()
     {
-        var report = await Create(new FakeDynamicConfig()).ValidateClusterAsync(Cluster(address: ""));
+        var report = await Create(new FakeDynamicConfig())
+            .ValidateClusterAsync(Cluster(address: ""));
 
         Assert.True(HasError(report, "Destinations.d1.Address"));
     }
@@ -360,7 +391,8 @@ public class ConfigurationValidatorTests
     [InlineData("//localhost")]
     public async Task Cluster_WithNonHttpAddress_IsRejected(string address)
     {
-        var report = await Create(new FakeDynamicConfig()).ValidateClusterAsync(Cluster(address: address));
+        var report = await Create(new FakeDynamicConfig())
+            .ValidateClusterAsync(Cluster(address: address));
 
         var issue = Assert.Single(report.Errors, e => e.Field == "Destinations.d1.Address");
         Assert.NotNull(issue.Hint);
@@ -409,7 +441,7 @@ public class ConfigurationValidatorTests
         {
             Enabled = true,
             Policy = "Sticky",
-            AffinityKeyName = "gw.affinity"
+            AffinityKeyName = "gw.affinity",
         };
 
         var report = await Create(new FakeDynamicConfig())
@@ -436,7 +468,7 @@ public class ConfigurationValidatorTests
         {
             Enabled = true,
             Policy = "Cookie",
-            AffinityKeyName = "gw.affinity"
+            AffinityKeyName = "gw.affinity",
         };
 
         var report = await Create(new FakeDynamicConfig())
@@ -454,8 +486,8 @@ public class ConfigurationValidatorTests
             {
                 Enabled = true,
                 Interval = TimeSpan.Zero,
-                Timeout = TimeSpan.Zero
-            }
+                Timeout = TimeSpan.Zero,
+            },
         };
 
         var report = await Create(new FakeDynamicConfig())
@@ -470,7 +502,7 @@ public class ConfigurationValidatorTests
     {
         var healthCheck = new HealthCheckConfig
         {
-            Active = new ActiveHealthCheckConfig { Enabled = false, Interval = TimeSpan.Zero }
+            Active = new ActiveHealthCheckConfig { Enabled = false, Interval = TimeSpan.Zero },
         };
 
         var report = await Create(new FakeDynamicConfig())
@@ -686,7 +718,10 @@ public class ConfigurationValidatorTests
         // snapshot where the cluster is not live yet, and a per-route check against the
         // running config would call every single one of them broken.
         var report = await Create(new FakeDynamicConfig())
-            .ValidateBatchAsync(new[] { Route(id: "r1", clusterId: "c1") }, new[] { Cluster("c1") });
+            .ValidateBatchAsync(
+                new[] { Route(id: "r1", clusterId: "c1") },
+                new[] { Cluster("c1") }
+            );
 
         Assert.True(report.Ok);
     }
@@ -695,7 +730,10 @@ public class ConfigurationValidatorTests
     public async Task Batch_RouteToClusterOutsideTheBatch_IsRejected_WithPrefixedField()
     {
         var report = await Create(new FakeDynamicConfig())
-            .ValidateBatchAsync(new[] { Route(id: "r1", clusterId: "ghost") }, Array.Empty<ClusterConfig>());
+            .ValidateBatchAsync(
+                new[] { Route(id: "r1", clusterId: "ghost") },
+                Array.Empty<ClusterConfig>()
+            );
 
         Assert.False(report.Ok);
         Assert.True(HasError(report, "Routes.r1.ClusterId"));
@@ -709,7 +747,10 @@ public class ConfigurationValidatorTests
         config.Clusters.Add(Cluster("legacy"));
 
         var report = await Create(config)
-            .ValidateBatchAsync(new[] { Route(id: "r1", clusterId: "legacy") }, Array.Empty<ClusterConfig>());
+            .ValidateBatchAsync(
+                new[] { Route(id: "r1", clusterId: "legacy") },
+                Array.Empty<ClusterConfig>()
+            );
 
         Assert.True(report.Ok);
     }
@@ -719,7 +760,10 @@ public class ConfigurationValidatorTests
     {
         // Without the prefix, "30 clusters failed" is a list of identical field paths.
         var report = await Create(new FakeDynamicConfig())
-            .ValidateBatchAsync(Array.Empty<RouteConfig>(), new[] { Cluster("c1", address: "localhost:5000") });
+            .ValidateBatchAsync(
+                Array.Empty<RouteConfig>(),
+                new[] { Cluster("c1", address: "localhost:5000") }
+            );
 
         Assert.False(report.Ok);
         Assert.True(HasError(report, "Clusters.c1.Destinations.d1.Address"));
@@ -737,13 +781,15 @@ public class ConfigurationValidatorTests
     [Fact]
     public async Task Batch_DuplicateMatchPath_Warns()
     {
-        var report = await Create(new FakeDynamicConfig()).ValidateBatchAsync(
-            new[]
-            {
-                Route(id: "r1", clusterId: "c1", path: "/api/{**catch-all}"),
-                Route(id: "r2", clusterId: "c1", path: "/api/{**catch-all}")
-            },
-            new[] { Cluster("c1") });
+        var report = await Create(new FakeDynamicConfig())
+            .ValidateBatchAsync(
+                new[]
+                {
+                    Route(id: "r1", clusterId: "c1", path: "/api/{**catch-all}"),
+                    Route(id: "r2", clusterId: "c1", path: "/api/{**catch-all}"),
+                },
+                new[] { Cluster("c1") }
+            );
 
         Assert.True(report.Ok);
         Assert.Contains(report.Warnings, w => w.Field == "Routes./api/{**catch-all}.Match.Path");

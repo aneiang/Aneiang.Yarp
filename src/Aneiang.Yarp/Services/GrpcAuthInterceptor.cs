@@ -19,7 +19,8 @@ internal class GrpcAuthInterceptor : Interceptor
 
     public GrpcAuthInterceptor(
         IOptions<GatewayApiAuthOptions> options,
-        ILogger<GrpcAuthInterceptor> logger)
+        ILogger<GrpcAuthInterceptor> logger
+    )
     {
         _options = options.Value;
         _logger = logger;
@@ -28,7 +29,8 @@ internal class GrpcAuthInterceptor : Interceptor
     public override async Task<TResponse> UnaryServerHandler<TRequest, TResponse>(
         TRequest request,
         ServerCallContext context,
-        UnaryServerMethod<TRequest, TResponse> continuation)
+        UnaryServerMethod<TRequest, TResponse> continuation
+    )
     {
         if (_options.Mode == GatewayApiAuthMode.None)
         {
@@ -37,7 +39,9 @@ internal class GrpcAuthInterceptor : Interceptor
 
         if (!ValidateAuth(context))
         {
-            throw new RpcException(new Status(StatusCode.Unauthenticated, "Invalid or missing credentials"));
+            throw new RpcException(
+                new Status(StatusCode.Unauthenticated, "Invalid or missing credentials")
+            );
         }
 
         return await continuation(request, context);
@@ -54,8 +58,10 @@ internal class GrpcAuthInterceptor : Interceptor
             if (authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
             {
                 var token = authHeader["Bearer ".Length..];
-                if (!string.IsNullOrWhiteSpace(_options.Password) &&
-                    string.Equals(token, _options.Password, StringComparison.Ordinal))
+                if (
+                    !string.IsNullOrWhiteSpace(_options.Password)
+                    && string.Equals(token, _options.Password, StringComparison.Ordinal)
+                )
                 {
                     return true;
                 }
@@ -70,9 +76,15 @@ internal class GrpcAuthInterceptor : Interceptor
                 {
                     var decoded = Encoding.UTF8.GetString(Convert.FromBase64String(credential));
                     var parts = decoded.Split(':', 2);
-                    if (parts.Length == 2 &&
-                        string.Equals(parts[0], _options.Username, StringComparison.OrdinalIgnoreCase) &&
-                        string.Equals(parts[1], _options.Password, StringComparison.Ordinal))
+                    if (
+                        parts.Length == 2
+                        && string.Equals(
+                            parts[0],
+                            _options.Username,
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                        && string.Equals(parts[1], _options.Password, StringComparison.Ordinal)
+                    )
                     {
                         return true;
                     }
@@ -90,8 +102,10 @@ internal class GrpcAuthInterceptor : Interceptor
         var apiKey = headers.GetValue(_options.ApiKeyHeaderName);
         if (!string.IsNullOrWhiteSpace(apiKey))
         {
-            if (!string.IsNullOrWhiteSpace(_options.ApiKey) &&
-                string.Equals(apiKey, _options.ApiKey, StringComparison.Ordinal))
+            if (
+                !string.IsNullOrWhiteSpace(_options.ApiKey)
+                && string.Equals(apiKey, _options.ApiKey, StringComparison.Ordinal)
+            )
             {
                 return true;
             }

@@ -1,7 +1,7 @@
-using Aneiang.Yarp.Plugin.ProxyLog.Models;
-using Aneiang.Yarp.Dashboard.Modules.Dashboard.Models;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Aneiang.Yarp.Dashboard.Modules.Dashboard.Models;
+using Aneiang.Yarp.Plugin.ProxyLog.Models;
 
 namespace Aneiang.Yarp.Dashboard.Infrastructure;
 
@@ -12,7 +12,8 @@ namespace Aneiang.Yarp.Dashboard.Infrastructure;
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     WriteIndented = false,
-    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+)]
 [JsonSerializable(typeof(LogEntry))]
 [JsonSerializable(typeof(ProxyLogStoreSnapshot))]
 [JsonSerializable(typeof(LogEventType))]
@@ -37,11 +38,13 @@ public partial class DashboardJsonContext : JsonSerializerContext
     /// <summary>
     /// Gets the default serialization context.
     /// </summary>
-    public static DashboardJsonContext DefaultContext => _default ??= new DashboardJsonContext(
-        new JsonSerializerOptions
-        {
-            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-            WriteIndented = false,
-            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
-        });
+    public static DashboardJsonContext DefaultContext =>
+        _default ??= new DashboardJsonContext(
+            new JsonSerializerOptions
+            {
+                PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+                WriteIndented = false,
+                DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+            }
+        );
 }

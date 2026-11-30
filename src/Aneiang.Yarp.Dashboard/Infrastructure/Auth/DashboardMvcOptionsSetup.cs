@@ -20,7 +20,8 @@ internal sealed class DashboardMvcOptionsSetup : IConfigureOptions<MvcOptions>
     public DashboardMvcOptionsSetup(
         IOptions<DashboardOptions> dashboardOptions,
         JwtSecretProvider jwtSecretProvider,
-        IDashboardAuthorizationService authService)
+        IDashboardAuthorizationService authService
+    )
     {
         _dashboardOptions = dashboardOptions;
         _jwtSecretProvider = jwtSecretProvider;

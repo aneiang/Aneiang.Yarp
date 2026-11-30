@@ -27,7 +27,11 @@ public interface IEnvironmentConfigStore
     /// "the target now equals the source" — and it is deliberately not the merge that
     /// <c>ImportBatchAsync</c> performs.
     /// </summary>
-    Task ReplaceAsync(string environment, GatewayDynamicConfig configuration, CancellationToken ct = default);
+    Task ReplaceAsync(
+        string environment,
+        GatewayDynamicConfig configuration,
+        CancellationToken ct = default
+    );
 }
 
 /// <inheritdoc />
@@ -40,7 +44,8 @@ public sealed class EnvironmentConfigStore : IEnvironmentConfigStore
     public EnvironmentConfigStore(
         IRouteRepository routes,
         IClusterRepository clusters,
-        ILogger<EnvironmentConfigStore> logger)
+        ILogger<EnvironmentConfigStore> logger
+    )
     {
         _routes = routes;
         _clusters = clusters;
@@ -48,7 +53,10 @@ public sealed class EnvironmentConfigStore : IEnvironmentConfigStore
     }
 
     /// <inheritdoc />
-    public async Task<GatewayDynamicConfig> ReadAsync(string environment, CancellationToken ct = default)
+    public async Task<GatewayDynamicConfig> ReadAsync(
+        string environment,
+        CancellationToken ct = default
+    )
     {
         using var scope = StorageEnvironmentScope.Enter(environment);
 
@@ -66,44 +74,67 @@ public sealed class EnvironmentConfigStore : IEnvironmentConfigStore
             {
                 var cluster = entity.ToClusterConfig();
                 var destinations = await _clusters.GetDestinationsAsync(entity.ClusterId, ct);
-                cluster.Config = cluster.Config with { Destinations = destinations.ToDestinations() };
+                cluster.Config = cluster.Config with
+                {
+                    Destinations = destinations.ToDestinations(),
+                };
                 config.Clusters.Add(cluster);
             }
         }
         catch (Exception ex)
         {
             throw new IOException(
-                $"Environment '{environment}' could not be read: {ex.Message}. Nothing was changed.", ex);
+                $"Environment '{environment}' could not be read: {ex.Message}. Nothing was changed.",
+                ex
+            );
         }
 
         return config;
     }
 
     /// <inheritdoc />
-    public async Task ReplaceAsync(string environment, GatewayDynamicConfig configuration, CancellationToken ct = default)
+    public async Task ReplaceAsync(
+        string environment,
+        GatewayDynamicConfig configuration,
+        CancellationToken ct = default
+    )
     {
         using var scope = StorageEnvironmentScope.Enter(environment);
 
         var routeIds = new HashSet<string>(
-            configuration.Routes.Select(r => r.Config.RouteId ?? string.Empty), StringComparer.OrdinalIgnoreCase);
+            configuration.Routes.Select(r => r.Config.RouteId ?? string.Empty),
+            StringComparer.OrdinalIgnoreCase
+        );
         var clusterIds = new HashSet<string>(
-            configuration.Clusters.Select(c => c.Config.ClusterId ?? string.Empty), StringComparer.OrdinalIgnoreCase);
+            configuration.Clusters.Select(c => c.Config.ClusterId ?? string.Empty),
+            StringComparer.OrdinalIgnoreCase
+        );
 
         // Deletions first: a cluster cannot be removed while a route still points at it, and the
         // remaining routes are about to be rewritten anyway.
         foreach (var existing in await _routes.GetAllRoutesAsync(ct))
         {
-            if (routeIds.Contains(existing.RouteId)) continue;
+            if (routeIds.Contains(existing.RouteId))
+                continue;
             await _routes.DeleteRouteAsync(existing.RouteId, ct);
-            _logger.LogDebug("Promotion removed route '{RouteId}' from '{Environment}'", existing.RouteId, environment);
+            _logger.LogDebug(
+                "Promotion removed route '{RouteId}' from '{Environment}'",
+                existing.RouteId,
+                environment
+            );
         }
 
         foreach (var existing in await _clusters.GetAllClustersAsync(ct))
         {
-            if (clusterIds.Contains(existing.ClusterId)) continue;
+            if (clusterIds.Contains(existing.ClusterId))
+                continue;
             await _clusters.DeleteDestinationsAsync(existing.ClusterId, ct);
             await _clusters.DeleteClusterAsync(existing.ClusterId, ct);
-            _logger.LogDebug("Promotion removed cluster '{ClusterId}' from '{Environment}'", existing.ClusterId, environment);
+            _logger.LogDebug(
+                "Promotion removed cluster '{ClusterId}' from '{Environment}'",
+                existing.ClusterId,
+                environment
+            );
         }
 
         await _routes.SaveRoutesAsync(configuration.Routes.Select(r => r.ToEntity()), ct);
@@ -112,15 +143,20 @@ public sealed class EnvironmentConfigStore : IEnvironmentConfigStore
         foreach (var cluster in configuration.Clusters)
         {
             var clusterId = cluster.Config.ClusterId ?? string.Empty;
-            var destinations = cluster.Config.Destinations ?? new Dictionary<string, DestinationConfig>();
+            var destinations = cluster.Config.Destinations
+                ?? new Dictionary<string, DestinationConfig>();
             await _clusters.SaveDestinationsAsync(
                 clusterId,
                 destinations.Select(d => d.ToEntity(clusterId)),
-                ct);
+                ct
+            );
         }
 
         _logger.LogInformation(
             "Promotion wrote {Routes} route(s) and {Clusters} cluster(s) into '{Environment}'",
-            configuration.Routes.Count, configuration.Clusters.Count, environment);
+            configuration.Routes.Count,
+            configuration.Clusters.Count,
+            environment
+        );
     }
 }

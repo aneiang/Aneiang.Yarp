@@ -21,7 +21,7 @@ public class ConfigChangeAuditLog : IConfigChangeAuditLog
     private static readonly JsonSerializerOptions _jsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        WriteIndented = false
+        WriteIndented = false,
     };
 
     private const int MaxCapacity = 200;
@@ -47,11 +47,13 @@ public class ConfigChangeAuditLog : IConfigChangeAuditLog
     /// <summary>Load persisted entries from repository on first access.</summary>
     private async Task EnsureLoadedAsync()
     {
-        if (_loaded) return;
+        if (_loaded)
+            return;
 
         lock (_entries)
         {
-            if (_loaded) return;
+            if (_loaded)
+                return;
             _loaded = true;
         }
 
@@ -74,12 +76,19 @@ public class ConfigChangeAuditLog : IConfigChangeAuditLog
     /// <summary>Non-blocking ensure loaded for synchronous contexts.</summary>
     private void EnsureLoaded()
     {
-        if (_loaded) return;
+        if (_loaded)
+            return;
 
         _ = Task.Run(async () =>
         {
-            try { await EnsureLoadedAsync(); }
-            catch (Exception ex) { _logger.LogWarning(ex, "Background audit log initialization failed"); }
+            try
+            {
+                await EnsureLoadedAsync();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Background audit log initialization failed");
+            }
         });
     }
 
@@ -99,12 +108,16 @@ public class ConfigChangeAuditLog : IConfigChangeAuditLog
                 Interlocked.Increment(ref _evictedCount);
                 count--;
             }
-            else break;
+            else
+                break;
         }
 
-        _logger.LogDebug("Audit queued: {Action} on '{Target}' — {Status}",
-            entry.Action, entry.Target,
-            entry.Success ? "OK" : $"FAIL: {entry.ErrorMessage}");
+        _logger.LogDebug(
+            "Audit queued: {Action} on '{Target}' — {Status}",
+            entry.Action,
+            entry.Target,
+            entry.Success ? "OK" : $"FAIL: {entry.ErrorMessage}"
+        );
 
         // Persist to repository (fire-and-forget)
         _ = Task.Run(async () =>
@@ -117,50 +130,70 @@ public class ConfigChangeAuditLog : IConfigChangeAuditLog
                 entity.ErrorMessage = SafeErrorMessages.Redact(entity.ErrorMessage);
                 await _auditRepo.SaveAuditLogAsync(entity);
             }
-            catch (Exception ex) { _logger.LogWarning(ex, "Failed to persist audit entry"); }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to persist audit entry");
+            }
         });
 
         // Queue the notification for the background dispatcher to deliver.
         // This is reliable regardless of when consumers are constructed.
         if (entry.Success)
         {
-            _pendingNotifications.Enqueue(new PendingNotification
-            {
-                EventType = entry.Action,
-                Target = entry.Target,
-                Operator = entry.Operator,
-                Details = entry.After
-            });
+            _pendingNotifications.Enqueue(
+                new PendingNotification
+                {
+                    EventType = entry.Action,
+                    Target = entry.Target,
+                    Operator = entry.Operator,
+                    Details = entry.After,
+                }
+            );
         }
     }
 
     /// <inheritdoc />
-    public void RecordSuccess(string action, string target, string? operatorName = null, string? clientIp = null,
-        object? before = null, object? after = null)
+    public void RecordSuccess(
+        string action,
+        string target,
+        string? operatorName = null,
+        string? clientIp = null,
+        object? before = null,
+        object? after = null
+    )
     {
-        Record(new ConfigChangeAudit
-        {
-            Action = action,
-            Target = target,
-            Operator = operatorName,
-            ClientIp = clientIp,
-            Before = before != null ? JsonSerializer.Serialize(before, _jsonOptions) : null,
-            After = after != null ? JsonSerializer.Serialize(after, _jsonOptions) : null,
-            Success = true
-        });
+        Record(
+            new ConfigChangeAudit
+            {
+                Action = action,
+                Target = target,
+                Operator = operatorName,
+                ClientIp = clientIp,
+                Before = before != null ? JsonSerializer.Serialize(before, _jsonOptions) : null,
+                After = after != null ? JsonSerializer.Serialize(after, _jsonOptions) : null,
+                Success = true,
+            }
+        );
     }
 
     /// <inheritdoc />
-    public void RecordFailure(string action, string target, string errorMessage, string? operatorName = null)
+    public void RecordFailure(
+        string action,
+        string target,
+        string errorMessage,
+        string? operatorName = null
+    )
     {
-        Record(new ConfigChangeAudit
-        {
-            Action = action,
-            Target = target,
-            Operator = operatorName,
-            Success = false,
-            ErrorMessage = errorMessage
-        });
+        Record(
+            new ConfigChangeAudit
+            {
+                Action = action,
+                Target = target,
+                Operator = operatorName,
+                Success = false,
+                ErrorMessage = errorMessage,
+            }
+        );
     }
 
     /// <inheritdoc />
@@ -177,14 +210,19 @@ public class ConfigChangeAuditLog : IConfigChangeAuditLog
     }
 
     /// <inheritdoc />
-    public (IReadOnlyList<ConfigChangeAudit> Entries, int Total) GetPage(int page = 1, int pageSize = 50, string? action = null)
+    public (IReadOnlyList<ConfigChangeAudit> Entries, int Total) GetPage(
+        int page = 1,
+        int pageSize = 50,
+        string? action = null
+    )
     {
         EnsureLoaded();
 
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, MaxCapacity);
 
-        IEnumerable<ConfigChangeAudit> query = _entries.ToArray()
+        IEnumerable<ConfigChangeAudit> query = _entries
+            .ToArray()
             .OrderByDescending(e => e.Timestamp);
 
         if (!string.IsNullOrWhiteSpace(action))
@@ -194,10 +232,7 @@ public class ConfigChangeAuditLog : IConfigChangeAuditLog
 
         var list = query.ToList();
         var total = list.Count;
-        var entries = list
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToList();
+        var entries = list.Skip((page - 1) * pageSize).Take(pageSize).ToList();
 
         return (entries, total);
     }
@@ -209,17 +244,24 @@ public class ConfigChangeAuditLog : IConfigChangeAuditLog
     public long EvictedCount => Volatile.Read(ref _evictedCount);
 
     /// <summary>Query audit logs by target from repository.</summary>
-    public async Task<IReadOnlyList<ConfigChangeAudit>> GetByTargetAsync(string target, int count = 50)
+    public async Task<IReadOnlyList<ConfigChangeAudit>> GetByTargetAsync(
+        string target,
+        int count = 50
+    )
     {
         var entities = await _auditRepo.GetAuditLogsByTargetAsync(target, count);
         return entities.ToConfigChangeAudits();
     }
 
     /// <inheritdoc />
-    public bool TryDequeuePendingNotification(out PendingNotification notification)
-        => _pendingNotifications.TryDequeue(out notification);
+    public bool TryDequeuePendingNotification(out PendingNotification notification) =>
+        _pendingNotifications.TryDequeue(out notification);
 
     /// <inheritdoc />
-    public void InvokeOnConfigChanged(string eventType, string target, string? @operator, object? details)
-        => OnConfigChanged?.Invoke(eventType, target, @operator, details);
+    public void InvokeOnConfigChanged(
+        string eventType,
+        string target,
+        string? @operator,
+        object? details
+    ) => OnConfigChanged?.Invoke(eventType, target, @operator, details);
 }

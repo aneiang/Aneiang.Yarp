@@ -3,9 +3,9 @@ using Aneiang.Yarp.Plugins;
 using Aneiang.Yarp.Services;
 using Aneiang.Yarp.Storage;
 using Aneiang.Yarp.Storage.Entities;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Configuration;
 
 namespace Aneiang.Yarp.Dashboard.Infrastructure.Plugin;
 
@@ -14,20 +14,30 @@ namespace Aneiang.Yarp.Dashboard.Infrastructure.Plugin;
 /// </summary>
 public class GatewayPluginManager : IGatewayPluginManager, IPluginActivationState
 {
-    private readonly Dictionary<string, IGatewayPlugin> _plugins = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, PluginManifest> _manifests = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, bool> _enabledPlugins = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, DateTimeOffset> _pluginEnabledAt = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, IGatewayPlugin> _plugins = new(
+        StringComparer.OrdinalIgnoreCase
+    );
+    private readonly Dictionary<string, PluginManifest> _manifests = new(
+        StringComparer.OrdinalIgnoreCase
+    );
+    private readonly Dictionary<string, bool> _enabledPlugins = new(
+        StringComparer.OrdinalIgnoreCase
+    );
+    private readonly Dictionary<string, DateTimeOffset> _pluginEnabledAt = new(
+        StringComparer.OrdinalIgnoreCase
+    );
     private readonly ILogger<GatewayPluginManager> _logger;
     private readonly IGatewaySnapshotPublisher _snapshotPublisher;
     private readonly ExternalGatewayPluginHost _externalPluginHost;
     private readonly IGatewayPluginRepository? _pluginRepository;
     private readonly IPluginConfigurationRepository? _bindingRepository;
-    private readonly Dictionary<string, GatewayPluginEntity> _persistedPlugins = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, GatewayPluginEntity> _persistedPlugins = new(
+        StringComparer.OrdinalIgnoreCase
+    );
     private static readonly JsonSerializerOptions _jsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        WriteIndented = false
+        WriteIndented = false,
     };
 
     public GatewayPluginManager(
@@ -38,7 +48,8 @@ public class GatewayPluginManager : IGatewayPluginManager, IPluginActivationStat
         IGatewaySnapshotPublisher snapshotPublisher,
         ExternalGatewayPluginHost externalPluginHost,
         IGatewayPluginRepository? pluginRepository = null,
-        IPluginConfigurationRepository? bindingRepository = null)
+        IPluginConfigurationRepository? bindingRepository = null
+    )
     {
         _logger = logger;
         _snapshotPublisher = snapshotPublisher;
@@ -55,15 +66,21 @@ public class GatewayPluginManager : IGatewayPluginManager, IPluginActivationStat
 
             _logger.LogDebug(
                 "Plugin '{PluginName}' v{Version} ({PluginId}) registered, enabled: {Enabled}",
-                plugin.DisplayName, plugin.Version, plugin.PluginId,
-                _enabledPlugins[plugin.PluginId]);
+                plugin.DisplayName,
+                plugin.Version,
+                plugin.PluginId,
+                _enabledPlugins[plugin.PluginId]
+            );
         }
 
         foreach (var manifest in _externalPluginHost.Manifests)
         {
             if (_manifests.ContainsKey(manifest.Id))
             {
-                _logger.LogWarning("External plugin '{PluginId}' conflicts with an existing plugin and was ignored", manifest.Id);
+                _logger.LogWarning(
+                    "External plugin '{PluginId}' conflicts with an existing plugin and was ignored",
+                    manifest.Id
+                );
                 continue;
             }
 
@@ -72,9 +89,8 @@ public class GatewayPluginManager : IGatewayPluginManager, IPluginActivationStat
             _pluginEnabledAt[manifest.Id] = DateTimeOffset.UtcNow;
         }
 
-        // gateway_plugins is the only source of truth. The 2.3.0.x-era plugin-states.json importer
-        // was removed in 2.3.0.30, so a file left behind by an old deployment is ignored — it is
-        // neither read nor deleted.
+        // gateway_plugins is the only source of truth; a leftover plugin-states.json from an old
+        // deployment is ignored — neither read nor deleted.
         LoadState();
         CleanupNativeBindings();
 
@@ -92,7 +108,10 @@ public class GatewayPluginManager : IGatewayPluginManager, IPluginActivationStat
 
     /// <inheritdoc />
     public IReadOnlyList<PluginManifest> GetAllManifests() =>
-        _manifests.Values.OrderBy(manifest => manifest.Order).ThenBy(manifest => manifest.Id, StringComparer.Ordinal).ToArray();
+        _manifests
+            .Values.OrderBy(manifest => manifest.Order)
+            .ThenBy(manifest => manifest.Id, StringComparer.Ordinal)
+            .ToArray();
 
     /// <inheritdoc />
     public PluginManifest? GetManifest(string pluginId) =>
@@ -108,29 +127,48 @@ public class GatewayPluginManager : IGatewayPluginManager, IPluginActivationStat
 
     /// <inheritdoc />
     public IReadOnlyList<PluginRuntimeState> GetPluginStates() =>
-        GetAllManifests().Select(manifest =>
-        {
-            var missingDependencies = manifest.Dependencies
-                .Where(d => !_enabledPlugins.TryGetValue(d.PluginId, out var enabled) || !enabled)
-                .Select(d => d.PluginId).ToArray();
-            var bindingTargets = GetBindingTargets(manifest.Id);
-            var enabled = IsPluginEnabled(manifest.Id);
-            var registration = _externalPluginHost.Registrations.FirstOrDefault(x => string.Equals(x.Manifest.Id, manifest.Id, StringComparison.OrdinalIgnoreCase));
-            var health = !enabled ? "Disabled"
-                : registration is { Status: ExternalPluginRegistrationStatus.DependencyUnsatisfied or ExternalPluginRegistrationStatus.LoadFailed or ExternalPluginRegistrationStatus.InvalidManifest } ? "Unhealthy"
-                : missingDependencies.Length > 0 ? "Degraded" : "Healthy";
-            var enabledAt = enabled && _pluginEnabledAt.TryGetValue(manifest.Id, out var at) ? at : (DateTimeOffset?)null;
-            return new PluginRuntimeState(
-                manifest,
-                enabled,
-                registration == null,
-                missingDependencies,
-                bindingTargets,
-                health,
-                registration?.Status,
-                registration?.Error,
-                enabledAt);
-        }).ToArray();
+        GetAllManifests()
+            .Select(manifest =>
+            {
+                var missingDependencies = manifest
+                    .Dependencies.Where(d =>
+                        !_enabledPlugins.TryGetValue(d.PluginId, out var enabled) || !enabled
+                    )
+                    .Select(d => d.PluginId)
+                    .ToArray();
+                var bindingTargets = GetBindingTargets(manifest.Id);
+                var enabled = IsPluginEnabled(manifest.Id);
+                var registration = _externalPluginHost.Registrations.FirstOrDefault(x =>
+                    string.Equals(x.Manifest.Id, manifest.Id, StringComparison.OrdinalIgnoreCase)
+                );
+                var health =
+                    !enabled ? "Disabled"
+                    : registration
+                        is {
+                            Status: ExternalPluginRegistrationStatus.DependencyUnsatisfied
+                                or ExternalPluginRegistrationStatus.LoadFailed
+                                or ExternalPluginRegistrationStatus.InvalidManifest
+                        }
+                        ? "Unhealthy"
+                    : missingDependencies.Length > 0 ? "Degraded"
+                    : "Healthy";
+                var enabledAt =
+                    enabled && _pluginEnabledAt.TryGetValue(manifest.Id, out var at)
+                        ? at
+                        : (DateTimeOffset?)null;
+                return new PluginRuntimeState(
+                    manifest,
+                    enabled,
+                    registration == null,
+                    missingDependencies,
+                    bindingTargets,
+                    health,
+                    registration?.Status,
+                    registration?.Error,
+                    enabledAt
+                );
+            })
+            .ToArray();
 
     public PluginStateChangeResult ValidatePluginStateChange(string pluginId, bool enabled)
     {
@@ -143,23 +181,39 @@ public class GatewayPluginManager : IGatewayPluginManager, IPluginActivationStat
         var manifest = _manifests[pluginId];
         if (enabled)
         {
-            var missing = manifest.Dependencies
-                .Where(d => !_enabledPlugins.TryGetValue(d.PluginId, out var dependencyEnabled) || !dependencyEnabled)
-                .Select(d => d.PluginId).ToArray();
+            var missing = manifest
+                .Dependencies.Where(d =>
+                    !_enabledPlugins.TryGetValue(d.PluginId, out var dependencyEnabled)
+                    || !dependencyEnabled
+                )
+                .Select(d => d.PluginId)
+                .ToArray();
             if (missing.Length > 0)
-                return new(false, $"Dependencies must be enabled first: {string.Join(", ", missing)}.");
+                return new(
+                    false,
+                    $"Dependencies must be enabled first: {string.Join(", ", missing)}."
+                );
         }
         else
         {
-            var dependents = _manifests.Values
-                .Where(m => _enabledPlugins.GetValueOrDefault(m.Id) && m.Dependencies.Any(d => string.Equals(d.PluginId, pluginId, StringComparison.OrdinalIgnoreCase)))
-                .Select(m => m.Id).ToArray();
+            var dependents = _manifests
+                .Values.Where(m =>
+                    _enabledPlugins.GetValueOrDefault(m.Id)
+                    && m.Dependencies.Any(d =>
+                        string.Equals(d.PluginId, pluginId, StringComparison.OrdinalIgnoreCase)
+                    )
+                )
+                .Select(m => m.Id)
+                .ToArray();
             if (dependents.Length > 0)
                 return new(false, $"Disable dependents first: {string.Join(", ", dependents)}.");
 
             var bindingTargets = GetBindingTargets(pluginId);
             if (bindingTargets.Count > 0)
-                return new(false, $"Remove plugin bindings first: {string.Join(", ", bindingTargets)}.");
+                return new(
+                    false,
+                    $"Remove plugin bindings first: {string.Join(", ", bindingTargets)}."
+                );
         }
 
         return PluginStateChangeResult.Success;
@@ -172,7 +226,9 @@ public class GatewayPluginManager : IGatewayPluginManager, IPluginActivationStat
             return validation;
 
         var previous = _enabledPlugins[pluginId];
-        var previousEnabledAt = _pluginEnabledAt.TryGetValue(pluginId, out var previousAt) ? previousAt : (DateTimeOffset?)null;
+        var previousEnabledAt = _pluginEnabledAt.TryGetValue(pluginId, out var previousAt)
+            ? previousAt
+            : (DateTimeOffset?)null;
         _enabledPlugins[pluginId] = enabled;
         if (enabled && !_pluginEnabledAt.ContainsKey(pluginId))
             _pluginEnabledAt[pluginId] = DateTimeOffset.UtcNow;
@@ -181,7 +237,11 @@ public class GatewayPluginManager : IGatewayPluginManager, IPluginActivationStat
         try
         {
             SaveStateOrThrow();
-            _logger.LogInformation("Plugin '{PluginId}' {Action}", pluginId, enabled ? "enabled" : "disabled");
+            _logger.LogInformation(
+                "Plugin '{PluginId}' {Action}",
+                pluginId,
+                enabled ? "enabled" : "disabled"
+            );
             return PluginStateChangeResult.Success;
         }
         catch (Exception ex)
@@ -199,32 +259,63 @@ public class GatewayPluginManager : IGatewayPluginManager, IPluginActivationStat
     private IReadOnlyList<string> GetBindingTargets(string pluginId)
     {
         var snapshot = _snapshotPublisher.Current;
-        var routes = snapshot.RoutePlugins
-            .Where(pair => pair.Value.Any(binding => string.Equals(binding.PluginId, pluginId, StringComparison.OrdinalIgnoreCase)))
+        var routes = snapshot
+            .RoutePlugins.Where(pair =>
+                pair.Value.Any(binding =>
+                    string.Equals(binding.PluginId, pluginId, StringComparison.OrdinalIgnoreCase)
+                )
+            )
             .Select(pair => $"route:{pair.Key}");
-        var clusters = snapshot.ClusterPlugins
-            .Where(pair => pair.Value.Any(binding => string.Equals(binding.PluginId, pluginId, StringComparison.OrdinalIgnoreCase)))
+        var clusters = snapshot
+            .ClusterPlugins.Where(pair =>
+                pair.Value.Any(binding =>
+                    string.Equals(binding.PluginId, pluginId, StringComparison.OrdinalIgnoreCase)
+                )
+            )
             .Select(pair => $"cluster:{pair.Key}");
         return routes.Concat(clusters).OrderBy(target => target, StringComparer.Ordinal).ToArray();
     }
 
     private void CleanupNativeBindings()
     {
-        if (_bindingRepository is null) return;
+        if (_bindingRepository is null)
+            return;
         try
         {
-            var bindings = _bindingRepository.GetBindingsAsync(CancellationToken.None).GetAwaiter().GetResult();
+            var bindings = _bindingRepository
+                .GetBindingsAsync(CancellationToken.None)
+                .GetAwaiter()
+                .GetResult();
             var orphans = bindings
-                .Where(b => b.PluginId.StartsWith("native.route.", StringComparison.OrdinalIgnoreCase)
-                         || b.PluginId.StartsWith("native.cluster.", StringComparison.OrdinalIgnoreCase))
+                .Where(b =>
+                    b.PluginId.StartsWith("native.route.", StringComparison.OrdinalIgnoreCase)
+                    || b.PluginId.StartsWith("native.cluster.", StringComparison.OrdinalIgnoreCase)
+                )
                 .ToArray();
-            if (orphans.Length == 0) return;
+            if (orphans.Length == 0)
+                return;
             foreach (var orphan in orphans)
             {
-                try { _bindingRepository.DeleteBindingAsync(orphan.Id, CancellationToken.None).GetAwaiter().GetResult(); }
-                catch (Exception ex) { _logger.LogWarning(ex, "Failed to delete native orphan binding {BindingId}", orphan.Id); }
+                try
+                {
+                    _bindingRepository
+                        .DeleteBindingAsync(orphan.Id, CancellationToken.None)
+                        .GetAwaiter()
+                        .GetResult();
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(
+                        ex,
+                        "Failed to delete native orphan binding {BindingId}",
+                        orphan.Id
+                    );
+                }
             }
-            _logger.LogInformation("Cleaned up {Count} native orphan plugin binding(s) after removing native adapters", orphans.Length);
+            _logger.LogInformation(
+                "Cleaned up {Count} native orphan plugin binding(s) after removing native adapters",
+                orphans.Length
+            );
         }
         catch (Exception ex)
         {
@@ -248,7 +339,9 @@ public class GatewayPluginManager : IGatewayPluginManager, IPluginActivationStat
     private void SaveStateOrThrow()
     {
         if (_pluginRepository == null)
-            throw new InvalidOperationException("Plugin state persistence is unavailable because no gateway plugin repository is registered.");
+            throw new InvalidOperationException(
+                "Plugin state persistence is unavailable because no gateway plugin repository is registered."
+            );
 
         SaveStateAsync().GetAwaiter().GetResult();
     }
@@ -272,9 +365,10 @@ public class GatewayPluginManager : IGatewayPluginManager, IPluginActivationStat
                 LastError = registration?.Error,
                 InstalledAt = persisted?.InstalledAt ?? now,
                 UpdatedAt = now,
-                EnabledAt = enabled && _pluginEnabledAt.TryGetValue(manifest.Id, out var enabledAt)
-                    ? enabledAt.UtcDateTime
-                    : (persisted?.EnabledAt)
+                EnabledAt =
+                    enabled && _pluginEnabledAt.TryGetValue(manifest.Id, out var enabledAt)
+                        ? enabledAt.UtcDateTime
+                        : (persisted?.EnabledAt),
             };
             await _pluginRepository!.UpsertAsync(entity).ConfigureAwait(false);
             _persistedPlugins[manifest.Id] = entity;
@@ -287,7 +381,9 @@ public class GatewayPluginManager : IGatewayPluginManager, IPluginActivationStat
     {
         if (_pluginRepository == null)
         {
-            _logger.LogWarning("Plugin state persistence is unavailable because no gateway plugin repository is registered");
+            _logger.LogWarning(
+                "Plugin state persistence is unavailable because no gateway plugin repository is registered"
+            );
             return;
         }
 
@@ -306,7 +402,11 @@ public class GatewayPluginManager : IGatewayPluginManager, IPluginActivationStat
                     _pluginEnabledAt[row.PluginId] = row.EnabledAt.Value;
                 else if (!row.Enabled)
                     _pluginEnabledAt.Remove(row.PluginId);
-                _logger.LogInformation("Plugin '{PluginId}' state loaded from gateway_plugins: {Enabled}", row.PluginId, row.Enabled);
+                _logger.LogInformation(
+                    "Plugin '{PluginId}' state loaded from gateway_plugins: {Enabled}",
+                    row.PluginId,
+                    row.Enabled
+                );
             }
         }
         catch (Exception ex)
@@ -320,12 +420,18 @@ public class GatewayPluginManager : IGatewayPluginManager, IPluginActivationStat
     {
         // Built-in ids are off limits: the merge below would drop the external manifest without
         // saying so, leaving an installed plugin that never appears in any list.
-        if (!_externalPluginHost.TryInstall(sourceDirectory, id => _plugins.ContainsKey(id), out var error))
+        if (
+            !_externalPluginHost.TryInstall(
+                sourceDirectory,
+                id => _plugins.ContainsKey(id),
+                out var error
+            )
+        )
             return new(false, error);
 
         // Register the newly installed manifest
-        var newManifests = _externalPluginHost.Manifests
-            .Where(m => !_manifests.ContainsKey(m.Id))
+        var newManifests = _externalPluginHost
+            .Manifests.Where(m => !_manifests.ContainsKey(m.Id))
             .ToArray();
         foreach (var manifest in newManifests)
         {
@@ -342,14 +448,20 @@ public class GatewayPluginManager : IGatewayPluginManager, IPluginActivationStat
     {
         var registration = GetExternalRegistration(pluginId);
         if (registration == null)
-            return new(false, $"Plugin '{pluginId}' is a built-in plugin and cannot be uninstalled.");
+            return new(
+                false,
+                $"Plugin '{pluginId}' is a built-in plugin and cannot be uninstalled."
+            );
 
         if (IsPluginEnabled(pluginId))
             return new(false, "Plugin must be disabled before uninstalling.");
 
         var bindingTargets = GetBindingTargets(pluginId);
         if (bindingTargets.Count > 0)
-            return new(false, $"Remove plugin bindings first: {string.Join(", ", bindingTargets)}.");
+            return new(
+                false,
+                $"Remove plugin bindings first: {string.Join(", ", bindingTargets)}."
+            );
 
         if (!_externalPluginHost.TryUninstall(pluginId, out var error))
             return new(false, error);
@@ -361,8 +473,18 @@ public class GatewayPluginManager : IGatewayPluginManager, IPluginActivationStat
         // Remove from database
         if (_pluginRepository != null)
         {
-            try { _pluginRepository.DeleteAsync(pluginId).GetAwaiter().GetResult(); }
-            catch (Exception ex) { _logger.LogWarning(ex, "Failed to delete plugin {PluginId} from database", pluginId); }
+            try
+            {
+                _pluginRepository.DeleteAsync(pluginId).GetAwaiter().GetResult();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(
+                    ex,
+                    "Failed to delete plugin {PluginId} from database",
+                    pluginId
+                );
+            }
         }
 
         _logger.LogInformation("Plugin '{PluginId}' uninstalled", pluginId);
@@ -395,5 +517,6 @@ public class GatewayPluginManager : IGatewayPluginManager, IPluginActivationStat
 
     private ExternalPluginRegistration? GetExternalRegistration(string pluginId) =>
         _externalPluginHost.Registrations.FirstOrDefault(x =>
-            string.Equals(x.Manifest.Id, pluginId, StringComparison.OrdinalIgnoreCase));
+            string.Equals(x.Manifest.Id, pluginId, StringComparison.OrdinalIgnoreCase)
+        );
 }
