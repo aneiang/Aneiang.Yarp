@@ -19,8 +19,12 @@
 
             try {
                 var status = await window.DashboardApi.get('/api/auth/status');
-                this.state.authMode = status.AuthMode;
-                this.state.username = status.Username;
+                // MVC serialises this payload with a camelCase policy, so the fields arrive
+                // as authMode/username. Accept the PascalCase spelling too in case a host
+                // or an older build emits it — otherwise a pure casing mismatch would make
+                // a perfectly valid JWT session claim "not applicable".
+                this.state.authMode = status.AuthMode || status.authMode;
+                this.state.username = status.Username || status.username;
                 this.render(container, badge);
             } catch (error) {
                 container.innerHTML = '<div class="alert alert-danger py-2 mb-0">' +

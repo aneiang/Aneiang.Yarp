@@ -180,7 +180,7 @@ Run("ClientIpResolver ignores spoofed forwarding headers", () =>
 await RunAsync("Dashboard API key is header-only", async () =>
 {
     var options = Options.Create(new DashboardOptions { Auth = new DashboardAuthOptions { AuthMode = DashboardAuthMode.ApiKey, ApiKey = "secret", ApiKeyHeaderName = "X-Api-Key" } });
-    var service = new DashboardAuthorizationService(options, new DashboardTokenRevocationStore(), NullLogger<DashboardAuthorizationService>.Instance);
+    var service = new DashboardAuthorizationService(options, new DashboardTokenRevocationStore(), new DashboardCredentialStore(NullLogger<DashboardCredentialStore>.Instance), NullLogger<DashboardAuthorizationService>.Instance);
     var queryContext = new DefaultHttpContext();
     queryContext.Request.QueryString = new QueryString("?api-key=secret");
     False(await service.IsAuthorizedAsync(queryContext));
@@ -193,7 +193,7 @@ await RunAsync("JWT query token is restricted to dashboard hubs", async () =>
 {
     const string secret = "regression-test-secret-that-is-long-enough";
     var token = DashboardJwtHelper.GenerateToken("tester", secret);
-    var service = new DashboardAuthorizationService(Options.Create(new DashboardOptions { Auth = new DashboardAuthOptions { AuthMode = DashboardAuthMode.CustomJwt, JwtSecret = secret } }), new DashboardTokenRevocationStore(), NullLogger<DashboardAuthorizationService>.Instance);
+    var service = new DashboardAuthorizationService(Options.Create(new DashboardOptions { Auth = new DashboardAuthOptions { AuthMode = DashboardAuthMode.CustomJwt, JwtSecret = secret } }), new DashboardTokenRevocationStore(), new DashboardCredentialStore(NullLogger<DashboardCredentialStore>.Instance), NullLogger<DashboardAuthorizationService>.Instance);
     var apiContext = new DefaultHttpContext();
     apiContext.Request.Path = "/apigateway/api/routes";
     apiContext.Request.QueryString = new QueryString($"?access_token={token}");

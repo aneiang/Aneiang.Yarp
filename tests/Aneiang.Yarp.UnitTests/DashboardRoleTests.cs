@@ -355,7 +355,9 @@ public class DashboardRoleTests
     private static DashboardPrincipal Resolve(DashboardOptions options, string? token = null, DashboardTokenRevocationStore? revoked = null)
     {
         var service = new DashboardAuthorizationService(
-            Options.Create(options), revoked ?? new DashboardTokenRevocationStore(), NullLogger<DashboardAuthorizationService>.Instance);
+            Options.Create(options), revoked ?? new DashboardTokenRevocationStore(),
+            new DashboardCredentialStore(NullLogger<DashboardCredentialStore>.Instance),
+            NullLogger<DashboardAuthorizationService>.Instance);
 
         var context = new DefaultHttpContext();
         if (token is not null)
