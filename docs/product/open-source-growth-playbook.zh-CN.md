@@ -204,11 +204,13 @@
 
 官网是纯静态站，更新内容原本要手改多个 HTML/JS。现已新增**本地管理后台**（不部署到公网）：
 
-- 启动：`node tools/cms.js`，浏览器打开 `http://127.0.0.1:8787`（仅绑定本机，无登录）。
+- 启动：`node tools/cms.js`，浏览器打开 `http://127.0.0.1:8787`（仅绑定本机）。
+- 鉴权：首次启动生成随机密码并打印在终端；scrypt 加盐哈希存 `content/.cms-auth.json`（已 `.gitignore`），首次登录强制改密；HMAC 签名 HttpOnly Cookie（12h）、失败 5 次锁定 60s、POST 校验 Origin、支持退出与改密。`CMS_PASSWORD=...` 可指定初始密码，`node tools/cms.js --reset-password` 轮换。
+- 界面：深色侧边导航 + 顶栏 + 卡片化表单/表格，独立登录页，修改密码弹窗；8 个页签覆盖发布总览、首页、文章、案例、路线图、插件、文档 Markdown、试用线索。
 - 数据：`content/site.json` 管文章/案例/路线图/插件/首页文案与数字；`content/leads.json` 管试用线索（含个人信息，已 `.gitignore`）。
 - 能力：表单编辑后自动重建 4 个承接页 + 首页数字/文案 + `js/site-overrides.js`；文档页可直接改中英 Markdown 并重建 40 篇静态页；试用线索可从 GitHub `[Early Adopter]` Issue 同步或手工补录。
 - 发布边界：后台只改文件并重建静态页，不自动上线；提交 Git（仅本地）后仍由维护者在 1Panel 拉取/上传。
 
 ---
 
-*版本：v0.4 · 2026-12-01 · 配套 `business-plan.zh-CN.md` §6。*
+*版本：v0.5 · 2026-12-01 · 配套 `business-plan.zh-CN.md` §6。*
