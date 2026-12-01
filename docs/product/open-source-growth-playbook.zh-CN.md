@@ -204,8 +204,9 @@
 
 官网是纯静态站，更新内容原本要手改多个 HTML/JS。现已新增**在线内容后台**，部署在服务器上，打开网址即可改线上官网，**保存即生效**（无需 push / 重新拉取）。部署步骤见官网仓库 `docs/DEPLOY.md`。
 
-- 架构：后台只绑 `127.0.0.1:8787`，1Panel 用独立 HTTPS 子域名（如 `cms.yarp.aneiang.com`）反代；官网 `python tools/serve.py 8088` 与后台共用同一目录，后台保存后静态页立即重建，访客刷新即可看到。
-- 鉴权：首次启动生成随机密码并打印在服务日志；scrypt 加盐哈希存 `content/.cms-auth.json`（已 `.gitignore`），首次登录强制改密；HMAC 签名 HttpOnly + Secure + SameSite=Strict Cookie（12h）、失败 5 次锁定 60s（按 `X-Forwarded-For` 区分 IP）、POST 校验 Origin（白名单 `CMS_PUBLIC_ORIGIN`）、支持退出与改密。`CMS_PASSWORD=...` 可指定初始密码，`node tools/cms.js --reset-password` 轮换。
+- 架构：后台**不需要域名**，用服务器公网 IP + 端口直接访问（`http://服务器IP:8787`）。启动需显式 `CMS_HOST=0.0.0.0 CMS_PUBLIC_ORIGIN=http://服务器IP:8787 node tools/cms.js`（默认只绑 `127.0.0.1`，不加 `CMS_HOST` 公网访问不到）；1Panel 防火墙放行该端口。官网 `python tools/serve.py 8088` 与后台共用同一目录，后台保存后静态页立即重建，访客刷新即可看到。
+- 鉴权：首次启动生成随机密码并打印在服务日志；scrypt 加盐哈希存 `content/.cms-auth.json`（已 `.gitignore`），首次登录强制改密；HMAC 签名 HttpOnly + SameSite=Strict Cookie（12h，HTTPS 时自动加 `Secure`）、失败 5 次锁定 60s（按 `X-Forwarded-For` 区分 IP）、POST 校验 Origin（白名单 `CMS_PUBLIC_ORIGIN`）、支持退出与改密。`CMS_PASSWORD=...` 可指定初始密码，`node tools/cms.js --reset-password` 轮换。
+- 安全提醒：IP + HTTP 直连是明文传输，建议防火墙把 8787 的来源限制到固定 IP，并换用高位端口；若要加密则改回域名 + HTTPS 反代。
 - 界面：深色侧边导航 + 顶栏 + 卡片化表单/表格，独立登录页，修改密码弹窗；8 个页签覆盖发布总览、首页、文章、案例、路线图、插件、文档 Markdown、试用线索。线上模式自动隐藏"待提交"等本地概念，改为"保存即生效"提示。
 - 数据：`content/site.json` 管文章/案例/路线图/插件/首页文案与数字；`content/leads.json` 管试用线索（含个人信息，已 `.gitignore`）。
 - 能力：表单编辑后自动重建 4 个承接页 + 首页数字/文案 + `js/site-overrides.js`；文档页可直接改中英 Markdown 并重建 40 篇静态页；试用线索可从 GitHub `[Early Adopter]` Issue 同步或手工补录。
@@ -225,7 +226,7 @@ python tools/serve.py 8088      # 端口可选，默认 8088；固定绑定 0.0.
 - 公开内容与原生 http.server 一致（`docs/pages/*.md` 仍可访问，文档站 hash 路由依赖它们）。
 - 拦截：`tools/`、`content/`、`/.git/`、临时目录、`.zip/.py/.log`、`.gitignore`、`sitemap-urls.txt` 一律 404；禁用目录浏览；防路径穿越。
 - 已实测：10 个公开 URL 全 200，10 个敏感路径全 404，目录浏览与编码穿越均被拦截。
-- 本地后台 `node tools/cms.js`（127.0.0.1:8787）与线上发布互不冲突，可同时运行；线上部署见 §9.4 与官网仓库 `docs/DEPLOY.md`。
+- 线上后台绑定 `0.0.0.0:8787` 与官网 8088 是两个独立端口，互不冲突；IP + 端口直连的部署与安全说明见 §9.4 与官网仓库 `docs/DEPLOY.md`。
 
 ---
 
