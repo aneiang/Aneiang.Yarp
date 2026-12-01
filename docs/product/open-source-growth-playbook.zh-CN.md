@@ -211,6 +211,22 @@
 - 能力：表单编辑后自动重建 4 个承接页 + 首页数字/文案 + `js/site-overrides.js`；文档页可直接改中英 Markdown 并重建 40 篇静态页；试用线索可从 GitHub `[Early Adopter]` Issue 同步或手工补录。
 - 发布边界：后台只改文件并重建静态页，不自动上线；提交 Git（仅本地）后仍由维护者在 1Panel 拉取/上传。
 
+### 9.5 官网发布命令（2026-12-01 新增）
+
+线上用 `python -m http.server 8088 --bind 0.0.0.0` 提供服务。**不要用原生命令直接对仓库根目录发布**——那会把 `tools/cms.js`、`content/.cms-auth.json`（密码哈希）、`content/leads.json`（试用线索个人信息）暴露到公网。
+
+改用仓库内的 `tools/serve.py`（零依赖，Python 3.7+）：
+
+```bash
+cd /path/to/Aneiang.Yarp.WebSite
+python tools/serve.py 8088      # 端口可选，默认 8088；固定绑定 0.0.0.0
+```
+
+- 公开内容与原生 http.server 一致（`docs/pages/*.md` 仍可访问，文档站 hash 路由依赖它们）。
+- 拦截：`tools/`、`content/`、`/.git/`、临时目录、`.zip/.py/.log`、`.gitignore`、`sitemap-urls.txt` 一律 404；禁用目录浏览；防路径穿越。
+- 已实测：10 个公开 URL 全 200，10 个敏感路径全 404，目录浏览与编码穿越均被拦截。
+- 本地后台 `node tools/cms.js`（127.0.0.1:8787）与线上发布互不冲突，可同时运行。
+
 ---
 
-*版本：v0.5 · 2026-12-01 · 配套 `business-plan.zh-CN.md` §6。*
+*版本：v0.6 · 2026-12-01 · 配套 `business-plan.zh-CN.md` §6。*
