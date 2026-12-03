@@ -13,6 +13,7 @@ using Aneiang.Yarp.Dashboard.Modules.Dashboard.Controllers;
 using Aneiang.Yarp.Dashboard.Modules.Dashboard.Services;
 using Aneiang.Yarp.Dashboard.Modules.Environments;
 using Aneiang.Yarp.Dashboard.Modules.GatewayConfig.Services;
+using Aneiang.Yarp.Dashboard.Modules.Monitoring.Services;
 using Aneiang.Yarp.Infrastructure.Performance;
 using Aneiang.Yarp.Infrastructure.Resilience;
 using Aneiang.Yarp.Infrastructure.State;
@@ -56,6 +57,7 @@ public static partial class DashboardServiceCollectionExtensions
         services.AddSingleton<IDashboardClusterQueryService, DashboardClusterQueryService>();
         services.AddSingleton<IDashboardRouteQueryService, DashboardRouteQueryService>();
         services.AddSingleton<IDashboardLogQueryService, DashboardLogQueryService>();
+        services.AddSingleton<MonitoringService>();
 
         return services;
     }

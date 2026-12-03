@@ -69,6 +69,7 @@ public sealed class SqliteProxyLogRepository : IProxyLogRepository
         DateTime? endTime = null,
         string? keyword = null,
         string? eventType = null,
+        string? upstreamPath = null,
         CancellationToken ct = default
     )
     {
@@ -85,6 +86,7 @@ public sealed class SqliteProxyLogRepository : IProxyLogRepository
             endTime,
             keyword,
             eventType,
+            upstreamPath,
             ct
         );
     }
@@ -172,5 +174,40 @@ public sealed class SqliteProxyLogRepository : IProxyLogRepository
     {
         await _writer.EnsureInitializedAsync(ct);
         return await _aggregator.GetRecent5xxCountAsync(minutes, ct);
+    }
+
+    public async Task<List<ProxyLogEndpointStat>> GetEndpointStatsAsync(
+        DateTime startTime,
+        string? clusterId = null,
+        CancellationToken ct = default
+    )
+    {
+        await _writer.EnsureInitializedAsync(ct);
+        return await _aggregator.GetEndpointStatsAsync(startTime, clusterId, ct);
+    }
+
+    public async Task<List<ProxyLogStatusBucket>> GetStatusBucketsAsync(
+        DateTime startTime,
+        int bucketMinutes,
+        string? clusterId = null,
+        CancellationToken ct = default
+    )
+    {
+        await _writer.EnsureInitializedAsync(ct);
+        return await _aggregator.GetStatusBucketsAsync(startTime, bucketMinutes, clusterId, ct);
+    }
+
+    public async Task<List<ProxyLogSlowEndpointBucket>> GetSlowEndpointBucketsAsync(
+        DateTime startTime,
+        int bucketMinutes,
+        double thresholdMs,
+        string? clusterId = null,
+        CancellationToken ct = default
+    )
+    {
+        await _writer.EnsureInitializedAsync(ct);
+        return await _aggregator.GetSlowEndpointBucketsAsync(
+            startTime, bucketMinutes, thresholdMs, clusterId, ct
+        );
     }
 }

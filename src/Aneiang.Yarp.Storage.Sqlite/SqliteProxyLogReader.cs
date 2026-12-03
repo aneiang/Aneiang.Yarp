@@ -56,6 +56,7 @@ internal sealed class SqliteProxyLogReader
         DateTime? endTime,
         string? keyword,
         string? eventType,
+        string? upstreamPath,
         CancellationToken ct
     )
     {
@@ -71,7 +72,8 @@ internal sealed class SqliteProxyLogReader
             startTime,
             endTime,
             keyword,
-            eventType
+            eventType,
+            upstreamPath
         );
 
         await using var countCmd = conn.CreateCommand();
@@ -86,7 +88,8 @@ internal sealed class SqliteProxyLogReader
             startTime,
             endTime,
             keyword,
-            eventType
+            eventType,
+            upstreamPath
         );
         var totalCount = Convert.ToInt32(await countCmd.ExecuteScalarAsync(ct));
 
@@ -106,7 +109,8 @@ internal sealed class SqliteProxyLogReader
             startTime,
             endTime,
             keyword,
-            eventType
+            eventType,
+            upstreamPath
         );
 
         var items = new List<ProxyLogMetaEntity>(pageSize);
@@ -187,7 +191,8 @@ internal sealed class SqliteProxyLogReader
         DateTime? startTime,
         DateTime? endTime,
         string? keyword,
-        string? eventType
+        string? eventType,
+        string? upstreamPath
     )
     {
         var conditions = new List<string> { "1=1" };
@@ -217,6 +222,8 @@ internal sealed class SqliteProxyLogReader
         }
         if (eventType != null && HasColumn("EventType"))
             conditions.Add("EventType = @evt");
+        if (upstreamPath != null && HasColumn("UpstreamPath"))
+            conditions.Add("(UpstreamPath = @up OR UpstreamPath LIKE @upq)");
         return string.Join(" AND ", conditions);
     }
 
@@ -230,7 +237,8 @@ internal sealed class SqliteProxyLogReader
         DateTime? startTime,
         DateTime? endTime,
         string? keyword,
-        string? eventType
+        string? eventType,
+        string? upstreamPath
     )
     {
         var parameters = command.Parameters;
@@ -258,5 +266,11 @@ internal sealed class SqliteProxyLogReader
         }
         if (eventType != null && HasColumn("EventType"))
             parameters.AddWithValue("@evt", eventType);
+        // Stored paths include the query string; match either bare path or path + '?'.
+        if (upstreamPath != null && HasColumn("UpstreamPath"))
+        {
+            parameters.AddWithValue("@up", upstreamPath);
+            parameters.AddWithValue("@upq", upstreamPath + "?%");
+        }
     }
 }

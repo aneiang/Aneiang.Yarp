@@ -54,6 +54,32 @@
             this.setupEvents();
 
             this.initialized = true;
+            await this.applyUrlFilters();
+        },
+
+        // Deep links from the service monitor pre-fill the history filters and switch tabs.
+        applyUrlFilters: async function() {
+            if (typeof window.location === 'undefined') return;
+            var params = new URLSearchParams(window.location.search);
+            var keys = ['clusterId', 'routeId', 'upstreamPath', 'startTime', 'endTime',
+                        'statusCodeMin', 'statusCodeMax'];
+            var hasFilter = keys.some(function(k) { return params.has(k); });
+            if (!hasFilter) return;
+
+            var self = this;
+            var setValue = function(id, value) {
+                var el = window.DashboardDOM.safe('#' + id);
+                if (el && value != null) el.value = value;
+            };
+            setValue('history-cluster-id', params.get('clusterId'));
+            setValue('history-route-id', params.get('routeId'));
+            setValue('history-upstream-path', params.get('upstreamPath'));
+            setValue('history-start-time', params.get('startTime'));
+            setValue('history-end-time', params.get('endTime'));
+            setValue('history-status-min', params.get('statusCodeMin'));
+            setValue('history-status-max', params.get('statusCodeMax'));
+
+            await self.switchTab('history');
         },
 
         destroy: function() {
@@ -169,6 +195,7 @@
             const keywordEl = window.DashboardDOM.safe('#history-keyword-input');
             const routeIdEl = window.DashboardDOM.safe('#history-route-id');
             const clusterIdEl = window.DashboardDOM.safe('#history-cluster-id');
+            const upstreamPathEl = window.DashboardDOM.safe('#history-upstream-path');
             const statusMinEl = window.DashboardDOM.safe('#history-status-min');
             const statusMaxEl = window.DashboardDOM.safe('#history-status-max');
 
@@ -200,6 +227,8 @@
             if (routeId) params.routeId = routeId;
             const clusterId = clusterIdEl?.value?.trim();
             if (clusterId) params.clusterId = clusterId;
+            const upstreamPath = upstreamPathEl?.value?.trim();
+            if (upstreamPath) params.upstreamPath = upstreamPath;
 
             // StatusCode range
             const statusMin = parseInt(statusMinEl?.value);

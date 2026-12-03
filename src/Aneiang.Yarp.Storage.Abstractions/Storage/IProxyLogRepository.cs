@@ -47,6 +47,7 @@ public interface IProxyLogRepository
         DateTime? endTime = null,
         string? keyword = null,
         string? eventType = null,
+        string? upstreamPath = null,
         CancellationToken ct = default
     );
 
@@ -91,6 +92,40 @@ public interface IProxyLogRepository
     /// Get alert summary: count of 5xx errors in the last N minutes.
     /// </summary>
     Task<int> GetRecent5xxCountAsync(int minutes, CancellationToken ct = default);
+
+    /// <summary>
+    /// Aggregate endpoint statistics grouped by (method, upstream path, route, cluster).
+    /// Percentiles are computed per group in SQL so the caller does not need to buffer logs.
+    /// </summary>
+    Task<List<ProxyLogEndpointStat>> GetEndpointStatsAsync(
+        DateTime startTime,
+        string? clusterId = null,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Aggregate request and 502 counts into fixed-width time buckets for one cluster.
+    /// Used by service availability timeline charts.
+    /// </summary>
+    Task<List<ProxyLogStatusBucket>> GetStatusBucketsAsync(
+        DateTime startTime,
+        int bucketMinutes,
+        string? clusterId = null,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Aggregate slow-request counts per endpoint and time bucket.
+    /// A request is slow when ElapsedMs reaches the threshold.
+    /// Used to tell persistent slowness from occasional spikes.
+    /// </summary>
+    Task<List<ProxyLogSlowEndpointBucket>> GetSlowEndpointBucketsAsync(
+        DateTime startTime,
+        int bucketMinutes,
+        double thresholdMs,
+        string? clusterId = null,
+        CancellationToken ct = default
+    );
 }
 
 /// <summary>
@@ -126,4 +161,48 @@ public class ProxyLogRouteIssue
     public string? RouteId { get; set; }
     public int TotalCount { get; set; }
     public int ErrorCount { get; set; }
+}
+
+/// <summary>
+/// Aggregated statistics for one endpoint (method + normalized path within a route/cluster).
+/// </summary>
+public class ProxyLogEndpointStat
+{
+    public string? Method { get; set; }
+    public string? UpstreamPath { get; set; }
+    public string? RouteId { get; set; }
+    public string? ClusterId { get; set; }
+    public int TotalCount { get; set; }
+    public int ErrorCount { get; set; }
+    public int GatewayErrorCount { get; set; }
+    public double AvgLatencyMs { get; set; }
+    public double P50LatencyMs { get; set; }
+    public double P95LatencyMs { get; set; }
+    public double P99LatencyMs { get; set; }
+}
+
+/// <summary>
+/// One time bucket of request / 502 counts for a cluster.
+/// </summary>
+public class ProxyLogStatusBucket
+{
+    public DateTime TimeBucket { get; set; }
+    public string? ClusterId { get; set; }
+    public int RequestCount { get; set; }
+    public int ErrorCount { get; set; }
+    public int GatewayErrorCount { get; set; }
+}
+
+/// <summary>
+/// Slow-request count for one endpoint within one fixed-width time bucket.
+/// </summary>
+public class ProxyLogSlowEndpointBucket
+{
+    public string? Method { get; set; }
+    public string? UpstreamPath { get; set; }
+    public string? RouteId { get; set; }
+    public string? ClusterId { get; set; }
+    public DateTime TimeBucket { get; set; }
+    public int RequestCount { get; set; }
+    public int SlowCount { get; set; }
 }

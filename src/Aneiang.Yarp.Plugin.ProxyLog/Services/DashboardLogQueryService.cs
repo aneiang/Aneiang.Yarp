@@ -86,6 +86,7 @@ public sealed class DashboardLogQueryService : IDashboardLogQueryService
             request.EndTime,
             request.Keyword,
             request.EventType,
+            request.UpstreamPath,
             ct
         );
 

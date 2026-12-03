@@ -196,6 +196,20 @@ public class DashboardPagesController : Controller
         return View();
     }
 
+    [HttpGet("endpoint-monitor")]
+    public IActionResult EndpointMonitor()
+    {
+        SetCommonViewBag("endpoint-monitor");
+        return View();
+    }
+
+    [HttpGet("service-monitor")]
+    public IActionResult ServiceMonitor()
+    {
+        SetCommonViewBag("service-monitor");
+        return View();
+    }
+
     #endregion
 
     #region DB Download

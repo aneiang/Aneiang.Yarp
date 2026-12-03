@@ -1,0 +1,172 @@
+@{
+    var isEn = (ViewBag.Locale as string) == "en-US";
+    ViewData["Title"] = isEn ? "Endpoint Monitor" : "接口监控";
+    Layout = "~/Views/Shared/_DashboardLayout.cshtml";
+}
+
+<link href="/_content/Aneiang.Yarp.Dashboard/styles/monitoring.css" rel="stylesheet" />
+
+<div class="container-fluid mon-page">
+    <div class="mon-toolbar">
+        <div class="mon-toolbar-note">
+            <i class="bi bi-info-circle"></i>
+            <span>
+                @(isEn
+                    ? "Concrete request paths, grouped by route template. Query strings are excluded."
+                    : "按实际请求地址统计，路径参数已归并；查询参数不计入接口。")
+            </span>
+        </div>
+        <div class="mon-toolbar-actions">
+            <select id="monitor-window" class="mon-control" aria-label="@(isEn ? "Time window" : "统计范围")">
+                <option value="15">@(isEn ? "Last 15 min" : "近 15 分钟")</option>
+                <option value="60" selected>@(isEn ? "Last 1 hour" : "近 1 小时")</option>
+                <option value="360">@(isEn ? "Last 6 hours" : "近 6 小时")</option>
+                <option value="1440">@(isEn ? "Last 24 hours" : "近 24 小时")</option>
+            </select>
+            <button class="mon-icon-btn" id="monitor-refresh" title="@(isEn ? "Refresh" : "刷新")" aria-label="@(isEn ? "Refresh" : "刷新")">
+                <i class="bi bi-arrow-clockwise"></i>
+            </button>
+        </div>
+    </div>
+
+    <div class="mon-kpis">
+        <div class="mon-kpi mon-kpi--warning">
+            <div class="mon-kpi-icon"><i class="bi bi-hourglass-split"></i></div>
+            <div class="mon-kpi-body">
+                <div class="mon-kpi-value" id="kpi-slow-count">—</div>
+                <div class="mon-kpi-label">@(isEn ? "Slow endpoints" : "慢接口数")</div>
+                <div class="mon-kpi-note">@(isEn ? "Reaching the latency threshold" : "达到耗时阈值")</div>
+            </div>
+        </div>
+        <div class="mon-kpi mon-kpi--danger">
+            <div class="mon-kpi-icon"><i class="bi bi-exclamation-octagon"></i></div>
+            <div class="mon-kpi-body">
+                <div class="mon-kpi-value" id="kpi-error-count">—</div>
+                <div class="mon-kpi-label">@(isEn ? "Error endpoints" : "错误接口数")</div>
+                <div class="mon-kpi-note">@(isEn ? "With at least one error" : "出现过错误响应")</div>
+            </div>
+        </div>
+        <div class="mon-kpi mon-kpi--info">
+            <div class="mon-kpi-icon"><i class="bi bi-pin-angle"></i></div>
+            <div class="mon-kpi-body">
+                <div class="mon-kpi-value" id="kpi-persistent-count">—</div>
+                <div class="mon-kpi-label">@(isEn ? "Persistent slow" : "长期慢接口")</div>
+                <div class="mon-kpi-note">@(isEn ? "Slow in most time buckets" : "多数时间桶都出现慢请求")</div>
+            </div>
+        </div>
+        <div class="mon-kpi mon-kpi--success">
+            <div class="mon-kpi-icon"><i class="bi bi-broadcast-pin"></i></div>
+            <div class="mon-kpi-body">
+                <div class="mon-kpi-value" id="kpi-gateway-errors">—</div>
+                <div class="mon-kpi-label">@(isEn ? "Gateway errors" : "网关错误总数")</div>
+                <div class="mon-kpi-note">@(isEn ? "502 responses in this window" : "本时间范围内的 502 响应")</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="mon-grid">
+        <section class="mon-panel">
+            <div class="mon-panel-head">
+                <div class="mon-panel-title">
+                    <span class="mon-panel-icon"><i class="bi bi-hourglass-split"></i></span>
+                    @(isEn ? "Slow endpoints" : "慢接口")
+                </div>
+                <span class="mon-badge mon-badge--warning" id="slow-threshold-label">—</span>
+            </div>
+            <div class="mon-scroll">
+                <table class="mon-table">
+                    <thead>
+                        <tr>
+                            <th>@(isEn ? "Endpoint" : "接口")</th>
+                            <th>@(isEn ? "Service" : "服务")</th>
+                            <th class="mon-num">@(isEn ? "Slow calls" : "慢请求数")</th>
+                            <th class="mon-num">@(isEn ? "Slow %" : "慢请求占比")</th>
+                            <th>@(isEn ? "Pattern" : "慢的规律")</th>
+                            <th class="mon-num">@(isEn ? "Calls" : "调用次数")</th>
+                        </tr>
+                    </thead>
+                    <tbody id="slow-endpoint-body">
+                        <tr><td colspan="6" class="mon-empty">@(isEn ? "Loading..." : "加载中...")</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="mon-pager" id="slow-pager"></div>
+        </section>
+
+        <section class="mon-panel">
+            <div class="mon-panel-head">
+                <div class="mon-panel-title">
+                    <span class="mon-panel-icon mon-panel-icon--danger"><i class="bi bi-exclamation-triangle"></i></span>
+                    @(isEn ? "Error endpoints" : "错误接口")
+                </div>
+                <span class="mon-panel-note">@(isEn ? "Sorted by error count" : "按错误次数排序")</span>
+            </div>
+            <div class="mon-scroll">
+                <table class="mon-table">
+                    <thead>
+                        <tr>
+                            <th>@(isEn ? "Endpoint" : "接口")</th>
+                            <th>@(isEn ? "Service" : "服务")</th>
+                            <th class="mon-num">@(isEn ? "Errors" : "错误数")</th>
+                            <th class="mon-num">502</th>
+                            <th class="mon-num">@(isEn ? "Calls" : "调用次数")</th>
+                        </tr>
+                    </thead>
+                    <tbody id="error-endpoint-body">
+                        <tr><td colspan="5" class="mon-empty">@(isEn ? "Loading..." : "加载中...")</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="mon-pager" id="error-pager"></div>
+        </section>
+    </div>
+
+    <div class="mon-hint" id="monitor-hint" style="display:none;">
+        <i class="bi bi-inbox me-2"></i>
+        @(isEn
+            ? "No data yet. Enable proxy log persistence and send a few requests first."
+            : "暂无数据。开启代理日志持久化并访问几次后即可看到统计。")
+    </div>
+
+    <details class="mon-settings">
+        <summary><i class="bi bi-sliders2"></i>@(isEn ? "Thresholds" : "判定阈值")</summary>
+        <div class="mon-settings-body">
+            <div class="mon-field">
+                <label for="setting-slow-ms">@(isEn ? "Slow request threshold (ms)" : "慢请求判定阈值（毫秒）")</label>
+                <input type="number" class="form-control" id="setting-slow-ms" min="100" max="600000">
+            </div>
+            <div class="mon-field">
+                <label for="setting-window-min">@(isEn ? "Service offline window (min)" : "服务离线判定窗口（分钟）")</label>
+                <input type="number" class="form-control" id="setting-window-min" min="1" max="1440">
+            </div>
+            <div class="mon-field">
+                <label for="setting-502-threshold">@(isEn ? "Gateway error count threshold" : "网关错误次数阈值")</label>
+                <input type="number" class="form-control" id="setting-502-threshold" min="1" max="10000">
+            </div>
+            <div class="mon-field">
+                <label for="setting-bucket-min">@(isEn ? "Timeline bucket (min)" : "时间桶粒度（分钟）")</label>
+                <input type="number" class="form-control" id="setting-bucket-min" min="1" max="60">
+            </div>
+            <div class="mon-field">
+                <button class="mon-save" id="setting-save">@(isEn ? "Save" : "保存设置")</button>
+            </div>
+        </div>
+    </details>
+</div>
+
+@section Scripts {
+<script src="/_content/Aneiang.Yarp.Dashboard/js/modules/dashboard-endpoint-monitor.js"></script>
+@await Html.PartialAsync("_DashboardPageInit")
+<script>
+    (function () {
+        function boot() {
+            if (!window.EndpointMonitorModule) return;
+            EndpointMonitorModule.init();
+            document.dispatchEvent(new CustomEvent('dashboard:ready'));
+        }
+        if (window.DashboardApi) DashboardApi.init();
+        if (window.DashboardI18n) DashboardI18n.init();
+        boot();
+    })();
+</script>
+}

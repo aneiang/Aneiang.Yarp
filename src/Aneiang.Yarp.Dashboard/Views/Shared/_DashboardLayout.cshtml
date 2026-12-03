@@ -5108,7 +5108,9 @@
                 ["menu.logs"] = isEn ? "Real-time Logs" : "实时日志",
                 ["menu.traffic"] = isEn ? "Traffic Monitor" : "流量监控",
                 ["menu.clusterMetrics"] = isEn ? "Cluster Metrics" : "集群指标",
-                ["menu.tracing"] = isEn ? "Distributed Tracing" : "链路追踪"
+                ["menu.tracing"] = isEn ? "Distributed Tracing" : "链路追踪",
+                ["menu.endpointMonitor"] = isEn ? "Endpoint Monitor" : "接口监控",
+                ["menu.serviceMonitor"] = isEn ? "Service Monitor" : "服务监控"
             };
 
             // Menu helper types
@@ -5150,6 +5152,8 @@
                     new[]
                     {
                         ("traffic", isEn ? "Traffic Monitor" : "流量监控", "menu.traffic", "bi-graph-up-arrow", $"/{prefix}/traffic", "", Array.Empty<object>()),
+                        ("endpoint-monitor", isEn ? "Endpoint Monitor" : "接口监控", "menu.endpointMonitor", "bi-speedometer2", $"/{prefix}/endpoint-monitor", "", Array.Empty<object>()),
+                        ("service-monitor", isEn ? "Service Monitor" : "服务监控", "menu.serviceMonitor", "bi-activity", $"/{prefix}/service-monitor", "", Array.Empty<object>()),
                         ("cluster-metrics", isEn ? "Cluster Metrics" : "集群指标", "menu.clusterMetrics", "bi-diagram-3-fill", $"/{prefix}/cluster-metrics", "", Array.Empty<object>()),
                         ("tracing", isEn ? "Distributed Tracing" : "链路追踪", "menu.tracing", "bi-bezier2", $"/{prefix}/tracing", "", Array.Empty<object>()),
                         ("circuits", isEn ? "Circuit Breaker" : "熔断状态", "menu.circuits", "bi-lightning-charge", $"/{prefix}/circuits", "", Array.Empty<object>()),
@@ -5351,6 +5355,8 @@
                 {"traffic", pgIsEn ? "Traffic Monitor" : "流量监控"},
                 {"cluster-metrics", pgIsEn ? "Cluster Metrics" : "集群指标"},
                 {"tracing", pgIsEn ? "Distributed Tracing" : "链路追踪"},
+                {"endpoint-monitor", pgIsEn ? "Endpoint Monitor" : "接口监控"},
+                {"service-monitor", pgIsEn ? "Service Monitor" : "服务监控"},
                 {"compression", pgIsEn ? "Response Compression" : "响应压缩"},
                 {"proxy-log", pgIsEn ? "Log Plugin" : "日志插件"}
             };

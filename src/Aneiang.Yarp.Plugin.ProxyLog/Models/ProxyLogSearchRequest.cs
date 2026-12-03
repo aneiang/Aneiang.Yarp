@@ -38,4 +38,7 @@ public class ProxyLogSearchRequest
 
     /// <summary>Filter by event type: ProxyRequest or ProxyResponse.</summary>
     public string? EventType { get; set; }
+
+    /// <summary>Filter by exact upstream path (query string excluded).</summary>
+    public string? UpstreamPath { get; set; }
 }

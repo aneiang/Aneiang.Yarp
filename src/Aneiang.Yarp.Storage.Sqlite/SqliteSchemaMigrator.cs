@@ -37,6 +37,7 @@ public sealed class SqliteSchemaMigrator : IHostedService
         new Migration014_PluginConfigPresets(),
         new Migration015_WebhookSettingsTable(),
         new Migration016_WebhookDeliveryRecords(),
+        new Migration017_MonitorSettingsTable(),
     ];
 
     /// <summary>

@@ -1,0 +1,115 @@
+@{
+    var isEn = (ViewBag.Locale as string) == "en-US";
+    ViewData["Title"] = isEn ? "Service Monitor" : "服务监控";
+    Layout = "~/Views/Shared/_DashboardLayout.cshtml";
+}
+
+<link href="/_content/Aneiang.Yarp.Dashboard/styles/monitoring.css" rel="stylesheet" />
+
+<div class="container-fluid mon-page">
+    <div class="mon-toolbar">
+        <div class="mon-toolbar-note">
+            <i class="bi bi-info-circle"></i>
+            <span id="service-monitor-subtitle">
+                @(isEn
+                    ? "A bucket is offline when its gateway error count reaches the threshold."
+                    : "时间桶内的网关错误次数达到阈值即判定离线；有正常响应则判定在线。")
+            </span>
+        </div>
+        <div class="mon-toolbar-actions">
+            <button class="mon-icon-btn" id="service-monitor-refresh" title="@(isEn ? "Refresh" : "刷新")" aria-label="@(isEn ? "Refresh" : "刷新")">
+                <i class="bi bi-arrow-clockwise"></i>
+            </button>
+        </div>
+    </div>
+
+    <div class="mon-kpis">
+        <div class="mon-kpi mon-kpi--info">
+            <div class="mon-kpi-icon"><i class="bi bi-hdd-stack"></i></div>
+            <div class="mon-kpi-body">
+                <div class="mon-kpi-value" id="kpi-service-total">—</div>
+                <div class="mon-kpi-label">@(isEn ? "Services" : "服务总数")</div>
+                <div class="mon-kpi-note">@(isEn ? "Configured clusters" : "已配置的集群")</div>
+            </div>
+        </div>
+        <div class="mon-kpi mon-kpi--success">
+            <div class="mon-kpi-icon"><i class="bi bi-check2-circle"></i></div>
+            <div class="mon-kpi-body">
+                <div class="mon-kpi-value" id="kpi-service-online">—</div>
+                <div class="mon-kpi-label">@(isEn ? "Online" : "在线服务")</div>
+                <div class="mon-kpi-note">@(isEn ? "Serving requests" : "当前有正常响应")</div>
+            </div>
+        </div>
+        <div class="mon-kpi mon-kpi--danger">
+            <div class="mon-kpi-icon"><i class="bi bi-exclamation-diamond"></i></div>
+            <div class="mon-kpi-body">
+                <div class="mon-kpi-value" id="kpi-service-offline">—</div>
+                <div class="mon-kpi-label">@(isEn ? "Offline" : "离线服务")</div>
+                <div class="mon-kpi-note">@(isEn ? "Reached the error threshold" : "错误次数达到阈值")</div>
+            </div>
+        </div>
+        <div class="mon-kpi mon-kpi--warning">
+            <div class="mon-kpi-icon"><i class="bi bi-clock-history"></i></div>
+            <div class="mon-kpi-body">
+                <div class="mon-kpi-value" id="kpi-service-segments">—</div>
+                <div class="mon-kpi-label">@(isEn ? "Offline periods" : "离线时段")</div>
+                <div class="mon-kpi-note">@(isEn ? "Click a segment to view logs" : "点击时段可查看日志")</div>
+            </div>
+        </div>
+    </div>
+
+    <section class="mon-panel">
+        <div class="mon-panel-head">
+            <div class="mon-panel-title">
+                <span class="mon-panel-icon"><i class="bi bi-activity"></i></span>
+                <span id="service-timeline-title">@(isEn ? "Availability" : "可用性时间线")</span>
+            </div>
+            <div class="mon-legend">
+                <span><i class="is-online"></i>@(isEn ? "Online" : "在线")</span>
+                <span><i class="is-offline"></i>@(isEn ? "Offline" : "离线")</span>
+                <span><i class="is-unknown"></i>@(isEn ? "No traffic" : "无请求")</span>
+            </div>
+        </div>
+        <div class="mon-scroll">
+            <table class="mon-table">
+                <thead>
+                    <tr>
+                        <th>@(isEn ? "Service" : "服务")</th>
+                        <th>@(isEn ? "Status" : "状态")</th>
+                        <th class="mon-num">@(isEn ? "Endpoints" : "接口数")</th>
+                        <th>@(isEn ? "Last offline" : "最近离线")</th>
+                        <th style="width:42%;">@(isEn ? "Timeline" : "可用性时间线")</th>
+                    </tr>
+                </thead>
+                <tbody id="service-monitor-body">
+                    <tr><td colspan="5" class="mon-empty">@(isEn ? "Loading..." : "加载中...")</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="mon-pager" id="service-pager"></div>
+    </section>
+
+    <div class="mon-hint" id="service-monitor-hint" style="display:none;">
+        <i class="bi bi-inbox me-2"></i>
+        @(isEn
+            ? "No data yet. Enable proxy log persistence and send a few requests first."
+            : "暂无数据。开启代理日志持久化并访问几次后即可看到统计。")
+    </div>
+</div>
+
+@section Scripts {
+<script src="/_content/Aneiang.Yarp.Dashboard/js/modules/dashboard-service-monitor.js"></script>
+@await Html.PartialAsync("_DashboardPageInit")
+<script>
+    (function () {
+        function boot() {
+            if (!window.ServiceMonitorModule) return;
+            ServiceMonitorModule.init();
+            document.dispatchEvent(new CustomEvent('dashboard:ready'));
+        }
+        if (window.DashboardApi) DashboardApi.init();
+        if (window.DashboardI18n) DashboardI18n.init();
+        boot();
+    })();
+</script>
+}

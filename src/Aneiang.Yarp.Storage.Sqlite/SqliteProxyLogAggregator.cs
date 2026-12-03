@@ -178,6 +178,211 @@ internal sealed class SqliteProxyLogAggregator
         return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct));
     }
 
+    public async Task<List<ProxyLogEndpointStat>> GetEndpointStatsAsync(
+        DateTime startTime,
+        string? clusterId,
+        CancellationToken ct
+    )
+    {
+        if (!HasColumn("StatusCode"))
+            return [];
+
+        await using var conn = _connections.CreateConnection();
+        await conn.OpenAsync(ct);
+        await using var cmd = conn.CreateCommand();
+
+        var eventFilter = HasColumn("EventType") ? "AND EventType = 'ProxyResponse'" : "";
+        var clusterFilter = clusterId != null && HasColumn("ClusterId") ? "AND ClusterId = @cluster" : "";
+
+        cmd.CommandText = $"""
+            WITH base AS (
+                SELECT
+                    COALESCE(Method, '') AS Method,
+                    CASE WHEN instr(UpstreamPath, '?') > 0
+                         THEN substr(UpstreamPath, 1, instr(UpstreamPath, '?') - 1)
+                         ELSE COALESCE(UpstreamPath, '') END AS Path,
+                    COALESCE(RouteId, '') AS RouteId,
+                    COALESCE(ClusterId, '') AS ClusterId,
+                    ElapsedMs, StatusCode
+                FROM proxy_logs_meta
+                WHERE Timestamp >= @from {eventFilter} {clusterFilter}
+            ),
+            ranked AS (
+                SELECT *,
+                    ROW_NUMBER() OVER (
+                        PARTITION BY Method, Path, RouteId, ClusterId ORDER BY ElapsedMs
+                    ) AS rn,
+                    COUNT(*) OVER (
+                        PARTITION BY Method, Path, RouteId, ClusterId
+                    ) AS cnt
+                FROM base
+            )
+            SELECT
+                Method, Path, RouteId, ClusterId,
+                COUNT(*) AS total,
+                SUM(CASE WHEN StatusCode >= 400 THEN 1 ELSE 0 END) AS errors,
+                SUM(CASE WHEN StatusCode = 502 THEN 1 ELSE 0 END) AS gw_errors,
+                AVG(CASE WHEN ElapsedMs > 0 THEN ElapsedMs ELSE NULL END) AS avg_ms,
+                MAX(CASE WHEN rn = MAX(1, CAST(cnt * 0.50 AS INTEGER)) THEN ElapsedMs ELSE 0 END) AS p50,
+                MAX(CASE WHEN rn = MAX(1, CAST(cnt * 0.95 AS INTEGER)) THEN ElapsedMs ELSE 0 END) AS p95,
+                MAX(CASE WHEN rn = MAX(1, CAST(cnt * 0.99 AS INTEGER)) THEN ElapsedMs ELSE 0 END) AS p99
+            FROM ranked
+            GROUP BY Method, Path, RouteId, ClusterId
+            ORDER BY total DESC
+            """;
+        cmd.Parameters.AddWithValue("@from", startTime.ToString("O"));
+        if (clusterFilter.Length > 0)
+            cmd.Parameters.AddWithValue("@cluster", clusterId!);
+
+        var result = new List<ProxyLogEndpointStat>();
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+        {
+            result.Add(new ProxyLogEndpointStat
+            {
+                Method = reader.GetString(0),
+                UpstreamPath = reader.GetString(1),
+                RouteId = reader.GetString(2),
+                ClusterId = reader.GetString(3),
+                TotalCount = reader.GetInt32(4),
+                ErrorCount = reader.GetInt32(5),
+                GatewayErrorCount = reader.GetInt32(6),
+                AvgLatencyMs = reader.IsDBNull(7) ? 0 : reader.GetDouble(7),
+                P50LatencyMs = reader.IsDBNull(8) ? 0 : reader.GetDouble(8),
+                P95LatencyMs = reader.IsDBNull(9) ? 0 : reader.GetDouble(9),
+                P99LatencyMs = reader.IsDBNull(10) ? 0 : reader.GetDouble(10),
+            });
+        }
+        return result;
+    }
+
+    public async Task<List<ProxyLogStatusBucket>> GetStatusBucketsAsync(
+        DateTime startTime,
+        int bucketMinutes,
+        string? clusterId,
+        CancellationToken ct
+    )
+    {
+        if (!HasColumn("StatusCode"))
+            return [];
+
+        var buckets = Math.Clamp(bucketMinutes, 1, 60);
+        await using var conn = _connections.CreateConnection();
+        await conn.OpenAsync(ct);
+        await using var cmd = conn.CreateCommand();
+
+        var eventFilter = HasColumn("EventType") ? "AND EventType = 'ProxyResponse'" : "";
+        var clusterFilter = clusterId != null && HasColumn("ClusterId") ? "AND ClusterId = @cluster" : "";
+
+        cmd.CommandText = $"""
+            SELECT
+                COALESCE(ClusterId, '') AS cluster_id,
+                strftime('%Y-%m-%dT%H:', Timestamp, 'localtime') ||
+                    printf('%02d:00', (CAST(strftime('%M', Timestamp, 'localtime') AS INTEGER) / @bucket) * @bucket) AS time_bucket,
+                COUNT(*) AS total,
+                SUM(CASE WHEN StatusCode >= 400 THEN 1 ELSE 0 END) AS errors,
+                SUM(CASE WHEN StatusCode = 502 THEN 1 ELSE 0 END) AS gw_errors
+            FROM proxy_logs_meta
+            WHERE Timestamp >= @from {eventFilter} {clusterFilter}
+            GROUP BY cluster_id, time_bucket
+            ORDER BY time_bucket
+            """;
+        cmd.Parameters.AddWithValue("@from", startTime.ToString("O"));
+        cmd.Parameters.AddWithValue("@bucket", buckets);
+        if (clusterFilter.Length > 0)
+            cmd.Parameters.AddWithValue("@cluster", clusterId!);
+
+        var result = new List<ProxyLogStatusBucket>();
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+        {
+            result.Add(new ProxyLogStatusBucket
+            {
+                ClusterId = reader.GetString(0),
+                TimeBucket = DateTime.Parse(
+                    reader.GetString(1),
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.RoundtripKind
+                ),
+                RequestCount = reader.GetInt32(2),
+                ErrorCount = reader.GetInt32(3),
+                GatewayErrorCount = reader.GetInt32(4),
+            });
+        }
+        return result;
+    }
+
+    public async Task<List<ProxyLogSlowEndpointBucket>> GetSlowEndpointBucketsAsync(
+        DateTime startTime,
+        int bucketMinutes,
+        double thresholdMs,
+        string? clusterId,
+        CancellationToken ct
+    )
+    {
+        if (!HasColumn("StatusCode") || !HasColumn("ElapsedMs"))
+            return [];
+
+        var buckets = Math.Clamp(bucketMinutes, 1, 60);
+        await using var conn = _connections.CreateConnection();
+        await conn.OpenAsync(ct);
+        await using var cmd = conn.CreateCommand();
+
+        var eventFilter = HasColumn("EventType") ? "AND EventType = 'ProxyResponse'" : "";
+        var clusterFilter = clusterId != null && HasColumn("ClusterId") ? "AND ClusterId = @cluster" : "";
+
+        cmd.CommandText = $"""
+            WITH base AS (
+                SELECT
+                    COALESCE(Method, '') AS Method,
+                    CASE WHEN instr(UpstreamPath, '?') > 0
+                         THEN substr(UpstreamPath, 1, instr(UpstreamPath, '?') - 1)
+                         ELSE COALESCE(UpstreamPath, '') END AS Path,
+                    COALESCE(RouteId, '') AS RouteId,
+                    COALESCE(ClusterId, '') AS ClusterId,
+                    ElapsedMs,
+                    strftime('%Y-%m-%dT%H:', Timestamp, 'localtime') ||
+                        printf('%02d:00', (CAST(strftime('%M', Timestamp, 'localtime') AS INTEGER) / @bucket) * @bucket) AS time_bucket
+                FROM proxy_logs_meta
+                WHERE Timestamp >= @from {eventFilter} {clusterFilter}
+                  AND ElapsedMs IS NOT NULL
+            )
+            SELECT
+                Method, Path, RouteId, ClusterId, time_bucket,
+                COUNT(*) AS total,
+                SUM(CASE WHEN ElapsedMs >= @threshold THEN 1 ELSE 0 END) AS slow
+            FROM base
+            GROUP BY Method, Path, RouteId, ClusterId, time_bucket
+            ORDER BY time_bucket
+            """;
+        cmd.Parameters.AddWithValue("@from", startTime.ToString("O"));
+        cmd.Parameters.AddWithValue("@bucket", buckets);
+        cmd.Parameters.AddWithValue("@threshold", thresholdMs);
+        if (clusterFilter.Length > 0)
+            cmd.Parameters.AddWithValue("@cluster", clusterId!);
+
+        var result = new List<ProxyLogSlowEndpointBucket>();
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+        {
+            result.Add(new ProxyLogSlowEndpointBucket
+            {
+                Method = reader.GetString(0),
+                UpstreamPath = reader.GetString(1),
+                RouteId = reader.GetString(2),
+                ClusterId = reader.GetString(3),
+                TimeBucket = DateTime.Parse(
+                    reader.GetString(4),
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.RoundtripKind
+                ),
+                RequestCount = reader.GetInt32(5),
+                SlowCount = reader.GetInt32(6),
+            });
+        }
+        return result;
+    }
+
     private static async Task<double> GetPercentileAsync(
         SqliteConnection conn,
         string fromTime,
