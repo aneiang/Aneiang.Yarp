@@ -131,7 +131,15 @@ public sealed class SqliteSchemaMigrator : IHostedService
                 {
                     await transaction.CommitAsync(CancellationToken.None);
                 }
-                catch { }
+                catch (Exception commitEx)
+                {
+                    // Commit already failed; nothing left to salvage. Log it rather than
+                    // hiding the reason the partial backfill was not persisted.
+                    _logger.LogWarning(
+                        commitEx,
+                        "SQLite backfill commit after timeout failed; no progress was persisted"
+                    );
+                }
                 _logger.LogWarning(
                     "SQLite data backfill exceeded 30s time limit; remaining rows will be backfilled on next startup"
                 );

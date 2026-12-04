@@ -65,7 +65,7 @@ public static partial class DashboardServiceCollectionExtensions
         services.AddDashboardSecurity();
         services.AddDashboardProxyLog();
         services.AddDashboardQueryServices();
-        services.AddDashboardNotificationAndPlugins();
+        services.AddDashboardBuiltinPlugins();
         services.AddDashboardRealtimeAndPerformance();
         services.AddDashboardConfigPersistence();
         services.AddDashboardAI();

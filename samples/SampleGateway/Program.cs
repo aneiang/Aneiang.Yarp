@@ -49,6 +49,9 @@ try
     // Wires up deployment options, endpoint role resolver, validators, hot-reload, etc.
     builder.Services.AddAneiangYarpDeployment();
 
+    // gRPC registry endpoint (HTTP/2) — opt-in, paired with app.MapAneiangYarpGrpc() below.
+    builder.Services.AddAneiangYarpGrpcServer();
+
     // Optional: enable gRPC endpoint auth (shares Dashboard credentials by default)
     // builder.Services.AddGatewayApiAuth();
 

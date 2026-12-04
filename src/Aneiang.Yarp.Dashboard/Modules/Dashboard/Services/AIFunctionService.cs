@@ -7,6 +7,7 @@ using Aneiang.Yarp.Models;
 using Aneiang.Yarp.Services;
 using Aneiang.Yarp.Validation;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Yarp.ReverseProxy.Configuration;
 
@@ -20,6 +21,7 @@ public class AIFunctionService
 {
     private readonly IServiceProvider _services;
     private readonly IOptions<AIOptions> _options;
+    private readonly ILogger<AIFunctionService> _logger;
 
     private static readonly HashSet<string> WriteTools = new()
     {
@@ -32,10 +34,15 @@ public class AIFunctionService
         "toggle_plugin",
     };
 
-    public AIFunctionService(IServiceProvider services, IOptions<AIOptions> options)
+    public AIFunctionService(
+        IServiceProvider services,
+        IOptions<AIOptions> options,
+        ILogger<AIFunctionService> logger
+    )
     {
         _services = services;
         _options = options;
+        _logger = logger;
     }
 
     public bool IsWriteTool(string toolName) => WriteTools.Contains(toolName);
@@ -433,7 +440,12 @@ public class AIFunctionService
                 }
             }
         }
-        catch { }
+        catch (Exception ex)
+        {
+            // Reflection over the manager is a best-effort convenience: a changed internal
+            // shape only degrades this hint, never the plugin data itself.
+            _logger.LogDebug(ex, "Could not reflect plugin manifests for the AI hint");
+        }
         return "{\"note\":\"Plugin list available on the Plugin Resources page.\"}";
     }
 

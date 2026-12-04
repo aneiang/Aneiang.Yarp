@@ -149,12 +149,9 @@ public static class AneiangYarpServiceCollectionExtensions
             .AddControllersWithViews()
             .AddApplicationPart(typeof(GatewayConfigController).Assembly);
 
-        services.AddGrpc(options =>
-        {
-            // Register gRPC auth interceptor (Phase 2: 端点鉴权)
-            options.Interceptors.Add<GrpcAuthInterceptor>();
-        });
-        services.AddSingleton<GrpcAuthInterceptor>();
+        // gRPC registry endpoint is opt-in: call AddAneiangYarpGrpcServer() + MapAneiangYarpGrpc().
+        // Keeping it out of AddAneiangYarp avoids forcing the gRPC server stack onto hosts that
+        // only use REST registration.
 
         // Remove registration API endpoints when disabled (security: no route = 404, not 401/403)
         if (!enableRegistration)
@@ -164,9 +161,6 @@ public static class AneiangYarpServiceCollectionExtensions
                 DisableRegistrationApiMvcOptionsSetup
             >();
         }
-
-        // Registration client (gateway can itself register with an upstream gateway)
-        services.AddAneiangYarpClientInternal();
 
         return services;
     }

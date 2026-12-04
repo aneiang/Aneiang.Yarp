@@ -289,8 +289,16 @@ public sealed class ExternalGatewayPluginHost : IDisposable
                 manifest.Version,
                 assemblyPath
             );
-            return new ExternalPluginRuntimeLoad(plugin, context, reference =>
-                TrackRuntimeUnload(manifest.Id, reference)
+            return new ExternalPluginRuntimeLoad(
+                plugin,
+                context,
+                reference => TrackRuntimeUnload(manifest.Id, reference),
+                ex =>
+                    _logger.LogDebug(
+                        ex,
+                        "External plugin {PluginId} failed to stop its runtime resource during unload",
+                        manifest.Id
+                    )
             );
         }
         catch (Exception ex)
@@ -864,16 +872,19 @@ public sealed class ExternalPluginRuntimeLoad : IAsyncDisposable
 {
     private AssemblyLoadContext? _context;
     private readonly Action<WeakReference> _onUnload;
+    private readonly Action<Exception>? _onDisposeError;
 
     internal ExternalPluginRuntimeLoad(
         IGatewayPlugin plugin,
         AssemblyLoadContext context,
-        Action<WeakReference> onUnload
+        Action<WeakReference> onUnload,
+        Action<Exception>? onDisposeError = null
     )
     {
         Plugin = plugin;
         _context = context;
         _onUnload = onUnload;
+        _onDisposeError = onDisposeError;
     }
 
     public IGatewayPlugin Plugin { get; }
@@ -894,7 +905,12 @@ public sealed class ExternalPluginRuntimeLoad : IAsyncDisposable
                     .GetAwaiter()
                     .GetResult();
             }
-            catch { }
+            catch (Exception ex)
+            {
+                // Unload must continue even if a plugin's own cleanup fails: the collectible
+                // ALC still has to be released. Logged through the host's logger.
+                _onDisposeError?.Invoke(ex);
+            }
         }
         if (Plugin is IDisposable disposable)
             disposable.Dispose();

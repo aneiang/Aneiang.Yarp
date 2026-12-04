@@ -27,6 +27,9 @@ builder.Services.AddAneiangYarpDashboard();
 // Deployment roles (AllInOne / Split / ProxyOnly), hot reload, health endpoints.
 builder.Services.AddAneiangYarpDeployment();
 
+// gRPC registry endpoint — opt-in, paired with app.MapAneiangYarpGrpc() below.
+builder.Services.AddAneiangYarpGrpcServer();
+
 var app = builder.Build();
 
 app.UseRouting();
