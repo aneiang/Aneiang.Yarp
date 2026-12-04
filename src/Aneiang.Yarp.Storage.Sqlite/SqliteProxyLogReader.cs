@@ -57,6 +57,7 @@ internal sealed class SqliteProxyLogReader
         string? keyword,
         string? eventType,
         string? upstreamPath,
+        string? traceId,
         CancellationToken ct
     )
     {
@@ -73,7 +74,8 @@ internal sealed class SqliteProxyLogReader
             endTime,
             keyword,
             eventType,
-            upstreamPath
+            upstreamPath,
+            traceId
         );
 
         await using var countCmd = conn.CreateCommand();
@@ -89,7 +91,8 @@ internal sealed class SqliteProxyLogReader
             endTime,
             keyword,
             eventType,
-            upstreamPath
+            upstreamPath,
+            traceId
         );
         var totalCount = Convert.ToInt32(await countCmd.ExecuteScalarAsync(ct));
 
@@ -110,7 +113,8 @@ internal sealed class SqliteProxyLogReader
             endTime,
             keyword,
             eventType,
-            upstreamPath
+            upstreamPath,
+            traceId
         );
 
         var items = new List<ProxyLogMetaEntity>(pageSize);
@@ -192,7 +196,8 @@ internal sealed class SqliteProxyLogReader
         DateTime? endTime,
         string? keyword,
         string? eventType,
-        string? upstreamPath
+        string? upstreamPath,
+        string? traceId
     )
     {
         var conditions = new List<string> { "1=1" };
@@ -224,6 +229,8 @@ internal sealed class SqliteProxyLogReader
             conditions.Add("EventType = @evt");
         if (upstreamPath != null && HasColumn("UpstreamPath"))
             conditions.Add("(UpstreamPath = @up OR UpstreamPath LIKE @upq)");
+        if (traceId != null && HasColumn("TraceId"))
+            conditions.Add("TraceId = @tid");
         return string.Join(" AND ", conditions);
     }
 
@@ -238,7 +245,8 @@ internal sealed class SqliteProxyLogReader
         DateTime? endTime,
         string? keyword,
         string? eventType,
-        string? upstreamPath
+        string? upstreamPath,
+        string? traceId
     )
     {
         var parameters = command.Parameters;
@@ -272,5 +280,7 @@ internal sealed class SqliteProxyLogReader
             parameters.AddWithValue("@up", upstreamPath);
             parameters.AddWithValue("@upq", upstreamPath + "?%");
         }
+        if (traceId != null && HasColumn("TraceId"))
+            parameters.AddWithValue("@tid", traceId);
     }
 }

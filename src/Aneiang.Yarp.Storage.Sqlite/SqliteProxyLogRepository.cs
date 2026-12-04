@@ -71,6 +71,7 @@ public sealed class SqliteProxyLogRepository : IProxyLogRepository
         string? keyword = null,
         string? eventType = null,
         string? upstreamPath = null,
+        string? traceId = null,
         CancellationToken ct = default
     )
     {
@@ -88,6 +89,7 @@ public sealed class SqliteProxyLogRepository : IProxyLogRepository
             keyword,
             eventType,
             upstreamPath,
+            traceId,
             ct
         );
     }

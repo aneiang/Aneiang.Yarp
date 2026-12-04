@@ -127,6 +127,38 @@ public class SqliteProxyLogBatchWriterTests
     }
 
     [Fact]
+    public async Task SearchAsync_FiltersByExactTraceId()
+    {
+        var (repo, path) = BuildRepository();
+        try
+        {
+            var metas = new List<ProxyLogMetaEntity>();
+            var bodies = new List<ProxyLogBodyEntity?>();
+            for (var i = 0; i < 3; i++)
+            {
+                var (meta, body) = Entry(i);
+                meta.TraceId = i == 1 ? "target-trace" : "other-" + i;
+                metas.Add(meta);
+                bodies.Add(body);
+            }
+            await repo.WriteBatchAsync(metas, bodies, CancellationToken.None);
+
+            var (items, total) = await repo.SearchAsync(
+                1, 10, traceId: "target-trace", ct: CancellationToken.None
+            );
+
+            Assert.Equal(1, total);
+            Assert.Single(items);
+            Assert.Equal("target-trace", items[0].TraceId);
+        }
+        finally
+        {
+            if (File.Exists(path))
+                File.Delete(path);
+        }
+    }
+
+    [Fact]
     public async Task WriteBatch_NullBodyEntries_AreSkipped()
     {
         var (repo, path) = BuildRepository();

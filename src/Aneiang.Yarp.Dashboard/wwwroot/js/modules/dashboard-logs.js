@@ -196,6 +196,7 @@
             const routeIdEl = window.DashboardDOM.safe('#history-route-id');
             const clusterIdEl = window.DashboardDOM.safe('#history-cluster-id');
             const upstreamPathEl = window.DashboardDOM.safe('#history-upstream-path');
+            const traceIdEl = window.DashboardDOM.safe('#history-trace-id');
             const statusMinEl = window.DashboardDOM.safe('#history-status-min');
             const statusMaxEl = window.DashboardDOM.safe('#history-status-max');
 
@@ -229,6 +230,8 @@
             if (clusterId) params.clusterId = clusterId;
             const upstreamPath = upstreamPathEl?.value?.trim();
             if (upstreamPath) params.upstreamPath = upstreamPath;
+            const traceId = traceIdEl?.value?.trim();
+            if (traceId) params.traceId = traceId;
 
             // StatusCode range
             const statusMin = parseInt(statusMinEl?.value);

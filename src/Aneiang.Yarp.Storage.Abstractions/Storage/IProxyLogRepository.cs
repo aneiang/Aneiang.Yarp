@@ -48,6 +48,7 @@ public interface IProxyLogRepository
         string? keyword = null,
         string? eventType = null,
         string? upstreamPath = null,
+        string? traceId = null,
         CancellationToken ct = default
     );
 
