@@ -126,25 +126,29 @@ public sealed class MonitoringService
         var clusters = _clusters.GetClusters();
         var endpointCounts = await GetEndpointCountsAsync(startTime, ct);
 
-        var tasks = clusters.Select(async cluster =>
+        // One query for every cluster instead of one per cluster. The aggregator already
+        // groups by cluster_id, so partitioning in memory keeps the exact same bucket values
+        // while removing N-1 round trips (N = number of configured clusters).
+        var allBuckets = await _logs.GetStatusBucketsAsync(startTime, bucketMinutes, null, ct);
+        var bucketsByCluster = allBuckets
+            .GroupBy(b => b.ClusterId ?? string.Empty, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
+
+        var tasks = clusters.Select(cluster =>
         {
             var clusterKey = string.IsNullOrEmpty(cluster.ClusterKey)
                 ? cluster.ClusterId
                 : cluster.ClusterKey;
-            var buckets = await _logs.GetStatusBucketsAsync(
-                startTime,
-                bucketMinutes,
-                clusterKey,
-                ct
-            );
+            var lookupKey = clusterKey ?? string.Empty;
+            var buckets = bucketsByCluster.GetValueOrDefault(lookupKey) ?? [];
 
             var item = new ServiceMonitorItem
             {
-                ClusterId = clusterKey,
+                ClusterId = lookupKey,
                 ClusterName = string.IsNullOrEmpty(cluster.DisplayName)
-                    ? clusterKey
+                    ? lookupKey
                     : cluster.DisplayName,
-                EndpointCount = endpointCounts.GetValueOrDefault(clusterKey, 0),
+                EndpointCount = endpointCounts.GetValueOrDefault(lookupKey, 0),
             };
 
             // The strip is a fixed-width window, so fill gaps with "no traffic" instead of
@@ -221,7 +225,7 @@ public sealed class MonitoringService
             return item;
         });
 
-        var all = (await Task.WhenAll(tasks))
+        var all = tasks
             .OrderBy(s => s.Status == "offline" ? 0 : s.Status == "online" ? 1 : 2)
             .ThenBy(s => s.ClusterName, StringComparer.Ordinal)
             .ToList();
