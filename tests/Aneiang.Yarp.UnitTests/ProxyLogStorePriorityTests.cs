@@ -9,11 +9,11 @@ namespace Aneiang.Yarp.UnitTests;
 /// </summary>
 public class ProxyLogStorePriorityTests
 {
-    private static LogEntry Entry(string level, double elapsedMs = 5) =>
+    private static LogEntry Entry(string level, double elapsedMs = 5, LogEventType eventType = LogEventType.ProxyResponse) =>
         new()
         {
             Timestamp = DateTime.UtcNow,
-            EventType = LogEventType.ProxyResponse,
+            EventType = eventType,
             Level = level,
             Method = "GET",
             UpstreamPath = "/api",
@@ -53,6 +53,21 @@ public class ProxyLogStorePriorityTests
 
         Assert.True(store.PersistenceReader.TryRead(out _));
         Assert.False(store.PriorityReader.TryRead(out _));
+    }
+
+    [Fact]
+    public void Add_ProxyRequest_StaysInMemoryOnly()
+    {
+        // Only ProxyResponse is persisted. ProxyRequest remains in the ring buffer for the
+        // live panel, halving channel traffic and SQLite rows without losing history detail
+        // (the response entry now carries the request-side fields too).
+        var store = new ProxyLogStore();
+
+        store.Add(Entry("Information", eventType: LogEventType.ProxyRequest));
+
+        Assert.False(store.PersistenceReader.TryRead(out _));
+        Assert.False(store.PriorityReader.TryRead(out _));
+        Assert.Equal(1, store.GetRecent(10).BufferSize);
     }
 
     [Fact]

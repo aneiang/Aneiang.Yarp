@@ -146,9 +146,15 @@ public sealed class ProxyLogStore : IProxyLogStore
         if (Volatile.Read(ref _head) > _bufferLength)
             Interlocked.Increment(ref _evictedCount);
 
+        // ProxyRequest entries are the lightweight half of each request/response pair:
+        // they stay in the in-memory ring buffer for the live panel, but are not persisted.
+        // The paired ProxyResponse entry carries the same trace, method, path and body, so
+        // writing both halves doubled channel traffic and SQLite rows for no extra data.
+        var persistable = entry.EventType == LogEventType.ProxyResponse;
+
         // Write to persistence Channel only when persistence is enabled.
-        var persistenceEnabled = _runtimeSettings?.Current.PersistenceEnabled
-            ?? _initialPersistenceEnabled;
+        var persistenceEnabled = persistable
+            && (_runtimeSettings?.Current.PersistenceEnabled ?? _initialPersistenceEnabled);
         if (persistenceEnabled)
         {
             var highPriority = IsHighPriority(entry);
