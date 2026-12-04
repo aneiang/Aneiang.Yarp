@@ -26,6 +26,9 @@ public sealed class ProxyLogStore : IProxyLogStore
 
     // Bounded Channel for persistence pipeline — DropNewest so logging never blocks proxy
     private readonly Channel<LogEntry> _persistenceChannel;
+    // Error/slow entries get a separate lane: when the main channel is saturated, routine
+    // traffic is sacrificed first while incident evidence still has a place to go.
+    private readonly Channel<LogEntry> _priorityChannel;
     private readonly bool _initialPersistenceEnabled;
     private readonly ProxyLogRuntimeSettings? _runtimeSettings;
     private long _droppedCount; // Tracks entries dropped when Channel is full
@@ -64,6 +67,14 @@ public sealed class ProxyLogStore : IProxyLogStore
                 SingleWriter = false, // Multiple middleware threads write
             }
         );
+        _priorityChannel = Channel.CreateBounded<LogEntry>(
+            new BoundedChannelOptions(Math.Max(64, channelCapacity / 4))
+            {
+                FullMode = BoundedChannelFullMode.Wait,
+                SingleReader = true,
+                SingleWriter = false,
+            }
+        );
     }
 
     /// <summary>
@@ -71,12 +82,28 @@ public sealed class ProxyLogStore : IProxyLogStore
     /// </summary>
     public ChannelReader<LogEntry> PersistenceReader => _persistenceChannel.Reader;
 
-    public void CompletePersistence() => _persistenceChannel.Writer.TryComplete();
+    /// <summary>Reader for error/slow entries. Drained first by the consumer.</summary>
+    public ChannelReader<LogEntry> PriorityReader => _priorityChannel.Reader;
+
+    public void CompletePersistence()
+    {
+        _persistenceChannel.Writer.TryComplete();
+        _priorityChannel.Writer.TryComplete();
+    }
 
     /// <summary>
     /// Number of log entries dropped because the persistence Channel was full.
     /// </summary>
     public long DroppedCount => Volatile.Read(ref _droppedCount);
+
+    /// <summary>
+    /// Error-level entries and slow responses carry incident evidence and are routed to
+    /// the priority lane so routine traffic is dropped first under sustained load.
+    /// </summary>
+    private static bool IsHighPriority(LogEntry entry) =>
+        string.Equals(entry.Level, "Error", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(entry.Level, "Warning", StringComparison.OrdinalIgnoreCase)
+        || entry.ElapsedMs >= 1000d;
 
     /// <summary>
     /// Rounds up to the next power of 2.
@@ -122,10 +149,23 @@ public sealed class ProxyLogStore : IProxyLogStore
         // Write to persistence Channel only when persistence is enabled.
         var persistenceEnabled = _runtimeSettings?.Current.PersistenceEnabled
             ?? _initialPersistenceEnabled;
-        if (persistenceEnabled && !_persistenceChannel.Writer.TryWrite(entry))
+        if (persistenceEnabled)
         {
-            // Channel full — entry dropped, increment counter for frontend warning
-            Interlocked.Increment(ref _droppedCount);
+            var highPriority = IsHighPriority(entry);
+            var written = highPriority
+                ? _priorityChannel.Writer.TryWrite(entry)
+                : _persistenceChannel.Writer.TryWrite(entry);
+
+            // A saturated main channel must not lose incident evidence: let an error
+            // entry fall back to the priority lane (and vice versa) before dropping.
+            if (!written)
+                written = (highPriority ? _persistenceChannel : _priorityChannel).Writer.TryWrite(entry);
+
+            if (!written)
+            {
+                // Both lanes full — entry dropped, increment counter for frontend/metrics warning
+                Interlocked.Increment(ref _droppedCount);
+            }
         }
 
         // Notify WebSocket subscribers
@@ -179,7 +219,7 @@ public sealed class ProxyLogStore : IProxyLogStore
     public long GetEstimatedMemoryBytes()
     {
         var bufferedEntries = Math.Min(Volatile.Read(ref _head), _bufferLength);
-        var channelBacklog = _persistenceChannel.Reader.Count;
+        var channelBacklog = _persistenceChannel.Reader.Count + _priorityChannel.Reader.Count;
         return (bufferedEntries + channelBacklog) * 1024L;
     }
 }

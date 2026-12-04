@@ -1,5 +1,6 @@
 using Aneiang.Yarp.Storage;
 using Aneiang.Yarp.Storage.Entities;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
 
 namespace Aneiang.Yarp.Storage.Sqlite;
@@ -100,36 +101,43 @@ public sealed class SqliteProxyLogRepository : IProxyLogRepository
         await _writer.EnsureInitializedAsync(ct);
         await using var conn = _connections.CreateConnection();
         await conn.OpenAsync(ct);
-        await using var tx = conn.BeginTransaction();
-        try
-        {
-            await using var bodyCmd = conn.CreateCommand();
-            bodyCmd.Transaction = tx;
-            bodyCmd.CommandTimeout = 60;
-            bodyCmd.CommandText = """
-                DELETE FROM proxy_logs_body
-                WHERE MetaId IN (
-                    SELECT m.Id FROM proxy_logs_meta m
-                    WHERE m.Timestamp < datetime('now', @bodyDays || ' days')
-                )
-                """;
-            bodyCmd.Parameters.AddWithValue("@bodyDays", $"-{bodyRetentionDays}");
-            await bodyCmd.ExecuteNonQueryAsync(ct);
 
-            await using var metaCmd = conn.CreateCommand();
-            metaCmd.Transaction = tx;
-            metaCmd.CommandTimeout = 60;
-            metaCmd.CommandText =
-                "DELETE FROM proxy_logs_meta WHERE Timestamp < datetime('now', @metaDays || ' days')";
-            metaCmd.Parameters.AddWithValue("@metaDays", $"-{metaRetentionDays}");
-            await metaCmd.ExecuteNonQueryAsync(ct);
+        // Delete in bounded chunks so a large backlog never holds a write lock long enough
+        // to stall the persistence consumer. Each chunk commits before the next begins.
+        await DeleteExpiredChunksAsync(
+            conn,
+            ct,
+            "DELETE FROM proxy_logs_body WHERE MetaId IN (" +
+                "SELECT m.Id FROM proxy_logs_meta m WHERE m.Timestamp < datetime('now', @days || ' days') " +
+                "LIMIT 1000)",
+            bodyRetentionDays
+        );
+        await DeleteExpiredChunksAsync(
+            conn,
+            ct,
+            "DELETE FROM proxy_logs_meta WHERE Id IN (" +
+                "SELECT Id FROM proxy_logs_meta WHERE Timestamp < datetime('now', @days || ' days') " +
+                "LIMIT 1000)",
+            metaRetentionDays
+        );
+    }
 
-            await tx.CommitAsync(ct);
-        }
-        catch
+    private static async Task DeleteExpiredChunksAsync(
+        SqliteConnection conn,
+        CancellationToken ct,
+        string sql,
+        int retentionDays
+    )
+    {
+        while (true)
         {
-            await tx.RollbackAsync(CancellationToken.None);
-            throw;
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandTimeout = 30;
+            cmd.CommandText = sql;
+            cmd.Parameters.AddWithValue("@days", $"-{retentionDays}");
+            var deleted = await cmd.ExecuteNonQueryAsync(ct);
+            if (deleted < 1000)
+                break;
         }
     }
 
