@@ -22,6 +22,9 @@
             error: { page: 1, total: 0 }
         },
         _loading: { slow: false, error: false },
+        _activeTab: 'slow',
+        _items: { slow: [], error: [] },
+        _selected: { kind: null, index: -1 },
 
         init: function () {
             if (this.initialized) return;
@@ -37,6 +40,31 @@
             if (refreshBtn) refreshBtn.addEventListener('click', function () { self.reloadAll(); });
             if (saveBtn) saveBtn.addEventListener('click', function () { self.saveSettings(); });
 
+            document.querySelectorAll('[data-endpoint-tab]').forEach(function (tab) {
+                tab.addEventListener('click', function () {
+                    self.switchTab(this.getAttribute('data-endpoint-tab'));
+                });
+            });
+            var drawer = document.getElementById('endpoint-detail');
+            var backdrop = document.getElementById('endpoint-detail-backdrop');
+            if (drawer) drawer.addEventListener('click', function (e) {
+                if (e.target.closest('[data-detail-close]')) self.closeDrawer();
+            });
+            if (backdrop) backdrop.addEventListener('click', function () { self.closeDrawer(); });
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape' && !drawer.hidden) self.closeDrawer();
+            });
+            document.querySelectorAll('[data-endpoint-body]').forEach(function (body) {
+                body.addEventListener('click', function (e) {
+                    var row = e.target.closest('tr[data-endpoint-index]');
+                    if (!row) return;
+                    self.selectEndpoint(
+                        row.getAttribute('data-endpoint-body'),
+                        parseInt(row.getAttribute('data-endpoint-index'), 10)
+                    );
+                });
+            });
+
             ['slow', 'error'].forEach(function (kind) {
                 var pager = document.getElementById(kind + '-pager');
                 if (!pager) return;
@@ -46,6 +74,8 @@
                     var page = parseInt(btn.getAttribute('data-page'), 10);
                     if (!page || page === self._state[kind].page) return;
                     self._state[kind].page = page;
+                    self._selected = { kind: null, index: -1 };
+                    self.renderDetail();
                     self.loadPanel(kind);
                 });
                 pager.addEventListener('change', function (e) {
@@ -119,6 +149,8 @@
         reloadAll: async function () {
             this._state.slow.page = 1;
             this._state.error.page = 1;
+            this._selected = { kind: null, index: -1 };
+            this.renderDetail();
             var btn = document.getElementById('monitor-refresh');
             if (btn) btn.classList.add('is-spinning');
             try {
@@ -131,7 +163,7 @@
         loadPanel: async function (kind) {
             if (this._loading[kind]) return;
             this._loading[kind] = true;
-            var columnCount = kind === 'slow' ? 6 : 5;
+            var columnCount = kind === 'slow' ? 7 : 6;
             var body = document.getElementById(kind + '-endpoint-body');
             if (body) {
                 body.innerHTML = '<tr><td colspan="' + columnCount + '" class="mon-empty">' +
@@ -181,12 +213,172 @@
             }
         },
 
+        switchTab: function (kind) {
+            if (kind !== 'slow' && kind !== 'error') return;
+            this._activeTab = kind;
+            document.querySelectorAll('[data-endpoint-tab]').forEach(function (tab) {
+                var active = tab.getAttribute('data-endpoint-tab') === kind;
+                tab.classList.toggle('is-active', active);
+                tab.setAttribute('aria-selected', active ? 'true' : 'false');
+            });
+            document.querySelectorAll('[data-endpoint-view]').forEach(function (view) {
+                var active = view.getAttribute('data-endpoint-view') === kind;
+                view.classList.toggle('is-active', active);
+                view.hidden = !active;
+            });
+            this.renderDetail();
+        },
+
+        selectEndpoint: function (kind, index) {
+            // Clicking the selected row again collapses the detail card.
+            if (this._selected.kind === kind && this._selected.index === index) {
+                this._selected = { kind: null, index: -1 };
+            } else {
+                this._selected = { kind: kind, index: index };
+                if (kind !== this._activeTab) this.switchTab(kind);
+            }
+            this.renderDetail();
+        },
+
+        closeDrawer: function () {
+            this._selected = { kind: null, index: -1 };
+            var drawer = document.getElementById('endpoint-detail');
+            var backdrop = document.getElementById('endpoint-detail-backdrop');
+            if (drawer) drawer.hidden = true;
+            if (backdrop) backdrop.hidden = true;
+            document.body.classList.remove('mon-drawer-open');
+            document.querySelectorAll('[data-endpoint-index]').forEach(function (row) {
+                row.classList.remove('is-selected');
+            });
+        },
+
+        renderDetail: function () {
+            var drawer = document.getElementById('endpoint-detail');
+            var body = document.getElementById('endpoint-detail-body');
+            var backdrop = document.getElementById('endpoint-detail-backdrop');
+            if (!drawer || !body) return;
+            var sel = this._selected;
+            var item = sel.index >= 0 ? (this._items[sel.kind] || [])[sel.index] : null;
+            if (!item) {
+                this.closeDrawer();
+                return;
+            }
+            document.querySelectorAll('[data-endpoint-index]').forEach(function (row) {
+                var active = row.getAttribute('data-endpoint-body') === sel.kind &&
+                    parseInt(row.getAttribute('data-endpoint-index'), 10) === sel.index;
+                row.classList.toggle('is-selected', active);
+            });
+            body.innerHTML = this.buildDetail(item, sel.kind);
+            drawer.hidden = false;
+            if (backdrop) backdrop.hidden = false;
+            document.body.classList.add('mon-drawer-open');
+            var self = this;
+            var jump = body.querySelector('[data-detail-logs]');
+            if (jump) jump.addEventListener('click', function () { self.openLogs(item); });
+            var close = drawer.querySelector('[data-detail-close]');
+            if (close) close.focus();
+        },
+
+        buildDetail: function (item, kind) {
+            var self = this;
+            var routes = item.routeIds && item.routeIds.length
+                ? item.routeIds.map(function (r) { return self.escape(r); }).join(', ')
+                : '—';
+            var metric = function (label, value, accent) {
+                return '<div class="mon-detail-metric">' +
+                    '<span class="mon-detail-metric-label">' + self.escape(label) + '</span>' +
+                    '<span class="mon-detail-metric-value' + (accent ? ' is-' + accent : '') + '">' +
+                    self.escape(value) + '</span></div>';
+            };
+            var errorRate = Number(item.totalCount) > 0
+                ? (Number(item.errorCount) * 100 / Number(item.totalCount)).toFixed(1) + '%'
+                : '0%';
+            var metrics = [
+                metric(t('调用次数', 'Calls'), self.number(item.totalCount)),
+                metric(t('错误数', 'Errors'), self.number(item.errorCount), item.errorCount > 0 ? 'danger' : ''),
+                metric('502', self.number(item.gatewayErrorCount), item.gatewayErrorCount > 0 ? 'danger' : ''),
+                metric(t('错误率', 'Error rate'), errorRate, item.errorCount > 0 ? 'danger' : ''),
+                metric(t('慢请求数', 'Slow calls'), self.number(item.slowCount), item.slowCount > 0 ? 'warning' : ''),
+                metric(t('慢请求占比', 'Slow %'), (Number(item.slowRatio) || 0).toFixed(1) + '%'),
+                metric(t('平均延迟', 'Avg latency'), self.formatMs(item.avgLatencyMs)),
+                metric(t('P50 延迟', 'P50 latency'), self.formatMs(item.p50LatencyMs)),
+                metric(t('P95 延迟', 'P95 latency'), self.formatMs(item.p95LatencyMs), 'primary'),
+                metric(t('P99 延迟', 'P99 latency'), self.formatMs(item.p99LatencyMs)),
+            ].join('');
+
+            var extra = '';
+            if (kind === 'slow' && Number(item.activeBuckets) > 0) {
+                extra = '<div class="mon-detail-line">' +
+                    t('慢请求覆盖 ', 'Slow in ') +
+                    '<strong>' + self.number(item.slowBuckets) + ' / ' +
+                    self.number(item.activeBuckets) + '</strong>' +
+                    t(' 个时间桶', ' time buckets') +
+                    ' · ' + t('规律', 'Pattern') + '：' +
+                    self.escape(item.slowPattern === 'persistent'
+                        ? t('长期慢', 'Persistent') : t('偶发慢', 'Occasional')) +
+                    '</div>';
+            }
+
+            return '<div class="mon-endpoint-detail-head">' +
+                    '<div class="mon-detail-title" id="endpoint-detail-title">' +
+                        '<span class="mon-method">' + self.escape(item.method) + '</span>' +
+                        '<code>' + self.escape(item.path) + '</code>' +
+                    '</div>' +
+                    '<button type="button" class="mon-detail-close" data-detail-close ' +
+                        'aria-label="' + self.escape(t('关闭', 'Close')) + '">' +
+                        '<i class="bi bi-x-lg"></i></button>' +
+                '</div>' +
+                '<div class="mon-detail-meta">' +
+                    '<span>' + t('服务', 'Service') + '：<strong>' +
+                        self.escape(item.clusterName || item.clusterId) + '</strong></span>' +
+                    '<span>' + t('路由', 'Routes') + '：<code>' + routes + '</code></span>' +
+                '</div>' +
+                '<div class="mon-detail-metrics">' + metrics + '</div>' +
+                extra +
+                '<div class="mon-detail-actions">' +
+                    '<button type="button" class="mon-detail-logs" data-detail-logs>' +
+                        '<i class="bi bi-list-ul"></i>' + t('查看该接口日志', 'View logs for this endpoint') +
+                    '</button>' +
+                '</div>';
+        },
+
+        openLogs: function (item) {
+            var dashboard = window.__dashboard || {};
+            var prefix = dashboard.routePrefix || 'apigateway';
+            var minutes = parseInt(
+                (document.getElementById('monitor-window') || {}).value || '60', 10
+            );
+            var end = new Date();
+            var start = new Date(end.getTime() - minutes * 60000);
+            var query = new URLSearchParams({
+                clusterId: item.clusterId || '',
+                startTime: this.toLocalInput(start),
+                endTime: this.toLocalInput(end),
+                focusLog: '1'
+            });
+            if (item.routeIds && item.routeIds.length) {
+                query.set('routeId', item.routeIds[0]);
+            } else {
+                query.set('upstreamPath', item.path || '');
+            }
+            window.location.href = '/' + prefix + '/logs?' + query.toString();
+        },
+
+        toLocalInput: function (date) {
+            var pad = function (n) { return n < 10 ? '0' + n : String(n); };
+            return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' +
+                pad(date.getDate()) + 'T' + pad(date.getHours()) + ':' +
+                pad(date.getMinutes());
+        },
+
         renderSummary: function (summary) {
             if (!summary) return;
             this.setText('kpi-slow-count', this.number(summary.slowCount));
             this.setText('kpi-error-count', this.number(summary.errorCount));
             this.setText('kpi-persistent-count', this.number(summary.persistentCount));
             this.setText('kpi-gateway-errors', this.number(summary.gatewayErrorCount));
+            this.setText('slow-tab-count', this.number(summary.slowCount));
+            this.setText('error-tab-count', this.number(summary.errorCount));
         },
 
         setText: function (id, value) {
@@ -217,15 +409,16 @@
             var body = document.getElementById(kind + '-endpoint-body');
             if (!body) return;
             var items = result.items || [];
+            this._items[kind] = items;
             if (!items.length) {
-                body.innerHTML = '<tr><td colspan="' + (kind === 'slow' ? 6 : 5) +
+                body.innerHTML = '<tr><td colspan="' + (kind === 'slow' ? 7 : 6) +
                     '" class="mon-empty"><i class="bi bi-inbox"></i>' +
                     t('当前范围没有符合条件的接口', 'No endpoints match this window.') + '</td></tr>';
                 return;
             }
 
             var self = this;
-            body.innerHTML = items.map(function (item) {
+            body.innerHTML = items.map(function (item, index) {
                 var routeText = item.routeIds && item.routeIds.length
                     ? (isEn() ? 'Routes: ' : '路由：') + self.escape(item.routeIds.join(', '))
                     : '';
@@ -264,7 +457,17 @@
                         '<td class="mon-num">' + self.number(item.gatewayErrorCount) + '</td>';
                 }
 
-                return '<tr>' +
+                // D2 minute-bucket aggregates: show P95 prominently, keep P50/P99 nearby.
+                metrics += '<td class="mon-num mon-quantile">' +
+                    '<span class="mon-quantile-main">P95 ' + self.formatMs(item.p95LatencyMs) + '</span>' +
+                    '<span class="mon-quantile-sub">P50 ' + self.formatMs(item.p50LatencyMs) +
+                        ' · P99 ' + self.formatMs(item.p99LatencyMs) + '</span>' +
+                    '</td>';
+
+                var selected = self._selected.kind === kind &&
+                    self._selected.index === index;
+                return '<tr data-endpoint-body="' + kind + '" data-endpoint-index="' +
+                    index + '"' + (selected ? ' class="is-selected"' : '') + '>' +
                     '<td>' + pathCell + '</td>' +
                     '<td>' + self.escape(item.clusterName || item.clusterId) + '</td>' +
                     metrics +

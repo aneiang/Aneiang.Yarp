@@ -127,6 +127,16 @@ public interface IProxyLogRepository
         string? clusterId = null,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Stream log rows matching the export query using keyset pagination. Implementations
+    /// must not buffer the whole result set in memory; the dashboard export sink writes
+    /// rows to the response as they arrive.
+    /// </summary>
+    IAsyncEnumerable<ProxyLogExportEntry> StreamForExportAsync(
+        ProxyLogExportQuery query,
+        CancellationToken ct = default
+    );
 }
 
 /// <summary>
@@ -206,4 +216,38 @@ public class ProxyLogSlowEndpointBucket
     public DateTime TimeBucket { get; set; }
     public int RequestCount { get; set; }
     public int SlowCount { get; set; }
+}
+
+/// <summary>
+/// Filter and safety bounds for a streaming log export. MaxRows is enforced by the
+/// repository so a single request cannot walk an unbounded table.
+/// </summary>
+public sealed class ProxyLogExportQuery
+{
+    public string? RouteId { get; set; }
+    public string? ClusterId { get; set; }
+    public string? Level { get; set; }
+    public int? StatusCodeMin { get; set; }
+    public int? StatusCodeMax { get; set; }
+    public DateTime? StartTime { get; set; }
+    public DateTime? EndTime { get; set; }
+    public string? Keyword { get; set; }
+    public string? EventType { get; set; }
+    public string? UpstreamPath { get; set; }
+    public string? TraceId { get; set; }
+
+    /// <summary>Include full request/response bodies and headers when true.</summary>
+    public bool IncludeBody { get; set; }
+
+    /// <summary>Hard cap on exported rows. Default 10,000; maximum 100,000.</summary>
+    public int MaxRows { get; set; } = 10_000;
+}
+
+/// <summary>
+/// One row yielded by a log export stream.
+/// </summary>
+public sealed class ProxyLogExportEntry
+{
+    public ProxyLogMetaEntity Meta { get; set; } = new();
+    public ProxyLogBodyEntity? Body { get; set; }
 }

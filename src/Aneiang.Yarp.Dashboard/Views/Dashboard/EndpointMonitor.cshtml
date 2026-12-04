@@ -64,15 +64,24 @@
         </div>
     </div>
 
-    <div class="mon-grid">
-        <section class="mon-panel">
-            <div class="mon-panel-head">
-                <div class="mon-panel-title">
-                    <span class="mon-panel-icon"><i class="bi bi-hourglass-split"></i></span>
-                    @(isEn ? "Slow endpoints" : "慢接口")
-                </div>
-                <span class="mon-badge mon-badge--warning" id="slow-threshold-label">—</span>
+    <section class="mon-panel mon-endpoint-panel">
+        <div class="mon-panel-head mon-endpoint-head">
+            <div class="mon-tabs" role="tablist" aria-label="@(isEn ? "Endpoint views" : "接口视图")">
+                <button type="button" class="mon-tab is-active" data-endpoint-tab="slow" role="tab" aria-selected="true">
+                    <i class="bi bi-hourglass-split"></i>
+                    <span>@(isEn ? "Slow endpoints" : "慢接口")</span>
+                    <span class="mon-tab-count" id="slow-tab-count">—</span>
+                </button>
+                <button type="button" class="mon-tab" data-endpoint-tab="error" role="tab" aria-selected="false">
+                    <i class="bi bi-exclamation-triangle"></i>
+                    <span>@(isEn ? "Error endpoints" : "错误接口")</span>
+                    <span class="mon-tab-count mon-tab-count--danger" id="error-tab-count">—</span>
+                </button>
             </div>
+            <span class="mon-badge mon-badge--warning" id="slow-threshold-label">—</span>
+        </div>
+
+        <div class="mon-endpoint-view is-active" data-endpoint-view="slow">
             <div class="mon-scroll">
                 <table class="mon-table">
                     <thead>
@@ -81,26 +90,20 @@
                             <th>@(isEn ? "Service" : "服务")</th>
                             <th class="mon-num">@(isEn ? "Slow calls" : "慢请求数")</th>
                             <th class="mon-num">@(isEn ? "Slow %" : "慢请求占比")</th>
+                            <th class="mon-num">@(isEn ? "P50 / P95 / P99" : "延迟分位 P50/P95/P99")</th>
                             <th>@(isEn ? "Pattern" : "慢的规律")</th>
                             <th class="mon-num">@(isEn ? "Calls" : "调用次数")</th>
                         </tr>
                     </thead>
-                    <tbody id="slow-endpoint-body">
-                        <tr><td colspan="6" class="mon-empty">@(isEn ? "Loading..." : "加载中...")</td></tr>
+                    <tbody id="slow-endpoint-body" data-endpoint-body="slow">
+                        <tr><td colspan="7" class="mon-empty">@(isEn ? "Loading..." : "加载中...")</td></tr>
                     </tbody>
                 </table>
             </div>
             <div class="mon-pager" id="slow-pager"></div>
-        </section>
+        </div>
 
-        <section class="mon-panel">
-            <div class="mon-panel-head">
-                <div class="mon-panel-title">
-                    <span class="mon-panel-icon mon-panel-icon--danger"><i class="bi bi-exclamation-triangle"></i></span>
-                    @(isEn ? "Error endpoints" : "错误接口")
-                </div>
-                <span class="mon-panel-note">@(isEn ? "Sorted by error count" : "按错误次数排序")</span>
-            </div>
+        <div class="mon-endpoint-view" data-endpoint-view="error" hidden>
             <div class="mon-scroll">
                 <table class="mon-table">
                     <thead>
@@ -109,17 +112,18 @@
                             <th>@(isEn ? "Service" : "服务")</th>
                             <th class="mon-num">@(isEn ? "Errors" : "错误数")</th>
                             <th class="mon-num">502</th>
+                            <th class="mon-num">@(isEn ? "P50 / P95 / P99" : "延迟分位 P50/P95/P99")</th>
                             <th class="mon-num">@(isEn ? "Calls" : "调用次数")</th>
                         </tr>
                     </thead>
-                    <tbody id="error-endpoint-body">
-                        <tr><td colspan="5" class="mon-empty">@(isEn ? "Loading..." : "加载中...")</td></tr>
+                    <tbody id="error-endpoint-body" data-endpoint-body="error">
+                        <tr><td colspan="6" class="mon-empty">@(isEn ? "Loading..." : "加载中...")</td></tr>
                     </tbody>
                 </table>
             </div>
             <div class="mon-pager" id="error-pager"></div>
-        </section>
-    </div>
+        </div>
+    </section>
 
     <div class="mon-hint" id="monitor-hint" style="display:none;">
         <i class="bi bi-inbox me-2"></i>
@@ -153,6 +157,13 @@
         </div>
     </details>
 </div>
+
+<div class="mon-drawer-backdrop" id="endpoint-detail-backdrop" hidden></div>
+<aside class="mon-detail-drawer" id="endpoint-detail"
+       role="dialog" aria-modal="true" aria-labelledby="endpoint-detail-title"
+       tabindex="-1" hidden>
+    <div class="mon-detail-drawer-body" id="endpoint-detail-body"></div>
+</aside>
 
 @section Scripts {
 <script src="/_content/Aneiang.Yarp.Dashboard/js/modules/dashboard-endpoint-monitor.js"></script>

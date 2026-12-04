@@ -196,6 +196,10 @@ public class ServiceMonitorItem
     [JsonPropertyName("offlineSegments")]
     public List<ServiceOfflineSegment> OfflineSegments { get; set; } = new();
 
+    /// <summary>Total number of offline periods in the window; the list above is capped.</summary>
+    [JsonPropertyName("offlineSegmentTotal")]
+    public int OfflineSegmentTotal { get; set; }
+
     [JsonPropertyName("timeline")]
     public List<ServiceTimelinePoint> Timeline { get; set; } = new();
 }

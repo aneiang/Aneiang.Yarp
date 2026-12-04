@@ -26,6 +26,9 @@
             persistenceEnabled: null // null=unknown, true/false
         },
 
+        // Deep-link focus: highlight + expand the matching log after navigation
+        focusLogPending: false,
+
         // Detail loading cache (id → Promise | result)
         detailCache: new Map(),
 
@@ -54,6 +57,7 @@
             this.setupEvents();
 
             this.initialized = true;
+            this.refreshPersistenceStats();
             await this.applyUrlFilters();
         },
 
@@ -62,11 +66,13 @@
             if (typeof window.location === 'undefined') return;
             var params = new URLSearchParams(window.location.search);
             var keys = ['clusterId', 'routeId', 'upstreamPath', 'startTime', 'endTime',
-                        'statusCodeMin', 'statusCodeMax'];
+                        'statusCodeMin', 'statusCodeMax', 'traceId'];
             var hasFilter = keys.some(function(k) { return params.has(k); });
-            if (!hasFilter) return;
+            // focusLog can arrive alone (e.g. a "jump to newest log" link).
+            if (!hasFilter && !params.has('focusLog')) return;
 
             var self = this;
+            this.focusLogPending = params.get('focusLog') === '1';
             var setValue = function(id, value) {
                 var el = window.DashboardDOM.safe('#' + id);
                 if (el && value != null) el.value = value;
@@ -78,6 +84,7 @@
             setValue('history-end-time', params.get('endTime'));
             setValue('history-status-min', params.get('statusCodeMin'));
             setValue('history-status-max', params.get('statusCodeMax'));
+            setValue('history-trace-id', params.get('traceId'));
 
             await self.switchTab('history');
         },
@@ -124,16 +131,37 @@
             }
         },
 
-        checkPersistenceStatus: async function() {
+        // Surface the async writer's flushed/dropped counters in the header so operators
+        // can tell at a glance whether logging is keeping up under load.
+        refreshPersistenceStats: async function() {
             try {
                 const stats = await window.DashboardApi.endpoints.getLogStats();
-                this.historySearch.persistenceEnabled = stats.persistenceEnabled;
-                if (!stats.persistenceEnabled) {
-                    this.showPersistenceOffBanner();
+                const badge = window.DashboardDOM.safe('#log-persistence-stats');
+                if (badge) {
+                    if (!stats.persistenceEnabled) {
+                        badge.style.display = 'none';
+                    } else {
+                        const isEn = window.DashboardI18n?.getLocale?.() === 'en-US';
+                        const locale = isEn ? 'en-US' : 'zh-CN';
+                        const num = value => (Number(value) || 0).toLocaleString(locale);
+                        badge.textContent = (isEn ? 'Flushed ' : '已落盘 ') +
+                            num(stats.writtenCount) +
+                            (isEn ? ' · dropped ' : ' · 丢弃 ') +
+                            num(stats.droppedCount);
+                        badge.style.display = '';
+                    }
                 }
+                return stats;
             } catch (e) {
                 console.error('[Logs] Failed to check persistence status:', e);
-                this.historySearch.persistenceEnabled = false;
+                return null;
+            }
+        },
+
+        checkPersistenceStatus: async function() {
+            const stats = await this.refreshPersistenceStats();
+            this.historySearch.persistenceEnabled = !!(stats && stats.persistenceEnabled);
+            if (!this.historySearch.persistenceEnabled) {
                 this.showPersistenceOffBanner();
             }
         },
@@ -181,6 +209,10 @@
 
                 this.renderHistoryItems();
                 this.renderHistoryPagination();
+                if (this.focusLogPending) {
+                    this.focusLogPending = false;
+                    this.applyFocusHighlight();
+                }
             } catch (error) {
                 console.error('[Logs] History search failed:', error);
                 window.DashboardDOM.showError(container, __('index.log.searchFailed'));
@@ -240,6 +272,102 @@
             if (statusMax > 0) params.statusCodeMax = statusMax;
 
             return params;
+        },
+
+        // ── History export (D3) ──
+
+        exportHistory: async function(format) {
+            if (!this.historySearch.persistenceEnabled) {
+                this.showPersistenceOffBanner();
+                return;
+            }
+            if (this._exporting) return;
+
+            const params = this.buildHistorySearchParams();
+            delete params.page;
+            delete params.pageSize;
+            params.format = format;
+
+            // Export uses the same filters as the visible history list, but with an
+            // explicit row cap so a wide query cannot stream an unbounded file.
+            const maxRowsEl = window.DashboardDOM.safe('#history-max-rows');
+            const parsedMax = parseInt(maxRowsEl?.value, 10);
+            params.maxRows = Math.min(100000, Math.max(1, isNaN(parsedMax) ? 10000 : parsedMax));
+            if (maxRowsEl) maxRowsEl.value = params.maxRows;
+
+            const includeBodyEl = window.DashboardDOM.safe('#history-include-body');
+            params.includeBody = !!(includeBodyEl && includeBodyEl.checked);
+
+            const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+            const filename = `proxy-logs-${stamp}.${format}`;
+
+            const buttons = [
+                window.DashboardDOM.safe('#history-export-csv-btn'),
+                window.DashboardDOM.safe('#history-export-json-btn')
+            ];
+            const activeBtn = format === 'csv' ? buttons[0] : buttons[1];
+            this._exporting = true;
+            buttons.forEach(btn => { if (btn) btn.disabled = true; });
+            if (activeBtn) {
+                activeBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>' +
+                    format.toUpperCase();
+            }
+
+            try {
+                await window.DashboardApi.endpoints.exportLogs(params, filename);
+                if (window.DashboardDOM?.showMessage) {
+                    const isEn = window.DashboardI18n?.getLocale?.() === 'en-US';
+                    window.DashboardDOM.showMessage(
+                        isEn ? 'Export started · ' + params.maxRows.toLocaleString('en-US') + ' row cap'
+                             : '已开始导出 · 最多 ' + params.maxRows.toLocaleString('zh-CN') + ' 行',
+                        'success'
+                    );
+                }
+            } catch (error) {
+                console.error('[Logs] Export failed:', error);
+                if (window.DashboardModals) window.DashboardModals.showError(error.message || 'Export failed');
+            } finally {
+                this._exporting = false;
+                buttons.forEach(btn => { if (btn) btn.disabled = false; });
+                if (activeBtn) {
+                    activeBtn.innerHTML = '<i class="bi bi-download me-1"></i>' + format.toUpperCase();
+                }
+            }
+        },
+
+        // Highlight + expand the first matching log when arriving from a monitor deep link.
+        applyFocusHighlight: function() {
+            const container = window.DashboardDOM.safe('#log-history-entries');
+            if (!container) return;
+
+            const first = container.querySelector('.log-item');
+            if (!first) return;
+
+            const logKey = first.getAttribute('data-log-key');
+            const requestId = first.getAttribute('data-request-id');
+            const responseId = first.getAttribute('data-response-id');
+
+            this.markFocused(first);
+
+            // Expand the entry so the matching log data is visible immediately.
+            if (logKey && logKey.startsWith('history-paired:') && requestId && responseId) {
+                this.toggleHistoryPairedEntry(logKey, requestId, responseId);
+            } else {
+                const id = first.getAttribute('data-log-id');
+                if (id) this.toggleHistoryEntry(id);
+            }
+
+            // Bring the highlighted row into view.
+            setTimeout(function() {
+                first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }, 120);
+        },
+
+        // Single source of truth for the focused row — used by deep link and manual clicks.
+        markFocused: function(item) {
+            document.querySelectorAll('#log-history-entries .log-item.is-focused')
+                .forEach(function(el) { el.classList.remove('is-focused'); });
+            if (item) item.classList.add('is-focused');
         },
 
         renderHistoryItems: function() {
@@ -520,6 +648,7 @@
 
             const logItem = document.querySelector(`.log-item[data-log-key="${CSS.escape(logKey)}"]`);
             if (!logItem) return;
+            this.markFocused(logItem);
 
             const arrow = logItem.querySelector('.log-arrow');
             const detail = logItem.querySelector('.log-detail');
@@ -661,6 +790,7 @@
 
             const logItem = document.querySelector(`.log-item[data-log-key="${CSS.escape(logKey)}"]`);
             if (logItem) {
+                this.markFocused(logItem);
                 const arrow = logItem.querySelector('.log-arrow');
                 const detail = logItem.querySelector('.log-detail');
 

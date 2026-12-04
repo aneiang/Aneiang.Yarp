@@ -11,6 +11,9 @@ namespace Aneiang.Yarp.Dashboard.Modules.Monitoring.Services;
 /// </summary>
 public sealed class MonitoringService
 {
+    /// <summary>Most recent offline periods returned to the UI; the full count is reported separately.</summary>
+    private const int MaxOfflineSegments = 50;
+
     private readonly IProxyLogRepository _logs;
     private readonly IDashboardRouteQueryService _routes;
     private readonly IDashboardClusterQueryService _clusters;
@@ -222,6 +225,17 @@ public sealed class MonitoringService
                 _ => "online",
             };
             item.LastOfflineStart = item.OfflineSegments.LastOrDefault()?.Start;
+
+            // Keep the exact count for the KPI, but cap the payload: a 72h window with
+            // 1-minute buckets can produce thousands of alternating segments. The UI
+            // collapses them anyway, so sending every one only wastes JSON/DOM budget.
+            item.OfflineSegmentTotal = item.OfflineSegments.Count;
+            if (item.OfflineSegments.Count > MaxOfflineSegments)
+            {
+                item.OfflineSegments = item.OfflineSegments
+                    .TakeLast(MaxOfflineSegments)
+                    .ToList();
+            }
             return item;
         });
 
@@ -243,7 +257,7 @@ public sealed class MonitoringService
                 Offline = all.Count(s => s.Status == "offline"),
                 Online = all.Count(s => s.Status == "online"),
                 Unknown = all.Count(s => s.Status == "unknown"),
-                OfflineSegments = all.Sum(s => s.OfflineSegments.Count),
+                OfflineSegments = all.Sum(s => s.OfflineSegmentTotal),
             },
         };
     }

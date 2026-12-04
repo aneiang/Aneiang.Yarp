@@ -318,13 +318,24 @@
                 </div>
                 <div class="settings-panel-body">
                     <div class="db-info-grid">
-                        <div class="db-info-item">
-                            <span class="db-info-label" data-i18n="settings.db.fileName">文件名</span>
-                            <span class="db-info-value" id="db-info-name">—</span>
+                        <div class="db-info-item db-info-item--file">
+                            <div class="db-info-file">
+                                <span class="db-info-file-icon"><i class="bi bi-file-earmark-lock2"></i></span>
+                                <div class="db-info-file-text">
+                                    <div class="db-info-file-name">
+                                        <code id="db-info-name">—</code>
+                                        <button type="button" class="db-info-copy" id="db-info-copy"
+                                                title="复制完整路径" aria-label="复制完整路径">
+                                            <i class="bi bi-clipboard"></i>
+                                        </button>
+                                    </div>
+                                    <div class="db-info-file-path" id="db-info-path" title="">—</div>
+                                </div>
+                            </div>
                         </div>
-                        <div class="db-info-item">
+                        <div class="db-info-item db-info-item--size">
                             <span class="db-info-label" data-i18n="settings.db.fileSize">文件大小</span>
-                            <span class="db-info-value" id="db-info-size">—</span>
+                            <span class="db-info-size-value" id="db-info-size">—</span>
                         </div>
                     </div>
                 </div>

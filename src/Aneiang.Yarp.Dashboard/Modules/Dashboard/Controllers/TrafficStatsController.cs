@@ -74,6 +74,7 @@ public class TrafficStatsController : Controller
         // Latency percentiles
         double p50 = Percentile(latencyValues, 0.50);
         double p90 = Percentile(latencyValues, 0.90);
+        double p95 = Percentile(latencyValues, 0.95);
         double p99 = Percentile(latencyValues, 0.99);
 
         // Top routes
@@ -132,6 +133,7 @@ public class TrafficStatsController : Controller
                     {
                         p50 = Math.Round(p50, 1),
                         p90 = Math.Round(p90, 1),
+                        p95 = Math.Round(p95, 1),
                         p99 = Math.Round(p99, 1),
                     },
                     topRoutes,

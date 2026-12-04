@@ -65,6 +65,7 @@
         <div class="card-header-actions">
             <span class="pulse-dot me-1"></span>
             <span class="refresh-badge" id="log-refresh-time"></span>
+            <span class="refresh-badge" id="log-persistence-stats" style="display:none;"></span>
             <span class="refresh-badge"><span data-i18n="index.log.showing">显示 </span><strong id="log-display-count">0</strong><span data-i18n="index.log.of"> / </span><span id="log-total-count">0</span><span data-i18n="index.log.entries"> 条</span></span>
         </div>
     </div>
@@ -152,6 +153,25 @@
                             <span class="input-group-text">-</span>
                             <input type="number" class="form-control" id="history-status-max" placeholder="Max" min="100" max="600">
                         </div>
+                    </div>
+                    <div class="col-auto">
+                        <div class="form-check form-check-sm">
+                            <input class="form-check-input" type="checkbox" id="history-include-body">
+                            <label class="form-check-label small" for="history-include-body">@(isEn ? "Include body" : "包含正文")</label>
+                        </div>
+                    </div>
+                    <div class="col-auto">
+                        <input type="number" class="form-control form-control-sm" id="history-max-rows" style="width:150px;" min="1" max="100000" value="10000" placeholder="@(isEn ? "Max rows" : "导出行数上限")" title="@(isEn ? "Maximum exported rows (1-100000)" : "导出行数上限（1-100000）")">
+                    </div>
+                    <div class="col-auto">
+                        <button class="btn btn-sm btn-outline-secondary" id="history-export-csv-btn" onclick="LogsModule.exportHistory('csv')" title="@(isEn ? "Export current filters as CSV" : "按当前筛选条件导出 CSV")">
+                            <i class="bi bi-download me-1"></i>CSV
+                        </button>
+                    </div>
+                    <div class="col-auto">
+                        <button class="btn btn-sm btn-outline-secondary" id="history-export-json-btn" onclick="LogsModule.exportHistory('json')" title="@(isEn ? "Export current filters as JSON" : "按当前筛选条件导出 JSON")">
+                            <i class="bi bi-download me-1"></i>JSON
+                        </button>
                     </div>
                 </div>
             </div>

@@ -13,6 +13,7 @@ internal sealed class SqliteProxyLogBatchWriter
 {
     private readonly SqliteConnectionFactory _connections;
     private readonly ILogger _logger;
+    private readonly SqliteProxyLogAggregationWriter _aggregationWriter = new();
     private bool _initialized;
     private readonly SemaphoreSlim _initLock = new(1, 1);
     private HashSet<string> _metaColumns = new(StringComparer.OrdinalIgnoreCase);
@@ -99,6 +100,9 @@ internal sealed class SqliteProxyLogBatchWriter
                 var metaIds = await WriteMetaChunkAsync(conn, tx, metaEntries, offset, count, ct);
                 await WriteBodyChunkAsync(conn, tx, bodyEntries, offset, count, metaIds, ct);
             }
+
+            // Same transaction: an aggregate can never outlive or miss the log rows it summarizes.
+            await _aggregationWriter.WriteAsync(conn, tx, metaEntries, ct);
 
             await tx.CommitAsync(ct);
         }

@@ -1961,6 +1961,27 @@
         .log-item.level-error { border-left: 4px solid var(--danger-color); }
         .log-item.level-critical { border-left: 4px solid #991b1b; }
         .log-item.level-debug { border-left: 4px solid #64748b; }
+
+        /* Deep-link / selected log highlight */
+        .log-item.is-focused {
+            background: var(--primary-bg, #eef2ff);
+            box-shadow: inset 0 0 0 2px var(--primary-color, #4f46e5);
+            z-index: 1;
+        }
+        .log-item.is-focused .log-row { background: transparent; }
+        .log-item.is-focused .log-row:hover { background: rgba(79, 70, 229, 0.10); }
+        .log-item.is-focused::before {
+            content: '';
+            position: absolute;
+            left: 0; top: 0; bottom: 0;
+            width: 4px;
+            background: var(--primary-color, #4f46e5);
+        }
+        @@keyframes log-focus-pulse {
+            0%, 100% { box-shadow: inset 0 0 0 2px var(--primary-color, #4f46e5); }
+            50% { box-shadow: inset 0 0 0 2px var(--primary-color, #4f46e5), 0 0 0 4px rgba(79, 70, 229, 0.18); }
+        }
+        .log-item.is-focused { animation: log-focus-pulse 1.1s ease-in-out 2; }
         
         /* Level-specific row background hover */
         .log-item.level-info .log-row:hover { background: rgba(59, 130, 246, 0.08); }
@@ -3986,23 +4007,111 @@
         /* Database tab — info grid, action grid, feature list, comparison table */
         .db-info-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-            gap: 12px;
+            grid-template-columns: minmax(0, 1fr) auto;
+            align-items: center;
+            gap: 12px 24px;
         }
         .db-info-item {
+            min-width: 0;
+        }
+        .db-info-item--size {
             display: flex;
             flex-direction: column;
-            gap: 4px;
+            gap: 6px;
+            align-items: flex-end;
+            padding-left: 24px;
+            border-left: 1px solid var(--border-color, #e2e8f0);
+            white-space: nowrap;
         }
         .db-info-label {
             font-size: 12px;
             color: var(--text-muted, #94a3b8);
             font-weight: 500;
         }
-        .db-info-value {
+        /* File row: icon + (name / path) with copy affordance */
+        .db-info-file {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-width: 0;
+            padding: 10px 14px;
+            border: 1px solid var(--border-color, #e2e8f0);
+            border-radius: 8px;
+            background: var(--surface-2, #f8fafc);
+        }
+        .db-info-file-icon {
+            flex: 0 0 auto;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 38px;
+            height: 38px;
+            border-radius: 8px;
+            background: var(--info-bg, #eff6ff);
+            color: var(--info-color, #3b82f6);
+            font-size: 1.1rem;
+        }
+        .db-info-file-text { flex: 1; min-width: 0; }
+        .db-info-file-name {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+        }
+        .db-info-file-name code {
+            font-family: 'Inter', Consolas, monospace;
             font-size: 14px;
-            font-family: monospace;
+            font-weight: 600;
             color: var(--text-primary, #1e293b);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .db-info-copy {
+            flex: 0 0 auto;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 26px;
+            height: 26px;
+            border: 1px solid transparent;
+            border-radius: 6px;
+            background: transparent;
+            color: var(--text-muted, #64748b);
+            font-size: .82rem;
+            cursor: pointer;
+            transition: background .15s, color .15s;
+        }
+        .db-info-copy:hover {
+            background: var(--surface-3, #eef2f7);
+            color: var(--text-primary, #1e293b);
+        }
+        .db-info-copy.is-copied { color: var(--success-color, #16a34a); }
+        .db-info-file-path {
+            margin-top: 3px;
+            font-family: 'Inter', Consolas, monospace;
+            font-size: 11px;
+            color: var(--text-faint, #94a3b8);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .db-info-size-value {
+            font-family: 'Inter', Consolas, monospace;
+            font-size: 18px;
+            font-weight: 650;
+            color: var(--text-primary, #1e293b);
+            white-space: nowrap;
+        }
+        @@media (max-width: 768px) {
+            .db-info-grid { grid-template-columns: 1fr; }
+            .db-info-item--size {
+                padding-left: 0;
+                border-left: 0;
+                flex-direction: row;
+                align-items: baseline;
+                gap: 12px;
+            }
         }
 
         .db-actions-grid {
@@ -4049,30 +4158,41 @@
             font-size: 12px;
         }
 
-        /* System info — deployment cards */
+        /* System info — unified type scale & palette
+           Two font stacks only: --sys-font (UI) and --sys-mono (technical values). */
+        #settings-system-content {
+            --sys-font: var(--bs-font-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif);
+            --sys-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+            --sys-accent: var(--primary-color, #6366f1);
+            --sys-soft: var(--primary-bg, #eef2ff);
+            font-family: var(--sys-font);
+        }
+        #settings-system-content .sys-mono,
+        #settings-system-content code { font-family: var(--sys-mono); }
+
         .sys-deploy-banner {
             display: flex;
             align-items: center;
-            gap: 16px;
-            padding: 16px 20px;
+            gap: 12px;
+            padding: 14px 20px;
             border-radius: 10px;
             background: linear-gradient(135deg, var(--primary-solid-2) 0%, var(--primary-solid) 100%);
             color: #fff;
-            margin-bottom: 14px;
+            margin-bottom: 18px;
         }
         .sys-deploy-banner-mode {
-            font-size: 18px;
-            font-weight: 700;
+            font-size: 16px;
+            font-weight: 600;
             display: flex;
             align-items: center;
             gap: 8px;
         }
-        .sys-deploy-banner-mode i { font-size: 24px; }
+        .sys-deploy-banner-mode i { font-size: 20px; }
         .sys-deploy-banner-flags {
             display: flex;
-            gap: 16px;
+            gap: 14px;
             flex-wrap: wrap;
-            font-size: 13px;
+            font-size: 12px;
             margin-left: auto;
         }
         .sys-deploy-banner-flags > span {
@@ -4082,25 +4202,48 @@
             opacity: 0.9;
         }
 
-        .sys-endpoint-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-            gap: 12px;
-            margin-bottom: 14px;
-        }
-        .sys-endpoint-card {
-            border: 1px solid var(--border-color, #e2e8f0);
-            border-radius: 10px;
-            padding: 14px;
-            background: var(--card-bg);
-            transition: box-shadow 0.2s;
-        }
-        .sys-endpoint-card:hover { box-shadow: 0 2px 12px rgba(0,0,0,0.06); }
-        .sys-endpoint-card-header {
+        .sys-section-title {
             display: flex;
             align-items: center;
-            justify-content: space-between;
+            gap: 7px;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-secondary, #475569);
             margin-bottom: 10px;
+        }
+        .sys-section-title i { font-size: 15px; color: var(--sys-accent); }
+
+        .sys-endpoint-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 12px;
+            margin-bottom: 18px;
+        }
+        .sys-endpoint-card {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            border: 1px solid var(--border-color, #e2e8f0);
+            border-radius: 10px;
+            padding: 14px 16px;
+            background: var(--card-bg);
+        }
+        .sys-endpoint-icon {
+            width: 38px; height: 38px;
+            border-radius: 9px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 17px;
+            flex-shrink: 0;
+            background: var(--sys-soft);
+            color: var(--sys-accent);
+        }
+        .sys-endpoint-card-header {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 8px;
+            flex: 1;
+            min-width: 0;
         }
         .sys-endpoint-card-name {
             font-size: 14px;
@@ -4108,26 +4251,47 @@
             color: var(--text-primary, #1e293b);
         }
         .sys-endpoint-card-port {
-            font-size: 22px;
-            font-weight: 700;
-            color: var(--primary-color, #6366f1);
+            font-family: var(--sys-mono);
+            font-size: 18px;
+            font-weight: 600;
+            color: var(--text-primary, #1e293b);
+            white-space: nowrap;
         }
         .sys-endpoint-card-meta {
-            font-size: 12px;
-            color: var(--text-muted, #94a3b8);
-        }
-        .sys-endpoint-card-meta > div {
             display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 3px;
+            flex-shrink: 0;
+        }
+        .sys-endpoint-addr {
+            display: inline-flex;
             align-items: center;
             gap: 5px;
-            margin-top: 4px;
+            font-family: var(--sys-mono);
+            font-size: 11px;
+            color: var(--text-muted, #94a3b8);
+        }
+        .sys-endpoint-role {
+            display: inline-block;
+            padding: 1px 7px;
+            border-radius: 10px;
+            font-size: 10px;
+            font-weight: 600;
+            line-height: 1.6;
+            background: var(--sys-soft);
+            color: var(--sys-accent);
+        }
+        @@media (max-width: 520px) {
+            .sys-endpoint-card { flex-wrap: wrap; }
+            .sys-endpoint-card-meta { align-items: flex-start; width: 100%; }
         }
 
         .sys-hc-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
             gap: 10px;
-            margin-bottom: 14px;
+            margin-bottom: 18px;
         }
         .sys-hc-card {
             border: 1px solid var(--border-color, #e2e8f0);
@@ -4138,19 +4302,22 @@
         .sys-hc-card-label {
             font-size: 11px;
             color: var(--text-muted, #94a3b8);
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
         }
         .sys-hc-card-value {
             font-size: 14px;
             font-weight: 600;
             color: var(--text-primary, #1e293b);
-            margin-top: 2px;
+            margin-top: 3px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
+        .sys-hc-card-value.is-yes { color: #16a34a; }
+        .sys-hc-card-value.is-no { color: var(--text-muted, #94a3b8); }
 
         .sys-basic-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
             gap: 10px;
         }
         .sys-basic-card {
@@ -4168,29 +4335,75 @@
             display: flex; align-items: center; justify-content: center;
             font-size: 15px;
             flex-shrink: 0;
+            background: var(--sys-soft);
+            color: var(--sys-accent);
         }
-        .sys-basic-card-body { min-width: 0; }
+        .sys-basic-card-body { min-width: 0; flex: 1; }
         .sys-basic-card-label {
             font-size: 11px;
             color: var(--text-muted, #94a3b8);
+            margin-bottom: 2px;
         }
         .sys-basic-card-value {
             font-size: 14px;
             font-weight: 600;
             color: var(--text-primary, #1e293b);
-            word-break: break-all;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
-
-        .sys-section-title {
+        .sys-basic-card-value.is-mono {
+            font-family: var(--sys-mono);
+            font-size: 12px;
+            font-weight: 500;
+        }
+        /* Database card: filename + copy + size on one line, full path below */
+        .sys-basic-card--db { align-items: flex-start; grid-column: 1 / -1; }
+        .sys-db-line {
             display: flex;
             align-items: center;
-            gap: 8px;
-            font-size: 13px;
-            font-weight: 600;
-            color: var(--text-secondary, #475569);
-            margin-bottom: 12px;
+            gap: 6px;
+            min-width: 0;
         }
-        .sys-section-title i { font-size: 16px; }
+        .sys-db-name {
+            font-family: var(--sys-mono);
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text-primary, #1e293b);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .sys-db-copy {
+            border: 0;
+            background: transparent;
+            color: var(--text-muted, #94a3b8);
+            padding: 2px 4px;
+            cursor: pointer;
+            font-size: 12px;
+            flex-shrink: 0;
+            transition: color 0.15s;
+        }
+        .sys-db-copy:hover { color: var(--sys-accent); }
+        .sys-db-copy.is-copied { color: #16a34a; }
+        .sys-db-size {
+            margin-left: auto;
+            font-family: var(--sys-font);
+            font-size: 11px;
+            color: var(--text-muted, #94a3b8);
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .sys-db-path {
+            font-family: var(--sys-mono);
+            font-size: 10px;
+            color: var(--text-muted, #94a3b8);
+            opacity: 0.8;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-top: 3px;
+        }
 
         /* ===== Plugin Resources — Enterprise Design ===== */
 

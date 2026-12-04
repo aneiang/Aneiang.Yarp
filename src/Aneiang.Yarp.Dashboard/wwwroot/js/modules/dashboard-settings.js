@@ -31,6 +31,35 @@
         return (bytes / 1024 / 1024 / 1024).toFixed(2) + ' GB';
     }
 
+    // Copy text to clipboard with visual feedback on the triggering button.
+    function copyText(text, btn) {
+        if (!text) return;
+        var targetBtn = btn || $('db-info-copy');
+        var done = function() {
+            if (!targetBtn) return;
+            var icon = targetBtn.querySelector('i');
+            if (icon) icon.className = 'bi bi-check2';
+            targetBtn.classList.add('is-copied');
+            setTimeout(function() {
+                if (icon) icon.className = 'bi bi-clipboard';
+                targetBtn.classList.remove('is-copied');
+            }, 1500);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(done).catch(done);
+        } else {
+            var ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand('copy'); } catch (e) { /* noop */ }
+            document.body.removeChild(ta);
+            done();
+        }
+    }
+
     function renderSystemInfo(data) {
         const container = $('settings-system-content');
         if (!container) return;
@@ -57,12 +86,12 @@
             'ProxyOnly': 'bi-arrow-left-right',
             'DashboardOnly': 'bi-speedometer2'
         };
-        const roleColor = {
-            'Proxy': '#6366f1',
-            'Dashboard': '#10b981',
-            'Admin': '#f59e0b',
-            'Health': '#0ea5e9',
-            'All': '#1e293b'
+        const roleIcon = {
+            'Proxy': 'bi-arrow-left-right',
+            'Dashboard': 'bi-speedometer2',
+            'Admin': 'bi-shield-lock',
+            'Health': 'bi-heart-pulse',
+            'All': 'bi-boxes'
         };
         var html = '';
         var dep = data.deployment || {};
@@ -84,15 +113,16 @@
             html += '<div class="sys-section-title"><i class="bi bi-hdd-network text-info"></i>' + t('settings.system.deploy.endpoints', '端点列表') + '</div>';
             html += '<div class="sys-endpoint-grid">';
             dep.endpoints.forEach(function(ep) {
-                var rc = roleColor[ep.role] || '#64748b';
-                html += '<div class="sys-endpoint-card" style="border-left: 3px solid ' + rc + ';">' +
+                var epIcon = roleIcon[ep.role] || 'bi-hdd-network';
+                html += '<div class="sys-endpoint-card">' +
+                    '<div class="sys-endpoint-icon"><i class="bi ' + epIcon + '"></i></div>' +
                     '<div class="sys-endpoint-card-header">' +
                         '<span class="sys-endpoint-card-name">' + esc(ep.name) + '</span>' +
                         '<span class="sys-endpoint-card-port">' + esc(ep.port) + '</span>' +
                     '</div>' +
                     '<div class="sys-endpoint-card-meta">' +
-                        '<div><i class="bi ' + (ep.isPublic ? 'bi-globe text-warning' : 'bi-lock text-success') + '"></i><code>' + esc(ep.address) + '</code></div>' +
-                        '<div><span class="badge" style="background:' + rc + ';">' + esc(ep.role) + '</span></div>' +
+                        '<span class="sys-endpoint-addr"><i class="bi ' + (ep.isPublic ? 'bi-globe' : 'bi-lock') + '"></i>' + esc(ep.address) + '</span>' +
+                        '<span class="sys-endpoint-role">' + esc(ep.role) + '</span>' +
                     '</div>' +
                 '</div>';
             });
@@ -112,36 +142,57 @@
         html += '<div class="sys-section-title"><i class="bi bi-heart-pulse text-danger"></i>' + t('settings.system.deploy.healthCheck', '健康检查') + '</div>';
         html += '<div class="sys-hc-grid">';
         hcItems.forEach(function(item) {
-            var valColor = item.yes === true ? '#10b981' : item.yes === false ? '#94a3b8' : 'inherit';
+            var valCls = item.yes === true ? ' is-yes' : item.yes === false ? ' is-no' : '';
             html += '<div class="sys-hc-card">' +
                 '<div class="sys-hc-card-label">' + item.label + '</div>' +
-                '<div class="sys-hc-card-value" style="color:' + valColor + ';">' + esc(item.value) + '</div>' +
+                '<div class="sys-hc-card-value' + valCls + '">' + esc(item.value) + '</div>' +
             '</div>';
         });
         html += '</div>';
 
         // --- 基础信息卡片网格 ---
+        var dbPath = data.databaseFile || '';
+        var dbName = dbPath ? dbPath.split(/[\\/]/).pop() : '-';
         var basicItems = [
-            { label: t('settings.system.version', 'Version'), value: data.version || '-', icon: 'bi-tag', bg: '#eef2ff', fg: '#4f46e5' },
-            { label: t('settings.system.routePrefix', 'Route Prefix'), value: data.routePrefix || '-', icon: 'bi-signpost-split', bg: '#ecfdf5', fg: '#059669' },
-            { label: t('settings.system.authMode', 'Auth Mode'), value: authModeLabels[data.authMode] || data.authMode || '-', icon: 'bi-shield-lock', bg: '#fff7ed', fg: '#d97706' },
-            { label: t('settings.system.databaseFile', 'Database File'), value: data.databaseFile || '-', icon: 'bi-hdd', bg: '#f0f9ff', fg: '#0284c7' },
-            { label: t('settings.system.databaseSize', 'Database Size'), value: formatBytes(data.databaseSizeBytes), icon: 'bi-database', bg: '#fef2f2', fg: '#dc2626' }
+            { label: t('settings.system.version', 'Version'), value: data.version || '-', title: data.version || '', icon: 'bi-tag', mono: true },
+            { label: t('settings.system.routePrefix', 'Route Prefix'), value: data.routePrefix || '-', icon: 'bi-signpost-split' },
+            { label: t('settings.system.authMode', 'Auth Mode'), value: authModeLabels[data.authMode] || data.authMode || '-', icon: 'bi-shield-lock' },
+            { label: t('settings.system.database', 'Database'), value: dbName, path: dbPath, size: formatBytes(data.databaseSizeBytes), icon: 'bi-hdd', db: true }
         ];
         html += '<div class="sys-section-title"><i class="bi bi-info-circle text-primary"></i>' + t('settings.system.basic', '基础信息') + '</div>';
         html += '<div class="sys-basic-grid">';
         basicItems.forEach(function(r) {
-            html += '<div class="sys-basic-card">' +
-                '<div class="sys-basic-card-icon" style="background:' + r.bg + ';color:' + r.fg + ';"><i class="bi ' + r.icon + '"></i></div>' +
-                '<div class="sys-basic-card-body">' +
-                    '<div class="sys-basic-card-label">' + r.label + '</div>' +
-                    '<div class="sys-basic-card-value">' + esc(r.value) + '</div>' +
-                '</div>' +
-            '</div>';
+            if (r.db) {
+                html += '<div class="sys-basic-card sys-basic-card--db">' +
+                    '<div class="sys-basic-card-icon"><i class="bi ' + r.icon + '"></i></div>' +
+                    '<div class="sys-basic-card-body">' +
+                        '<div class="sys-basic-card-label">' + r.label + '</div>' +
+                        '<div class="sys-db-line">' +
+                            '<span class="sys-db-name" title="' + esc(r.path) + '">' + esc(r.value) + '</span>' +
+                            '<button class="sys-db-copy" type="button" data-copy-path="' + esc(r.path) + '" title="' + t('settings.db.copyPath', '复制完整路径') + '"><i class="bi bi-clipboard"></i></button>' +
+                            '<span class="sys-db-size">' + esc(r.size) + '</span>' +
+                        '</div>' +
+                        '<div class="sys-db-path" title="' + esc(r.path) + '">' + esc(r.path) + '</div>' +
+                    '</div>' +
+                '</div>';
+            } else {
+                html += '<div class="sys-basic-card">' +
+                    '<div class="sys-basic-card-icon"><i class="bi ' + r.icon + '"></i></div>' +
+                    '<div class="sys-basic-card-body">' +
+                        '<div class="sys-basic-card-label">' + r.label + '</div>' +
+                        '<div class="sys-basic-card-value' + (r.mono ? ' is-mono' : '') + '"' + (r.title ? ' title="' + esc(r.title) + '"' : '') + '>' + esc(r.value) + '</div>' +
+                    '</div>' +
+                '</div>';
+            }
         });
         html += '</div>';
 
         container.innerHTML = html;
+        container.querySelectorAll('.sys-db-copy').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                copyText(btn.getAttribute('data-copy-path'), btn);
+            });
+        });
     }
 
     function renderRestartRequired(data) {
@@ -374,16 +425,35 @@
                 const sys = await DashboardApi.get('/api/settings/system');
                 if (sys) {
                     const nameEl = $('db-info-name');
+                    const pathEl = $('db-info-path');
+                    const copyBtn = $('db-info-copy');
                     const sizeEl = $('db-info-size');
-                    if (nameEl && sys.databaseFile) nameEl.textContent = sys.databaseFile;
+                    const fullPath = sys.databaseFile || '';
+                    const basename = fullPath.split(/[\\/]/).pop() || fullPath;
+
+                    if (nameEl) nameEl.textContent = basename || '—';
+                    if (pathEl) {
+                        pathEl.textContent = fullPath || '—';
+                        pathEl.title = fullPath;
+                    }
+                    if (copyBtn) {
+                        copyBtn.title = fullPath ? fullPath : (copyBtn.title || '');
+                        copyBtn.onclick = () => this._copyDatabasePath(fullPath);
+                    }
                     if (sizeEl && sys.databaseSizeBytes != null) {
                         const kb = sys.databaseSizeBytes / 1024;
+                        const mb = kb / 1024;
                         sizeEl.textContent = kb < 1024
                             ? kb.toFixed(1) + ' KB'
-                            : (kb / 1024).toFixed(2) + ' MB';
+                            : mb.toFixed(2) + ' MB';
+                        sizeEl.title = (sys.databaseSizeBytes).toLocaleString() + ' bytes';
                     }
                 }
             } catch (e) { /* silent fail — info is non-critical */ }
+        },
+
+        _copyDatabasePath(text) {
+            copyText(text, $('db-info-copy'));
         },
 
         async save() {

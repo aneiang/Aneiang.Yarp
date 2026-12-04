@@ -163,6 +163,7 @@
   "stats.noTraffic": "No traffic data",
   "stats.p50Latency": "P50 Latency",
   "stats.p90Latency": "P90 Latency",
+  "stats.p95Latency": "P95 Latency",
   "stats.p99Latency": "P99 Latency",
   "stats.percentage": "Percentage",
   "stats.refresh": "Refresh Stats",

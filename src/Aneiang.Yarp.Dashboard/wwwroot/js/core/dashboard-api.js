@@ -240,11 +240,12 @@
         return this.request(url, { method: 'DELETE', ...bodyOrOptions, ...options });
     };
 
-    window.DashboardApi.download = async function(url, filename) {
+    window.DashboardApi.download = async function(url, filename, options = {}) {
         try {
             const response = await this.request(url, {
                 parseJson: false,
-                requireAuth: true
+                requireAuth: true,
+                ...options
             });
 
             const blob = await response.blob();
@@ -310,6 +311,19 @@
         getLogs: (count = 100) => DashboardApi.get('/api/logs', { count }),
         clearLogs: () => DashboardApi.delete('/api/logs'),
         getLogHistory: (params) => DashboardApi.get('/api/logs/history', params),
+        exportLogs: (params, filename) => {
+            const cleaned = {};
+            Object.keys(params || {}).forEach((key) => {
+                const value = params[key];
+                if (value != null && value !== '' && value !== false) cleaned[key] = value;
+            });
+            const query = new URLSearchParams(cleaned).toString();
+            return DashboardApi.download(
+                '/api/logs/export' + (query ? '?' + query : ''),
+                filename,
+                { timeout: 120000 } // a 100k-row export with bodies can outlast the 30s default
+            );
+        },
         getLogDetail: (id) => DashboardApi.get('/api/logs/detail/' + encodeURIComponent(id)),
         getLogStats: () => DashboardApi.get('/api/logs/stats'),
         getLogSettings: () => DashboardApi.get('/api/logs/settings'),

@@ -163,6 +163,7 @@
   "stats.noTraffic": "暂无流量数据",
   "stats.p50Latency": "P50 耗时",
   "stats.p90Latency": "P90 耗时",
+  "stats.p95Latency": "P95 耗时",
   "stats.p99Latency": "P99 耗时",
   "stats.percentage": "占比",
   "stats.refresh": "刷新统计",

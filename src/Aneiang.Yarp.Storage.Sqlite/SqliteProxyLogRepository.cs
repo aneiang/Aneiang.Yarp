@@ -18,6 +18,7 @@ public sealed class SqliteProxyLogRepository : IProxyLogRepository
     private readonly SqliteProxyLogBatchWriter _writer;
     private readonly SqliteProxyLogReader _reader;
     private readonly SqliteProxyLogAggregator _aggregator;
+    private readonly SqliteProxyLogExportReader _exportReader;
 
     public SqliteProxyLogRepository(
         SqliteConnectionFactory connections,
@@ -28,6 +29,7 @@ public sealed class SqliteProxyLogRepository : IProxyLogRepository
         _writer = new SqliteProxyLogBatchWriter(connections, logger);
         _reader = new SqliteProxyLogReader(connections, _writer);
         _aggregator = new SqliteProxyLogAggregator(connections, _writer);
+        _exportReader = new SqliteProxyLogExportReader(connections, _writer);
     }
 
     public async Task WriteBatchAsync(
@@ -122,6 +124,17 @@ public sealed class SqliteProxyLogRepository : IProxyLogRepository
                 "LIMIT 1000)",
             metaRetentionDays
         );
+
+        // Minute aggregates are bounded by the same retention as the meta rows they summarize.
+        // One DELETE is enough here: there are at most a few rows per minute and endpoint.
+        await using var aggregateCmd = conn.CreateCommand();
+        aggregateCmd.CommandText =
+            "DELETE FROM proxy_log_minute_stats WHERE Bucket < @cutoff";
+        aggregateCmd.Parameters.AddWithValue(
+            "@cutoff",
+            DateTime.Now.AddDays(-metaRetentionDays).ToString("yyyy-MM-dd'T'HH:mm")
+        );
+        await aggregateCmd.ExecuteNonQueryAsync(ct);
     }
 
     private static async Task DeleteExpiredChunksAsync(
@@ -219,5 +232,15 @@ public sealed class SqliteProxyLogRepository : IProxyLogRepository
         return await _aggregator.GetSlowEndpointBucketsAsync(
             startTime, bucketMinutes, thresholdMs, clusterId, ct
         );
+    }
+
+    public async IAsyncEnumerable<ProxyLogExportEntry> StreamForExportAsync(
+        ProxyLogExportQuery query,
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default
+    )
+    {
+        await _writer.EnsureInitializedAsync(ct);
+        await foreach (var entry in _exportReader.StreamAsync(query, ct).WithCancellation(ct))
+            yield return entry;
     }
 }
