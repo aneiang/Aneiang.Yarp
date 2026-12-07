@@ -58,8 +58,7 @@ dotnet publish MyPlugin -c Release -o out
 `plugin.json` is **generated at publish time** from `plugin.manifest.json` plus the csproj properties
 `PluginId` / `PluginDisplayName` / `PluginEntryType` / `Version`. Edit the manifest for scopes,
 capabilities, `order` and the config schema; edit the csproj for identity. The generated project has
-its own README covering what the host validates at load time, and the compatibility matrix lives in
-`docs/plugins/plugin-compatibility.md` in the repository.
+its own README covering what the host validates at load time.
 
 The plugin is configurable out of the box: the manifest ships a three-field schema and the middleware
 reads it per request from the gateway snapshot, so a binding edit shows up in the next response

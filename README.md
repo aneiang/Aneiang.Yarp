@@ -755,7 +755,7 @@ Four things worth knowing first — every one of them is the difference between 
 - **`LoadBalancingPolicy` / `Transform` contributions must go through `IGatewayPluginHostServices`.** Registering them in `ConfigureServices` is a silent no-op.
 
 Scopes, capabilities, `order` and schema versions for the 11 built-in plugins, plus the runtime validation rules
-for `plugin.json`, are in [`docs/plugins/plugin-compatibility.md`](docs/plugins/plugin-compatibility.md).
+for `plugin.json`, are documented in the plugin development guide.
 
 ---
 

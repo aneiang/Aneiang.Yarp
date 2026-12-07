@@ -775,8 +775,7 @@ dotnet publish -c Release -o out
 - **契约程序集不随插件分发**（`ExcludeAssets="runtime"`）。宿主始终用自己的那一份，否则会出现两个互相不认的 `IGatewayPlugin` 类型
 - 需要 `LoadBalancingPolicy` / `Transform` 能力时**必须**走 `IGatewayPluginHostServices`，写进 `ConfigureServices` 会静默不生效
 
-内置 11 个插件的作用域、能力、`order`、schema 版本，以及 `plugin.json` 的运行时校验规则，见
-[`docs/plugins/plugin-compatibility.md`](docs/plugins/plugin-compatibility.md)。
+内置 11 个插件的作用域、能力、`order`、schema 版本，以及 `plugin.json` 的运行时校验规则，见插件开发文档。
 
 ---
 

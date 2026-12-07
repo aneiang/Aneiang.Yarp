@@ -4,9 +4,7 @@ English | [简体中文](CHANGELOG.zh-CN.md)
 
 > Version format: `2.3.0` is the YARP version; the trailing number is this project's iteration.
 
-## 2.3.0.42 (In development)
-
-> Branch `23042`, not published to NuGet yet.
+## 2.3.0.42
 
 - Added endpoint monitoring: stats by actual request path, path parameters merged; slow endpoints tagged "persistent / occasional" instead of percentiles
 - Added service monitoring: online / offline per cluster, 12-hour availability timeline, offline blocks link to logs

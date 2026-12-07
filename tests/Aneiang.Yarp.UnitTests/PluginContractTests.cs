@@ -255,51 +255,6 @@ public class PluginContractTests
         }
     }
 
-    [Fact]
-    public void Builtin_plugins_are_listed_in_the_compatibility_matrix()
-    {
-        var matrix = File.ReadAllText(FindRepositoryFile("docs/plugins/plugin-compatibility.md"));
-
-        // Bidirectional: a plugin missing from the doc is undocumented, and an id in the doc that no
-        // plugin has is a stale row that tells integrators about a plugin that does not exist.
-        foreach (var pluginId in Plugins.Select(p => p.PluginId))
-            Assert.Contains($"`{pluginId}`", matrix, StringComparison.Ordinal);
-
-        // Only the matrix table counts. The rest of the document legitimately mentions field names
-        // (`id`, `dependencies`) inside backticks, which look identical to a table row.
-        var start = matrix.IndexOf("## 内置插件矩阵", StringComparison.Ordinal);
-        Assert.True(start >= 0, "The compatibility matrix section is missing.");
-        var end = matrix.IndexOf("\n## ", start + 1, StringComparison.Ordinal);
-        var section = end > 0 ? matrix[start..end] : matrix[start..];
-
-        var documented = Regex
-            .Matches(section, @"^\| `(?<id>[a-z0-9-]+)` \|", RegexOptions.Multiline)
-            .Select(m => m.Groups["id"].Value)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-
-        Assert.Equal(
-            Plugins.Select(p => p.PluginId).OrderBy(x => x, StringComparer.Ordinal),
-            documented.OrderBy(x => x, StringComparer.Ordinal)
-        );
-    }
-
-    private static string FindRepositoryFile(string relativePath)
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null)
-        {
-            var candidate = Path.Combine(directory.FullName, relativePath);
-            if (File.Exists(candidate))
-                return candidate;
-            directory = directory.Parent;
-        }
-
-        throw new FileNotFoundException(
-            $"Could not find '{relativePath}' above '{AppContext.BaseDirectory}'."
-        );
-    }
-
     private sealed class RecordingDashboardBuilder : IPluginDashboardBuilder
     {
         private readonly List<PluginNavItem> _navItems = [];

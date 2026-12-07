@@ -110,8 +110,7 @@ dotnet publish -c Release -o out
 
 本模板引用 `Aneiang.Yarp.Plugin.Abstractions` 和 `Aneiang.Yarp`，两者都是 **2.3.0.40**，
 并且都带 `ExcludeAssets="runtime"`。契约与核心程序集不随插件分发 —— 宿主始终使用自己的那一份，
-所以插件与宿主的兼容性就是这条包引用的版本约束。宿主版本与契约版本同号，兼容矩阵见仓库
-`docs/plugins/plugin-compatibility.md`。
+所以插件与宿主的兼容性就是这条包引用的版本约束，宿主版本与契约版本同号。
 
 第二个引用（`Aneiang.Yarp`）只是为了 `IGatewaySnapshotPublisher` 这一个类型。插件要读绑定配置就需要
 它；只做转发改写的插件可以去掉，包体也会更小。
