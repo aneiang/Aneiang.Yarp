@@ -19,6 +19,10 @@ Plugin Architecture · Dashboard · Dynamic Routing · WAF · Service Discovery 
 
 ---
 
+> **Repository moved.** The old `github.com/AneiangSoft/Aneiang.Yarp` is no longer maintained. Development continues at [github.com/aneiang/Aneiang.Yarp](https://github.com/aneiang/Aneiang.Yarp). NuGet packages are published as usual.
+
+---
+
 **Aneiang.Yarp** is a production-ready API gateway built on [Microsoft YARP](https://microsoft.github.io/reverse-proxy/) 2.3.0. It ships with everything you'd otherwise build yourself: a **plugin architecture** (11 built-in plugins), a visual **management dashboard**, WAF, AI assistant, multi-provider **service discovery**, notifications, health & circuit-breaker monitoring, and **one-line client auto-registration**.
 
 [📖 Documentation](https://yarp.aneiang.com/docs/index.html#overview) · [🚀 Live Demo](https://yarp-test.aneiang.com/aneiang) `admin` / `demo123` 
