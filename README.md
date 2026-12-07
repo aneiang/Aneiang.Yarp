@@ -708,8 +708,6 @@ Deliberate choices:
 - **403 carries a `reason` code** (`read-only` / `admin-required`) that the UI localizes. You read "this account is read-only and cannot change any configuration", not a bare 403 plus an English sentence.
 - **Hiding write affordances is experience, not a security boundary.** The enforcement is in the filter — between page load and click, the token can be replaced with a higher-privileged one.
 
-See [`docs/adr/ADR-004-rbac-three-roles.md`](docs/adr/ADR-004-rbac-three-roles.md) for the decision record.
-
 ---
 
 ### Management API reference
@@ -757,7 +755,7 @@ Four things worth knowing first — every one of them is the difference between 
 - **`LoadBalancingPolicy` / `Transform` contributions must go through `IGatewayPluginHostServices`.** Registering them in `ConfigureServices` is a silent no-op.
 
 Scopes, capabilities, `order` and schema versions for the 11 built-in plugins, plus the runtime validation rules
-for `plugin.json`, are in [`docs/plugins/plugin-compatibility.md`](docs/plugins/plugin-compatibility.md).
+for `plugin.json`, are documented in the plugin development guide.
 
 ---
 

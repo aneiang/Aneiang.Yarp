@@ -729,8 +729,6 @@ curl -X POST http://localhost:5000/apigateway/api/environments/promote/apply \
 - **403 带 `reason` 码**（`read-only` / `admin-required`），前端翻成本地语言。看到的是"当前账号为只读，不能修改任何配置"，不是一个裸 403 加一句英文
 - **面板按角色隐藏写操作，但这只是体验，不是安全边界**。真正的拦截在过滤器里。页面加载和点击之间，token 可以被换成权限更高的那个
 
-决策记录见 [`docs/adr/ADR-004-rbac-three-roles.md`](docs/adr/ADR-004-rbac-three-roles.md)。
-
 ---
 
 ### 管理 API 文档
@@ -777,8 +775,7 @@ dotnet publish -c Release -o out
 - **契约程序集不随插件分发**（`ExcludeAssets="runtime"`）。宿主始终用自己的那一份，否则会出现两个互相不认的 `IGatewayPlugin` 类型
 - 需要 `LoadBalancingPolicy` / `Transform` 能力时**必须**走 `IGatewayPluginHostServices`，写进 `ConfigureServices` 会静默不生效
 
-内置 11 个插件的作用域、能力、`order`、schema 版本，以及 `plugin.json` 的运行时校验规则，见
-[`docs/plugins/plugin-compatibility.md`](docs/plugins/plugin-compatibility.md)。
+内置 11 个插件的作用域、能力、`order`、schema 版本，以及 `plugin.json` 的运行时校验规则，见插件开发文档。
 
 ---
 

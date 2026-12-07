@@ -396,3 +396,6 @@ samples/**/dotnet-tools.json
 /docs/covers
 /docs/articles
 /.playwright-cli
+
+# 本地文档与运营资料（不入库，仅工作区保留）
+/docs-private/
