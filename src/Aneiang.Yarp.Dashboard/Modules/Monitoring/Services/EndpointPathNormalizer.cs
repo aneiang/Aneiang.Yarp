@@ -35,8 +35,10 @@ public static class EndpointPathNormalizer
             if (i < patternParts.Length)
             {
                 var part = patternParts[i];
-                if (!IsParameter(part)
-                    && !string.Equals(part, pathParts[i], StringComparison.OrdinalIgnoreCase))
+                if (
+                    !IsParameter(part)
+                    && !string.Equals(part, pathParts[i], StringComparison.OrdinalIgnoreCase)
+                )
                 {
                     // Literal segment does not match: this pattern is not the one that served
                     // the request, so collapsing would silently merge unrelated endpoints.

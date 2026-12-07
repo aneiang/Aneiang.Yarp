@@ -192,7 +192,8 @@ internal sealed class SqliteProxyLogAggregator
         await using var cmd = conn.CreateCommand();
 
         var eventFilter = HasColumn("EventType") ? "AND EventType = 'ProxyResponse'" : "";
-        var clusterFilter = clusterId != null && HasColumn("ClusterId") ? "AND ClusterId = @cluster" : "";
+        var clusterFilter =
+            clusterId != null && HasColumn("ClusterId") ? "AND ClusterId = @cluster" : "";
 
         cmd.CommandText = $"""
             WITH base AS (
@@ -238,20 +239,22 @@ internal sealed class SqliteProxyLogAggregator
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
         {
-            result.Add(new ProxyLogEndpointStat
-            {
-                Method = reader.GetString(0),
-                UpstreamPath = reader.GetString(1),
-                RouteId = reader.GetString(2),
-                ClusterId = reader.GetString(3),
-                TotalCount = reader.GetInt32(4),
-                ErrorCount = reader.GetInt32(5),
-                GatewayErrorCount = reader.GetInt32(6),
-                AvgLatencyMs = reader.IsDBNull(7) ? 0 : reader.GetDouble(7),
-                P50LatencyMs = reader.IsDBNull(8) ? 0 : reader.GetDouble(8),
-                P95LatencyMs = reader.IsDBNull(9) ? 0 : reader.GetDouble(9),
-                P99LatencyMs = reader.IsDBNull(10) ? 0 : reader.GetDouble(10),
-            });
+            result.Add(
+                new ProxyLogEndpointStat
+                {
+                    Method = reader.GetString(0),
+                    UpstreamPath = reader.GetString(1),
+                    RouteId = reader.GetString(2),
+                    ClusterId = reader.GetString(3),
+                    TotalCount = reader.GetInt32(4),
+                    ErrorCount = reader.GetInt32(5),
+                    GatewayErrorCount = reader.GetInt32(6),
+                    AvgLatencyMs = reader.IsDBNull(7) ? 0 : reader.GetDouble(7),
+                    P50LatencyMs = reader.IsDBNull(8) ? 0 : reader.GetDouble(8),
+                    P95LatencyMs = reader.IsDBNull(9) ? 0 : reader.GetDouble(9),
+                    P99LatencyMs = reader.IsDBNull(10) ? 0 : reader.GetDouble(10),
+                }
+            );
         }
         return result;
     }
@@ -272,7 +275,8 @@ internal sealed class SqliteProxyLogAggregator
         await using var cmd = conn.CreateCommand();
 
         var eventFilter = HasColumn("EventType") ? "AND EventType = 'ProxyResponse'" : "";
-        var clusterFilter = clusterId != null && HasColumn("ClusterId") ? "AND ClusterId = @cluster" : "";
+        var clusterFilter =
+            clusterId != null && HasColumn("ClusterId") ? "AND ClusterId = @cluster" : "";
 
         cmd.CommandText = $"""
             SELECT
@@ -296,18 +300,20 @@ internal sealed class SqliteProxyLogAggregator
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
         {
-            result.Add(new ProxyLogStatusBucket
-            {
-                ClusterId = reader.GetString(0),
-                TimeBucket = DateTime.Parse(
-                    reader.GetString(1),
-                    CultureInfo.InvariantCulture,
-                    DateTimeStyles.RoundtripKind
-                ),
-                RequestCount = reader.GetInt32(2),
-                ErrorCount = reader.GetInt32(3),
-                GatewayErrorCount = reader.GetInt32(4),
-            });
+            result.Add(
+                new ProxyLogStatusBucket
+                {
+                    ClusterId = reader.GetString(0),
+                    TimeBucket = DateTime.Parse(
+                        reader.GetString(1),
+                        CultureInfo.InvariantCulture,
+                        DateTimeStyles.RoundtripKind
+                    ),
+                    RequestCount = reader.GetInt32(2),
+                    ErrorCount = reader.GetInt32(3),
+                    GatewayErrorCount = reader.GetInt32(4),
+                }
+            );
         }
         return result;
     }
@@ -329,7 +335,8 @@ internal sealed class SqliteProxyLogAggregator
         await using var cmd = conn.CreateCommand();
 
         var eventFilter = HasColumn("EventType") ? "AND EventType = 'ProxyResponse'" : "";
-        var clusterFilter = clusterId != null && HasColumn("ClusterId") ? "AND ClusterId = @cluster" : "";
+        var clusterFilter =
+            clusterId != null && HasColumn("ClusterId") ? "AND ClusterId = @cluster" : "";
 
         cmd.CommandText = $"""
             WITH base AS (
@@ -365,20 +372,22 @@ internal sealed class SqliteProxyLogAggregator
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
         {
-            result.Add(new ProxyLogSlowEndpointBucket
-            {
-                Method = reader.GetString(0),
-                UpstreamPath = reader.GetString(1),
-                RouteId = reader.GetString(2),
-                ClusterId = reader.GetString(3),
-                TimeBucket = DateTime.Parse(
-                    reader.GetString(4),
-                    CultureInfo.InvariantCulture,
-                    DateTimeStyles.RoundtripKind
-                ),
-                RequestCount = reader.GetInt32(5),
-                SlowCount = reader.GetInt32(6),
-            });
+            result.Add(
+                new ProxyLogSlowEndpointBucket
+                {
+                    Method = reader.GetString(0),
+                    UpstreamPath = reader.GetString(1),
+                    RouteId = reader.GetString(2),
+                    ClusterId = reader.GetString(3),
+                    TimeBucket = DateTime.Parse(
+                        reader.GetString(4),
+                        CultureInfo.InvariantCulture,
+                        DateTimeStyles.RoundtripKind
+                    ),
+                    RequestCount = reader.GetInt32(5),
+                    SlowCount = reader.GetInt32(6),
+                }
+            );
         }
         return result;
     }

@@ -207,7 +207,11 @@ public sealed class SqliteProxyLogRepository : IProxyLogRepository
     {
         await _writer.EnsureInitializedAsync(ct);
         return await _aggregator.GetSlowEndpointBucketsAsync(
-            startTime, bucketMinutes, thresholdMs, clusterId, ct
+            startTime,
+            bucketMinutes,
+            thresholdMs,
+            clusterId,
+            ct
         );
     }
 }

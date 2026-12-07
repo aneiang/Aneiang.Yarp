@@ -33,9 +33,22 @@ public class MonitoringController : Controller
         var settings = await _settings.GetAsync(ct);
         var threshold = thresholdMs > 0 ? thresholdMs : settings.SlowThresholdMs;
         var items = await _service.GetSlowEndpointsAsync(
-            minutes, threshold, settings.BucketMinutes, clusterId, page, pageSize, ct
+            minutes,
+            threshold,
+            settings.BucketMinutes,
+            clusterId,
+            page,
+            pageSize,
+            ct
         );
-        return Json(new { code = 200, data = items, thresholdMs = threshold });
+        return Json(
+            new
+            {
+                code = 200,
+                data = items,
+                thresholdMs = threshold,
+            }
+        );
     }
 
     /// <summary>Endpoints with error responses.</summary>
@@ -78,19 +91,20 @@ public class MonitoringController : Controller
             SlowThresholdMs = stored.SlowThresholdMs,
             TimelineHours = hours > 0 ? hours : stored.TimelineHours,
             BucketMinutes = bucketMinutes > 0 ? bucketMinutes : stored.BucketMinutes,
-            Offline502Threshold = offline502Threshold > 0
-                ? offline502Threshold
-                : stored.Offline502Threshold,
+            Offline502Threshold =
+                offline502Threshold > 0 ? offline502Threshold : stored.Offline502Threshold,
         };
         var items = await _service.GetServicesAsync(settings, page, pageSize, ct);
-        return Json(new
-        {
-            code = 200,
-            data = items,
-            hours = settings.TimelineHours,
-            bucketMinutes = settings.BucketMinutes,
-            offline502Threshold = settings.Offline502Threshold,
-        });
+        return Json(
+            new
+            {
+                code = 200,
+                data = items,
+                hours = settings.TimelineHours,
+                bucketMinutes = settings.BucketMinutes,
+                offline502Threshold = settings.Offline502Threshold,
+            }
+        );
     }
 
     /// <summary>Current monitor thresholds.</summary>
