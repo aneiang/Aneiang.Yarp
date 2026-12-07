@@ -31,11 +31,13 @@
             var self = this;
             var windowEl = document.getElementById('monitor-window');
             var refreshBtn = document.getElementById('monitor-refresh');
-            var saveBtn = document.getElementById('setting-save');
 
             if (windowEl) windowEl.addEventListener('change', function () { self.reloadAll(); });
             if (refreshBtn) refreshBtn.addEventListener('click', function () { self.reloadAll(); });
-            if (saveBtn) saveBtn.addEventListener('click', function () { self.saveSettings(); });
+            document.addEventListener('monitor:settings-loaded', function (e) {
+                self._settings = e.detail;
+                self.updateThresholdLabel();
+            });
 
             ['slow', 'error'].forEach(function (kind) {
                 var pager = document.getElementById(kind + '-pager');
@@ -56,57 +58,7 @@
                 });
             });
 
-            this.loadSettings();
             this.reloadAll();
-        },
-
-        loadSettings: async function () {
-            try {
-                var s = await window.DashboardApi.get('/api/monitor/settings') || {};
-                this._settings = s;
-                this.setInput('setting-slow-ms', s.slowThresholdMs);
-                this.setInput('setting-window-min', s.windowMinutes);
-                this.setInput('setting-502-threshold', s.offline502Threshold);
-                this.setInput('setting-bucket-min', s.bucketMinutes);
-                this.updateThresholdLabel();
-            } catch (e) {
-                console.error('[EndpointMonitor] settings load failed:', e);
-            }
-        },
-
-        setInput: function (id, value) {
-            var el = document.getElementById(id);
-            if (el && value != null) el.value = value;
-        },
-
-        saveSettings: async function () {
-            var self = this;
-            var value = function (id, fallback) {
-                var el = document.getElementById(id);
-                var n = parseInt((el || {}).value, 10);
-                return isNaN(n) ? fallback : n;
-            };
-            var payload = {
-                slowThresholdMs: value('setting-slow-ms', 2000),
-                windowMinutes: value('setting-window-min', 5),
-                offline502Threshold: value('setting-502-threshold', 3),
-                timelineHours: 12,
-                bucketMinutes: value('setting-bucket-min', 5)
-            };
-            try {
-                await window.DashboardApi.put('/api/monitor/settings', payload);
-                self._settings = payload;
-                self.updateThresholdLabel();
-                await self.reloadAll();
-                if (window.DashboardDOM && window.DashboardDOM.showMessage) {
-                    window.DashboardDOM.showMessage(t('设置已保存', 'Settings saved'), 'success');
-                }
-            } catch (e) {
-                console.error('[EndpointMonitor] settings save failed:', e);
-                if (window.DashboardDOM && window.DashboardDOM.showMessage) {
-                    window.DashboardDOM.showMessage(t('保存失败', 'Save failed'), 'error');
-                }
-            }
         },
 
         updateThresholdLabel: function () {

@@ -4,7 +4,6 @@ namespace Aneiang.Yarp.Storage;
 public class MonitorSettings
 {
     public int SlowThresholdMs { get; set; } = 2000;
-    public int WindowMinutes { get; set; } = 5;
     public int Offline502Threshold { get; set; } = 3;
     public int TimelineHours { get; set; } = 12;
     public int BucketMinutes { get; set; } = 5;

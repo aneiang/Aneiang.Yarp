@@ -29,6 +29,41 @@
         </div>
     </div>
 
+    <section class="mon-settings">
+        <div class="mon-settings-head">
+            <span class="mon-settings-title"><i class="bi bi-sliders2"></i>@(isEn ? "Thresholds" : "判定阈值")</span>
+            <span class="mon-settings-tip">@(isEn
+                ? "Changing a threshold refreshes the data on both monitor pages."
+                : "修改后两个监控页面的数据都会重新计算。")</span>
+        </div>
+        <div class="mon-settings-body">
+            <div class="mon-field">
+                <label for="setting-slow-ms">@(isEn ? "Slow request threshold (ms)" : "慢请求判定阈值（毫秒）")</label>
+                <input type="number" class="form-control" id="setting-slow-ms" min="100" max="600000">
+                <p class="mon-field-note">@(isEn
+                    ? "Lower means more endpoints are tagged slow. Affects slow endpoint count, slow pattern and slow call ratio."
+                    : "调低会让更多接口被判为慢。影响慢接口数、慢的规律和慢请求占比。")</p>
+            </div>
+            <div class="mon-field">
+                <label for="setting-502-threshold">@(isEn ? "Gateway error count threshold" : "网关错误次数阈值")</label>
+                <input type="number" class="form-control" id="setting-502-threshold" min="1" max="10000">
+                <p class="mon-field-note">@(isEn
+                    ? "Per time bucket. Affects service status and offline periods on the service page."
+                    : "按每个时间桶统计。影响服务页的在线状态与离线时段。")</p>
+            </div>
+            <div class="mon-field">
+                <label for="setting-bucket-min">@(isEn ? "Time bucket (min)" : "时间桶粒度（分钟）")</label>
+                <input type="number" class="form-control" id="setting-bucket-min" min="1" max="60">
+                <p class="mon-field-note">@(isEn
+                    ? "Affects slow-pattern detection and service availability granularity. Smaller is more sensitive."
+                    : "影响慢的规律与服务可用性的统计粒度。调小更敏感。")</p>
+            </div>
+            <div class="mon-field mon-field--action">
+                <button class="mon-save" id="monitor-setting-save">@(isEn ? "Save" : "保存设置")</button>
+            </div>
+        </div>
+    </section>
+
     <div class="mon-kpis">
         <div class="mon-kpi mon-kpi--warning">
             <div class="mon-kpi-icon"><i class="bi bi-hourglass-split"></i></div>
@@ -128,33 +163,10 @@
             : "暂无数据。开启代理日志持久化并访问几次后即可看到统计。")
     </div>
 
-    <details class="mon-settings">
-        <summary><i class="bi bi-sliders2"></i>@(isEn ? "Thresholds" : "判定阈值")</summary>
-        <div class="mon-settings-body">
-            <div class="mon-field">
-                <label for="setting-slow-ms">@(isEn ? "Slow request threshold (ms)" : "慢请求判定阈值（毫秒）")</label>
-                <input type="number" class="form-control" id="setting-slow-ms" min="100" max="600000">
-            </div>
-            <div class="mon-field">
-                <label for="setting-window-min">@(isEn ? "Service offline window (min)" : "服务离线判定窗口（分钟）")</label>
-                <input type="number" class="form-control" id="setting-window-min" min="1" max="1440">
-            </div>
-            <div class="mon-field">
-                <label for="setting-502-threshold">@(isEn ? "Gateway error count threshold" : "网关错误次数阈值")</label>
-                <input type="number" class="form-control" id="setting-502-threshold" min="1" max="10000">
-            </div>
-            <div class="mon-field">
-                <label for="setting-bucket-min">@(isEn ? "Timeline bucket (min)" : "时间桶粒度（分钟）")</label>
-                <input type="number" class="form-control" id="setting-bucket-min" min="1" max="60">
-            </div>
-            <div class="mon-field">
-                <button class="mon-save" id="setting-save">@(isEn ? "Save" : "保存设置")</button>
-            </div>
-        </div>
-    </details>
 </div>
 
 @section Scripts {
+<script src="/_content/Aneiang.Yarp.Dashboard/js/modules/dashboard-monitor-settings.js"></script>
 <script src="/_content/Aneiang.Yarp.Dashboard/js/modules/dashboard-endpoint-monitor.js"></script>
 @await Html.PartialAsync("_DashboardPageInit")
 <script>
@@ -162,6 +174,11 @@
         function boot() {
             if (!window.EndpointMonitorModule) return;
             EndpointMonitorModule.init();
+            if (window.MonitorSettingsModule) {
+                MonitorSettingsModule.init(function () {
+                    EndpointMonitorModule.reloadAll();
+                });
+            }
             document.dispatchEvent(new CustomEvent('dashboard:ready'));
         }
         if (window.DashboardApi) DashboardApi.init();

@@ -76,7 +76,6 @@ public class MonitoringController : Controller
         var settings = new MonitorSettings
         {
             SlowThresholdMs = stored.SlowThresholdMs,
-            WindowMinutes = stored.WindowMinutes,
             TimelineHours = hours > 0 ? hours : stored.TimelineHours,
             BucketMinutes = bucketMinutes > 0 ? bucketMinutes : stored.BucketMinutes,
             Offline502Threshold = offline502Threshold > 0
@@ -108,8 +107,6 @@ public class MonitoringController : Controller
     {
         if (request.SlowThresholdMs is < 100 or > 600000)
             return Json(new { code = 400, message = "slowThresholdMs out of range (100-600000)" });
-        if (request.WindowMinutes is < 1 or > 1440)
-            return Json(new { code = 400, message = "windowMinutes out of range (1-1440)" });
         if (request.Offline502Threshold is < 1 or > 10000)
             return Json(new { code = 400, message = "offline502Threshold out of range (1-10000)" });
         if (request.BucketMinutes is < 1 or > 60)
