@@ -2,13 +2,14 @@
 
 <img src="logo.png" alt="Aneiang.Yarp" width="240" style="border-radius: 15px;"/>
 
-**Aneiang.Yarp — 基于 YARP 的全功能 API 网关**
+**Aneiang.Yarp：基于 YARP 的 API 网关**
 
 插件体系 · Dashboard · 动态路由 · WAF 防火墙 · 服务发现 · AI 助手 · 2FA 验证 · IP 隔离
 
 [![NuGet](https://img.shields.io/nuget/v/Aneiang.Yarp.svg)](https://www.nuget.org/packages/Aneiang.Yarp)
 [![NuGet](https://img.shields.io/nuget/v/Aneiang.Yarp.Dashboard.svg)](https://www.nuget.org/packages/Aneiang.Yarp.Dashboard)
 [![NuGet](https://img.shields.io/nuget/v/Aneiang.Yarp.Client.svg)](https://www.nuget.org/packages/Aneiang.Yarp.Client)
+[![NuGet 下载量](https://img.shields.io/nuget/dt/Aneiang.Yarp.svg)](https://www.nuget.org/packages/Aneiang.Yarp)
 [![YARP](https://img.shields.io/badge/YARP-2.3.0-blue.svg)](https://github.com/microsoft/reverse-proxy)
 [![.NET](https://img.shields.io/badge/.NET-8.0%20%7C%209.0%20%7C%2010.0-purple.svg)](https://dotnet.microsoft.com/)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
@@ -19,9 +20,68 @@
 
 ---
 
-**Aneiang.Yarp** 是基于 [微软 YARP](https://microsoft.github.io/reverse-proxy/) 2.3.0 构建的生产级 API 网关。它开箱即用地提供了你原本需要自行搭建的全部能力：**插件化架构**（11 个内置插件）、可视化**管理面板**、WAF 防火墙、AI 智能助手、多 Provider **服务发现**、通知告警、健康检查与熔断监控，以及微服务**一行代码自动注册**。
+> **仓库已迁移。** 原地址 `github.com/AneiangSoft/Aneiang.Yarp` 已不再维护，后续开发移至 [github.com/aneiang/Aneiang.Yarp](https://github.com/aneiang/Aneiang.Yarp)。NuGet 包照常发布。
 
-[📖 文档](https://yarp.aneiang.com/docs/index.html#overview) · [🚀 在线演示](https://yarp-test.aneiang.com/aneiang) `admin` / `demo123` 
+---
+
+<div align="center">
+
+**YARP 没有管理界面，这个有。还顺带补齐了周边那些原本要自己造的东西。**
+
+<a href="https://yarp-test.aneiang.com/aneiang">
+  <img src="docs/overview.png" alt="Aneiang.Yarp 管理面板" width="100%" style="border:1px solid #d0d7de;border-radius:10px" />
+</a>
+
+<sub>路由、集群、插件、WAF、日志与监控都在一处 · 点击图片可打开在线演示</sub>
+
+</div>
+
+---
+
+**Aneiang.Yarp** 基于 [微软 YARP](https://microsoft.github.io/reverse-proxy/) 2.3.0。它把原本要自己接的东西都装好了：**插件化架构**（11 个内置插件）、可视化**管理面板**、WAF 防火墙、AI 智能助手、多 Provider **服务发现**、通知告警、健康检查与熔断监控，以及微服务**一行代码自动注册**。
+
+[📖 文档](https://yarp.aneiang.com/docs/index.html#overview) · [🚀 在线演示](https://yarp-test.aneiang.com/aneiang) `admin` / `demo123`
+
+---
+
+## 先看几张图
+
+<table>
+  <tr>
+    <th width="33%" align="left">改路由不用重启</th>
+    <th width="33%" align="left">WAF 规则是卡片，不用手写 JSON</th>
+    <th width="33%" align="left">插件中心</th>
+  </tr>
+  <tr>
+    <td><img src="docs/route-list.png" alt="路由配置" width="100%" /></td>
+    <td><img src="docs/waf.png" alt="WAF 规则" width="100%" /></td>
+    <td><img src="docs/plugin.png" alt="插件中心" width="100%" /></td>
+  </tr>
+</table>
+
+每次改动自动生成快照，可回滚。路由匹配不把查询参数算进去，面板直接编辑标准 YARP 配置。
+
+---
+
+## 常见问题
+
+**这是 YARP 的分支吗？**  
+不是。它是在 YARP 2.3.0 之上装的一组 NuGet 包，不改动框架本身，YARP 可以独立升级。
+
+**一定要用管理面板吗？**  
+不用。核心库就是普通 .NET 中间件；`ProxyOnly` 部署模式只跑数据面，不带面板。
+
+**和别的 YARP 管理界面有什么区别？**  
+面板只是其中一块。插件、WAF、客户端自动注册、多环境配置和监控都在网关本体里。
+
+**配置存在哪？**  
+一个 SQLCipher 加密的 SQLite 文件，快照和审计记录放在旁边。多环境部署每个环境一个文件。
+
+**能先试试再装吗？**  
+可以。[在线演示](https://yarp-test.aneiang.com/aneiang)，账号 `admin` / `demo123`，不用注册。
+
+**能用于生产吗？**  
+项目是 MIT 协议，已在真实服务后面运行。先读一遍[部署](#部署)：配置库是单个 SQLite 文件，默认正确做法是单副本。
 
 ---
 
@@ -36,7 +96,7 @@ dotnet add package Aneiang.Yarp.Storage.Sqlite
 ```
 
 ```csharp
-// Program.cs —— 网关
+// Program.cs：网关
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddAneiangYarp();
 builder.Services.AddAneiangStorage();
@@ -49,7 +109,7 @@ app.Run();
 
 Dashboard 地址：`http://localhost:5000/apigateway`
 
-**微服务** —— 启动自动注册，无需额外代码：
+**微服务**：启动自动注册，无需额外代码。
 
 ```bash
 dotnet add package Aneiang.Yarp.Client
@@ -86,16 +146,16 @@ app.Run();
 
 ### Aneiang.Yarp 与裸 YARP 对比
 
-| 需求 | 裸 YARP | Aneiang.Yarp |
-|:-----|:----------|:-------------|
-| 管理界面 | 自行搭建 | ✅ 内置 |
-| 运行时编辑配置 | 仅支持重载文件 | ✅ 增删改查 + 表单/JSON 编辑 + 回滚 + 审计 |
-| 安全防护（WAF） | 无 | ✅ WAF 插件（声明式规则、IP 黑白名单、SQLi / XSS / 路径遍历、monitor 预演） |
-| 微服务注册 | 无 | ✅ 一行代码 REST/gRPC + 心跳自愈 |
-| 可观测性 | 仅日志 | ✅ 指标、请求日志、健康检查、熔断面板 |
-| 服务发现 | 手动维护集群 | ✅ Consul / Nacos / Eureka / K8s / HTTP-JSON / Static |
-| AI 助手 | 无 | ✅ 对话式管理（40 个工具，读写分离） |
-| 扩展性 | 自定义中间件 | ✅ 即插即用的 `IGatewayPlugin` 插件框架 |
+裸 YARP 只有代理本身，下面这些得自己接：
+
+- **管理界面**：面板内置，不用另写一个应用
+- **运行时改配置**：增删改查、表单 + JSON 编辑、快照回滚、操作审计；裸 YARP 只能重载文件
+- **安全防护**：WAF 插件，声明式规则、IP 黑白名单、SQL 注入 / XSS / 路径遍历，支持预演模式
+- **微服务注册**：一行代码，REST / gRPC + 心跳自愈
+- **可观测性**：指标、请求日志、健康检查、熔断面板
+- **服务发现**：Consul / Nacos / Eureka / Kubernetes / HTTP-JSON / Static
+- **AI 助手**：对话式管理，40 个工具，读写分离
+- **扩展性**：`IGatewayPlugin` 插件框架，自己写插件也能接进来
 
 ---
 
@@ -107,14 +167,14 @@ app.Run();
 
 ### 项目亮点
 
-- **插件化架构** —— 一切都是插件；11 个第一方插件提供 WAF、限流、重试、熔断、压缩、缓存、监控等能力。编写自己的 `IGatewayPlugin` 即可在几分钟内扩展网关；**插件市场页**把已装插件、来源（内置 / 外部）与安装/升级/卸载放在一处，外部插件从本机目录装进来。
-- **可视化管理面板** —— 在一个界面统一管理集群、路由、插件、WAF、健康检查、熔断器、日志、通知、审计与配置历史。
-- **运行时动态路由** —— 无需重启即可创建 / 编辑集群与路由，自动持久化并在重启后自动恢复。
-- **原生 YARP 配置编辑** —— 表单 + JSON 双模编辑器，直接面向标准 YARP Schema。
-- **多 Provider 服务发现** —— Consul、Nacos、Eureka、Kubernetes、HTTP-JSON、Static。
-- **客户端一行注册** —— 微服务启动自动注册、关闭自动注销，支持 REST / gRPC + 心跳自愈。
-- **AI 智能助手** —— 以对话方式管理网关；40 个 Function Calling 工具，读写权限严格分离。
-- **灵活部署** —— `Auto` / `AllInOne` / `Split` / `ProxyOnly` / `DashboardOnly`，基于角色的端口路由。
+- **插件化架构**：一切都是插件；11 个第一方插件提供 WAF、限流、重试、熔断、压缩、缓存、监控等能力。编写自己的 `IGatewayPlugin` 即可在几分钟内扩展网关；**插件市场页**把已装插件、来源（内置 / 外部）与安装/升级/卸载放在一处，外部插件从本机目录装进来。
+- **可视化管理面板**：在一个界面统一管理集群、路由、插件、WAF、健康检查、熔断器、日志、通知、审计与配置历史。
+- **运行时动态路由**：无需重启即可创建 / 编辑集群与路由，自动持久化并在重启后自动恢复。
+- **原生 YARP 配置编辑**：表单 + JSON 双模编辑器，直接面向标准 YARP Schema。
+- **多 Provider 服务发现**：Consul、Nacos、Eureka、Kubernetes、HTTP-JSON、Static。
+- **客户端一行注册**：微服务启动自动注册、关闭自动注销，支持 REST / gRPC + 心跳自愈。
+- **AI 智能助手**：以对话方式管理网关；40 个 Function Calling 工具，读写权限严格分离。
+- **部署模式**：`Auto` / `AllInOne` / `Split` / `ProxyOnly` / `DashboardOnly`，基于角色的端口路由。
 
 ---
 
@@ -142,7 +202,7 @@ app.Run();
 
 ### 服务发现
 
-`ServiceDiscoveryRefreshService` 周期从注册中心解析集群目标端点并发布新的 YARP 快照 —— 全程无需重启。按集群绑定（`service-discovery` 插件绑定）。
+`ServiceDiscoveryRefreshService` 周期从注册中心解析集群目标端点并发布新的 YARP 快照，全程无需重启。按集群绑定（`service-discovery` 插件绑定）。
 
 | 模式 | 说明 |
 |:-----|:-----|
@@ -159,13 +219,13 @@ app.Run();
 
 ### 可观测性与生产化
 
-- **Prometheus 指标** —— `GET /metrics` 输出标准文本格式：`gateway_requests_total`、`gateway_request_duration_seconds`（直方图）、`gateway_responses_total{class}`、`gateway_inflight_requests`、`gateway_circuits{state}`、`gateway_config_version`。采集点在代理管道内，不依赖任何插件是否绑定；序列数上限 300，超出并入 `route="other"`，避免基数爆炸。
-- **上游连接池** —— `gateway_upstream_connections{host,state}` 用 `MeterListener` 读取 `System.Net.Http` 内置 Meter，区分 active / idle："池打满"和"上游慢"在请求侧长得一样，但从这两条线一眼能分开。
-- **TTFR** —— `gateway_serving`（0/1）与 `gateway_first_success_seconds`：从进程启动到第一个成功代理请求。"起来了但一条都没转发"是其他所有指标都看不出的故障态。
-- **配置预检** —— `POST /api/config/validate` 在保存前给出带字段定位的错误/提醒；`GET /api/config/integrity` 对全量配置体检（指向不存在集群的路由、无目标节点的集群、重复匹配路径）。**自注册、批量导入、历史回滚、AI 写操作走同一道闸**。
-- **策略名不再是盲填** —— 授权 / CORS / 限流 / 输出缓存四个字段改为下拉，内置 9 个 `gw-*` 策略开箱可用；未注册的名字在保存时即被拒绝，而不是等到构建端点时抛异常。
-- **乐观并发** —— 写操作携带 `X-Config-Version`，版本不一致返回 `409`，避免两个标签页互相覆盖。
-- **单元测试基线** —— `tests/Aneiang.Yarp.UnitTests`，765 个 xUnit 用例覆盖 JSON 容错、配置预检、并发契约、加权负载均衡、灰度发布、指标与告警阈值、链路追踪、WAF、RBAC 角色、OpenAPI 生成、插件契约、i18n 键一致性与端点↔界面覆盖；`.github/workflows/ci.yml` 每次推送跑编译 + 测试 + 打包检查。
+- **Prometheus 指标**：`GET /metrics` 输出标准文本格式：`gateway_requests_total`、`gateway_request_duration_seconds`（直方图）、`gateway_responses_total{class}`、`gateway_inflight_requests`、`gateway_circuits{state}`、`gateway_config_version`。采集点在代理管道内，不依赖任何插件是否绑定；序列数上限 300，超出并入 `route="other"`，避免基数爆炸。
+- **上游连接池**：`gateway_upstream_connections{host,state}` 用 `MeterListener` 读取 `System.Net.Http` 内置 Meter，区分 active / idle："池打满"和"上游慢"在请求侧长得一样，但从这两条线一眼能分开。
+- **TTFR**：`gateway_serving`（0/1）与 `gateway_first_success_seconds`：从进程启动到第一个成功代理请求。"起来了但一条都没转发"是其他所有指标都看不出的故障态。
+- **配置预检**：`POST /api/config/validate` 在保存前给出带字段定位的错误/提醒；`GET /api/config/integrity` 对全量配置体检（指向不存在集群的路由、无目标节点的集群、重复匹配路径）。**自注册、批量导入、历史回滚、AI 写操作走同一道闸**。
+- **策略名不再是盲填**：授权 / CORS / 限流 / 输出缓存四个字段改为下拉，内置 9 个 `gw-*` 策略开箱可用；未注册的名字在保存时即被拒绝，而不是等到构建端点时抛异常。
+- **乐观并发**：写操作携带 `X-Config-Version`，版本不一致返回 `409`，避免两个标签页互相覆盖。
+- **单元测试基线**：`tests/Aneiang.Yarp.UnitTests`，765 个 xUnit 用例覆盖 JSON 容错、配置预检、并发契约、加权负载均衡、灰度发布、指标与告警阈值、链路追踪、WAF、RBAC 角色、OpenAPI 生成、插件契约、i18n 键一致性与端点↔界面覆盖；`.github/workflows/ci.yml` 每次推送跑编译 + 测试 + 打包检查。
 
 ```bash
 dotnet test tests/Aneiang.Yarp.UnitTests
@@ -193,7 +253,7 @@ Grafana 面板模板随包提供，位于包内 `content/observability/grafana-d
 }
 ```
 
-- **比例是精确的**。实现是平滑加权轮询：每 100 次请求，90/10 就是 90 次与 10 次，且交错分布而不是先连发 90 次。YARP 自带的 `PowerOfTwoChoices` 也读 `Weight`，但只在两个随机节点间用它做平局裁决，实际比例会漂移 —— 灰度决策不能建立在"大概"上。
+- **比例是精确的**。实现是平滑加权轮询：每 100 次请求，90/10 就是 90 次与 10 次，且交错分布而不是先连发 90 次。YARP 自带的 `PowerOfTwoChoices` 也读 `Weight`，但只在两个随机节点间用它做平局裁决，实际比例会漂移。灰度决策不能建立在"大概"上。
 - **权重 0 = 停车位**。节点保留在配置里但不接流量，适合"先部署、后放量"。
 - **按人钉住**：请求头 `X-Gateway-Canary: v2`（填 `Tag`）或 `X-Gateway-Canary: v2`（填节点名如 `d2`）会把这次请求强制打到指定节点。典型顺序是"我先钉住自己验证一遍，再把权重从 0 调到 10"。
 - **按目标观测**：`gateway_destination_requests_total{cluster,destination}` 与 `gateway_destination_failures_total{cluster,destination}` 让灰度期间的流量占比和错误率可以逐节点对比；Grafana 模板里对应「Canary split by destination」与「Canary error rate by destination」两块面板。
@@ -203,7 +263,7 @@ Grafana 面板模板随包提供，位于包内 `content/observability/grafana-d
 
 #### 自动放量与自动回滚
 
-权重会算了，接下来要有人盯着看 —— 这件事交给灰度状态机，在 Dashboard「集群」页每行的灰度按钮里操作，或者直接调 `POST /api/canary/rollouts`：
+权重会算了，接下来要有人盯着看。这件事交给灰度状态机，在 Dashboard「集群」页每行的灰度按钮里操作，或者直接调 `POST /api/canary/rollouts`：
 
 ```json
 {
@@ -220,7 +280,7 @@ Grafana 面板模板随包提供，位于包内 `content/observability/grafana-d
 
 几个刻意这么设计的地方：
 
-- **判定顺序是「样本量 → 绝对阈值 → 归因」**。样本不够只 `Hold` 并延长窗口（最多 3 次），不会在 3 个请求 3 个失败时就回滚 —— 那样的自动回滚等于抖动。阈值达标后又分两种：灰度错误率超阈值、**基线也在超** → `Pause`（`baselineDegraded`），不回滚。回滚既救不了火，还会把现场销毁掉。只有基线健康、唯独灰度坏，才是 `RolledBack`（`canaryDegraded`）。
+- **判定顺序是「样本量 → 绝对阈值 → 归因」**。样本不够只 `Hold` 并延长窗口（最多 3 次），不会在 3 个请求 3 个失败时就回滚。那样的自动回滚等于抖动。阈值达标后又分两种：灰度错误率超阈值、**基线也在超** → `Pause`（`baselineDegraded`），不回滚。回滚既救不了火，还会把现场销毁掉。只有基线健康、唯独灰度坏，才是 `RolledBack`（`canaryDegraded`）。
 - **回滚是精确还原，不是写默认值**。开始时会记下 `BaselineExplicitWeights`，回滚时对原本就没有 `Weight` 键的节点**删掉这个键**，而不是写死成 1；集群的 `LoadBalancingPolicy` 也一并还原。
 - **权重没生效会被单独诊断**。灰度侧一个请求都没收到时给 `NoCanaryTraffic` 并点名 `Weighted`，不会伪装成"健康"然后一路推到 100%。
 - **进程内语义**。指标是进程级的，所以"一个集群三台网关"是三次独立 rollout，各自推进各自回滚。多实例协同留给 ADR-1 的单控制面方案。
@@ -246,7 +306,7 @@ Grafana 面板模板随包提供，位于包内 `content/observability/grafana-d
 }
 ```
 
-**插件扩展点**：`PluginCapability` 新增 `LoadBalancingPolicy` 与 `Transform`，第三方插件实现 `IGatewayPluginHostServices.ConfigureHostServices(IServiceCollection)` 即可注册自己的策略（注意走的是宿主容器，不是插件的运行时容器 —— 后者注册的策略 YARP 看不见）。
+**插件扩展点**：`PluginCapability` 新增 `LoadBalancingPolicy` 与 `Transform`，第三方插件实现 `IGatewayPluginHostServices.ConfigureHostServices(IServiceCollection)` 即可注册自己的策略（注意走的是宿主容器，不是插件的运行时容器，后者注册的策略 YARP 看不见）。
 
 #### 指标告警
 
@@ -273,11 +333,11 @@ Grafana 面板模板随包提供，位于包内 `content/observability/grafana-d
 几个刻意这么设计的地方：
 
 - **判定顺序是「窗口 → 样本 → 阈值 → 持续」**，少一步都会变成噪声：一个失败请求就是 100% 错误率，所以样本量不足时**根本不判断**；窗口还没填满时也不会拿 15 秒的数据冒充 60 秒的速率；越线但没撑满 `forSeconds` 只是 `Pending`，不通知。
-- **无数据不等于恢复**。窗口里没有流量时返回 `InsufficientData`，正在 `Firing` 的告警原地保持 —— 否则"上游全挂了、错误计数也停了"会被读成"错误率 0%，一切正常"，而那正是最不该发这条消息的时刻。
+- **无数据不等于恢复**。窗口里没有流量时返回 `InsufficientData`，正在 `Firing` 的告警原地保持。否则"上游全挂了、错误计数也停了"会被读成"错误率 0%，一切正常"，而那正是最不该发这条消息的时刻。
 - **窗口是滑动的**。每跳留一份计数器快照，取"至少一个窗口之前的最新快照"做差，因此每一跳都能判断，而不是滚动窗口里一簇流量被平均掉。`ObservedSeconds` 如实上报实际覆盖时长（tick 会越过窗口，面板上写 74s 就不写 60s）。
 - **`Critical` 以 `Error` 下发**。推送渠道只认 `Error` / `Warning`，其它字符串会落进"一切正常"的绿色勾。
 - **投递状态是可见的**。没有任何平台订阅 `MetricAlert` 事件时，面板顶部直接提示"这些告警只会写进日志"。规则配好了却没人收到，是这类功能最典型的死法。
-- **恢复也发一条**，带持续时长与峰值；但只在 `Pending` 阶段就恢复的不发 —— 没人知道它开始过，也就不该有人收到它结束。
+- **恢复也发一条**，带持续时长与峰值；但只在 `Pending` 阶段就恢复的不发。没人知道它开始过，也就不该有人收到它结束。
 - 规则与历史落盘到 SQLite 同目录的 `metric-alerts.json`；重启时残留的 `Firing` 会被关闭并标记 `gatewayRestarted`，因为原来的计数器基线已经不在了，续不上。
 
 相关接口：`GET /api/alerts`（规则 + 告警 + 投递状态）、`POST /api/alerts/rules`、`DELETE /api/alerts/rules/{id}`、`POST /api/alerts/rules/{id}/test`（发一条测试通知，验证渠道确实通）、`POST /api/alerts/incidents/{id}/mute`（静默只关通知，不停测量）。告警引用的数字在 `/metrics` 里都看得见：`gateway_route_failures_total{route,cluster}`、`gateway_request_duration_seconds`、`gateway_circuits{state}`。
@@ -326,11 +386,11 @@ GET /api/baidu/{**catchAll}          0.0ms  ────────────
 
 - **埋点在核心库，导出在 Dashboard**。`Aneiang.Yarp` 只 `new ActivitySource("Aneiang.Yarp")`，用的是框架自带的 `System.Diagnostics.DiagnosticSource`，**不加任何依赖**；OTel SDK、instrumentation、OTLP exporter 全在 `Aneiang.Yarp.Dashboard`。不开追踪的网关不该被动背上 exporter，更不该在半夜刷"连不上 collector"。
 - **第三方插件零改动就被追踪**。宿主用 `TracedProxyPipelineBuilder` 包住 `IReverseProxyApplicationBuilder`，插件拿到的 `Use()` 自动套一层以插件 id 命名的 span，`ConfigureProxyPipeline` 的签名没变。
-- **只有 5xx 和转发错误才标 `Error`**，4xx 不标（客户端错误不是网关失败，这是 OTel 的约定）。`gateway.short_circuited=true` 表示请求被插件拦下 —— 既没有目标节点也没有转发错误，与"上游挂了"分开。
-- **采样是确定性的**：按 traceId 哈希判定，同一条 trace 永远同一结论，不会记了父 span 丢了子 span；**入站 `traceparent` 的 sampled 标记优先于本地比例** —— 覆盖它会把链路正好在网关处劈成两半。采样率可在面板上用滑杆改，下一个请求即生效。
-- **控制面请求不追踪**。`/{RoutePrefix}`、`/_content`、`/metrics`、`/health|/ready|/live`、`/favicon.ico` 全部排除 —— 追踪页 5 秒轮询否则会把自己填满，把真实流量挤出去。
+- **只有 5xx 和转发错误才标 `Error`**，4xx 不标（客户端错误不是网关失败，这是 OTel 的约定）。`gateway.short_circuited=true` 表示请求被插件拦下，既没有目标节点也没有转发错误，与"上游挂了"分开。
+- **采样是确定性的**：按 traceId 哈希判定，同一条 trace 永远同一结论，不会记了父 span 丢了子 span；**入站 `traceparent` 的 sampled 标记优先于本地比例**。覆盖它会把链路正好在网关处劈成两半。采样率可在面板上用滑杆改，下一个请求即生效。
+- **控制面请求不追踪**。`/{RoutePrefix}`、`/_content`、`/metrics`、`/health|/ready|/live`、`/favicon.ico` 全部排除，否则追踪页 5 秒轮询会把自己填满，把真实流量挤出去。
 - **不装 collector 也能看**。`ExportEnabled: false` 时 span 只进内存缓冲，瀑布图照常渲染。缓冲区三重上限（trace 数 / 每 trace span 数 / 每 span tag 数与长度），且**绝不持有 `Activity` 引用**（那会 pin 住 `HttpContext` 和请求体），span 一结束就拍平成字符串。
-- **启动失败不阻断进程**。endpoint 写错或 collector 不可达时只记下错误，网关照常转发，原因显示在追踪页顶部 —— 网关不该因为观测系统不可用而起不来。
+- **启动失败不阻断进程**。endpoint 写错或 collector 不可达时只记下错误，网关照常转发，原因显示在追踪页顶部。网关不该因为观测系统不可用而起不来。
 - **数字的含义要说清**：页面上采样那一列的「已判定 / 已丢弃」是**判定次数**，含被过滤的控制面请求（采样发生在过滤之前），会大于实际捕获的链路数；"我有多少条链路"看同一行的「内存缓冲」。
 
 导出到 Jaeger（一行拉起一个），`Endpoint` 指到 `4317`（gRPC）或 `4318`（http/protobuf）：
@@ -368,7 +428,7 @@ docker run -d --name jaeger -p 16686:16686 -p 4317:4317 jaegertracing/all-in-one
 
 ### 故障注入
 
-前面几块能力（重试、熔断、指标、告警、自动回滚）都是"等真故障发生时才验证"的东西 —— 而故障总是发生在最不方便的时候，也总在你没盯着面板的时候。故障注入把这件事反过来：**主动把故障造出来，然后看那些组件有没有按你说的反应。**
+前面几块能力（重试、熔断、指标、告警、自动回滚）都是"等真故障发生时才验证"的东西。故障总是发生在最不方便的时候，也总在你没盯着面板的时候。故障注入把这件事反过来：**主动把故障造出来，然后看那些组件有没有按你说的反应。**
 
 配置在「插件中心 → 稳定性 → 故障注入」，绑定到具体路由，走 JSON Schema 校验：
 
@@ -387,18 +447,18 @@ docker run -d --name jaeger -p 16686:16686 -p 4317:4317 jaegertracing/all-in-one
 }
 ```
 
-三类故障可以单独用，也可以叠在一起：**延迟**（在 `delayMinMs`–`delayMaxMs` 之间随机）、**错误状态码**（400–599 + 自定义响应体）、**连接中断**（模拟传输层故障，而不是让上游回一个 5xx —— 这两种情况熔断和重试的处理并不一样，都该演练）。
+三类故障可以单独用，也可以叠在一起：**延迟**（在 `delayMinMs`–`delayMaxMs` 之间随机）、**错误状态码**（400–599 + 自定义响应体）、**连接中断**（模拟传输层故障，而不是让上游回一个 5xx。这两种情况熔断和重试的处理并不一样，都该演练）。
 
 几个和"敢在真实环境用"直接相关的设计：
 
-- **位置是刻意的：它排在代理管线最内侧，紧挨 forwarder。** 只有在这个位置，注入的 5xx 对重试、熔断、指标、告警、灰度回滚来说才**与上游真的坏了无法区分** —— 重试会重试它、熔断会记它、`gateway_route_failures_total` 会加一、告警会响、灰度会因此退回去。放到最外层，这些组件根本看不见故障，演练会"全部通过"，而**一份假的信心比不做演练更危险**。
+- **位置是刻意的：它排在代理管线最内侧，紧挨 forwarder。** 只有在这个位置，注入的 5xx 对重试、熔断、指标、告警、灰度回滚来说才**与上游真的坏了无法区分**。重试会重试它、熔断会记它、`gateway_route_failures_total` 会加一、告警会响、灰度会因此退回去。放到最外层，这些组件根本看不见故障，演练会"全部通过"，而**一份假的信心比不做演练更危险**。
 - **默认什么都不做。** 除了 `enabled`，每个字段都关着；只勾了"启用"的绑定不会改变任何请求。演练必须自己写清要注入什么，否则"跑了一遍没报错"很容易被当成"系统很稳"。
 - **`requiredHeader` 是"敢在生产演练"的前提。** 配上之后只有带该头的请求才被注入，真实用户完全不受影响，你可以拿一个 `curl` 反复验证同一条路由。
 - **`probability` 支持"10% 的请求失败"。** 想证明告警会响不需要把整条路由打死。
-- **`abortConnection` 与 `errorStatusCode` 同时配置时以中断为准** —— 自相矛盾的配置不做猜测。
+- **`abortConnection` 与 `errorStatusCode` 同时配置时以中断为准**。自相矛盾的配置不做猜测。
 - **`announce`（默认开）会给响应加 `X-Fault-Injected: 503`。** 演练最怕的是事后分不清"这次是注入的还是真出了事"，这个头就是那条分界线。要绝对真实的链路（比如验证客户端在裸 5xx 下的表现）可以关掉。
 - **延迟遵守 `RequestAborted`**，客户端放弃就停止计时，否则长延迟会攒下一堆只能等超时的任务；上限 2 分钟，防止手滑把整条路由挂住。
-- **日志只在每个路由首次注入时打 `Warning`**，之后降到 `Debug` —— 100% 比例的演练不该让解释演练的日志把自己淹掉。
+- **日志只在每个路由首次注入时打 `Warning`**，之后降到 `Debug`。100% 比例的演练不该让解释演练的日志把自己淹掉。
 
 **"一键关闭"指的是关掉这条绑定，不是关掉这个插件。** 插件中心会拒绝禁用"还有绑定的插件"（`409 Remove plugin bindings first: route:xxx`），这是为了防止误点把整场演练的配置一起丢掉。演练结束时把绑定的 `enabled` 关掉：下一个请求立刻不再注入，配置原样保留，随时可以重开同一场演练。
 
@@ -411,7 +471,7 @@ curl -X POST http://localhost:5000/apigateway/api/plugin-bindings/batch-enabled 
 
 也可以在面板上一次把这条绑定禁用，效果相同。
 
-> 一个容易踩的点：**注入发生在重试内侧**，所以给配了重试的路由注入 503，实际会按重试策略多打几次，日志里也会看到多次注入记录。这是对的 —— 重试本来就该看见它。反过来说，演练"重试能不能救回来"时这正是你要的现象；演练"告警会不会响"时记得把持续时间算进去。
+> 一个容易踩的点：**注入发生在重试内侧**，所以给配了重试的路由注入 503，实际会按重试策略多打几次，日志里也会看到多次注入记录。这是对的。重试本来就该看见它。反过来说，演练"重试能不能救回来"时这正是你要的现象；演练"告警会不会响"时记得把持续时间算进去。
 
 ---
 
@@ -473,11 +533,11 @@ curl -X POST http://localhost:5000/apigateway/api/plugin-bindings/batch-enabled 
 
 几个刻意的取舍：
 
-- **首屏只有四处可改**：检测什么、在哪里比、比什么、怎么处理。`tag` 只在动作是打标签时出现，`statusCode` 只在拦截时出现，`matchMode` 只在有两个以上条件时出现，`header` / `cookie` 名只在需要它的来源上出现 —— 把 `tag` 摆在一条拦截规则上，只会让人去填一个被丢掉的字段
+- **首屏只有四处可改**：检测什么、在哪里比、比什么、怎么处理。`tag` 只在动作是打标签时出现，`statusCode` 只在拦截时出现，`matchMode` 只在有两个以上条件时出现，`header` / `cookie` 名只在需要它的来源上出现。把 `tag` 摆在一条拦截规则上，只会让人去填一个被丢掉的字段
 - **操作符跟着来源走**。`cidr` 不会出现在路径条件上，`greaterThan` 不会出现在 UA 条件上。值控件也跟着变：方法是个带建议的输入框、大小是数字加单位换算、CIDR 会校验格式、正则用等宽字体
 - **`id` 和 `name` 折在"标识与名称"里**。规则能跑起来之前，没人需要先给它起名
 - **五个模板**：SQL 注入、XSS、路径穿越、IP 网段、仅观察。从一张填好的卡片开始，比从十四个空字段开始可靠
-- **规则可以上下移**。顺序有意义 —— 一条 `allow` 放在前面会短路后面所有规则
+- **规则可以上下移**。顺序有意义：一条 `allow` 放在前面会短路后面所有规则
 
 #### 限流：不是流量整形，是闸门
 
@@ -495,7 +555,7 @@ curl -X POST http://localhost:5000/apigateway/api/plugin-bindings/batch-enabled 
 - **固定窗口，不是滑动窗口**。滑动的目的是"只要长期均值没超就让突发过去"，而闸门存在的意义就是拦住突发；固定窗口还让 `Retry-After` 是精确值
 - **被拒绝的请求不延长窗口**，否则闸门会退化成永久封禁
 - **配额桶与 `rate-limit` 插件完全隔离**。路由配额是对客户的承诺（"1000/min"），WAF 配额是对行为的判断（"五次失败尝试"）。共用键空间意味着被拦的请求会悄悄吃掉客户的合法额度。共享的只有时间语法（`30s` / `1m` / `1h`）
-- **裸数字会被拒绝**。`300` 不是 300 秒，`TimeSpan.Parse("300")` 是 300 **天** —— 与其把单位写错放大成三个月封禁，不如在校验期把它丢掉并记一条 warning
+- **裸数字会被拒绝**。`300` 不是 300 秒，`TimeSpan.Parse("300")` 是 300 **天**。与其把单位写错放大成三个月封禁，不如在校验期把它丢掉并记一条 warning
 - `partition` 可选 `ip`（默认）/ `path` / `ip-path` / `global`
 
 #### monitor：先看命中，再决定拦
@@ -515,7 +575,7 @@ curl -X POST http://localhost:5000/apigateway/api/plugin-bindings/batch-enabled 
 | 维度 | 默认 |
 |:--|:--|
 | 内容类型 | `text/*`、JSON、XML、表单、GraphQL（含 `+json` / `+xml` 后缀） |
-| 明确跳过 | `multipart/*` 与二进制类型 —— 上传信封是传输元数据，不是业务载荷 |
+| 明确跳过 | `multipart/*` 与二进制类型：上传信封是传输元数据，不是业务载荷 |
 | 大小上限 | 64KB（`bodyInspection.maxBytes`，硬上限 1MB） |
 | 超出上限 | 跳过 body 检查，请求照常转发 |
 | 无 `Content-Length` | 跳过（无法在不全量缓冲的前提下判断大小） |
@@ -536,10 +596,10 @@ curl -X POST http://localhost:5000/apigateway/api/plugin-bindings/batch-enabled 
 
 #### 几点值得知道的事实
 
-- **IP 与大小校验是前导，任何规则都绕不过去**。`allow` 规则可以豁免内容检测，但不能豁免 IP 封禁 —— 否则一条写错的条件就等于把黑名单关了
+- **IP 与大小校验是前导，任何规则都绕不过去**。`allow` 规则可以豁免内容检测，但不能豁免 IP 封禁。否则一条写错的条件就等于把黑名单关了
 - **旧配置零迁移**。`enableSqlInjectionDetection`、`ipWhitelist`、`maxRequestBodySize` 这些字段都还在；`rules` 为空时自动合成原来的三条内置规则，行为与升级前一致（除了不再误报）
-- **三个内置开关和规则列表不会同时生效**。规则非空时那三个开关不参与检测 —— 面板里会变灰并写清楚原因，同时提供「转成可编辑规则」把它们变成三条真实规则（顺序与编译器一致：路径穿越 → SQL 注入 → XSS），行为不变，但从此可见可改
-- **面板的校验比后端严，这是故意的**。后端对写错的条件是"丢弃那一条并记 warning"，所以一个空值的条件不会让保存失败 —— 它会悄悄消失，而一条本该只作用于 `/admin` 的规则就变成了全站生效。用户看不到 warning，所以面板必须在保存前就拦住
+- **三个内置开关和规则列表不会同时生效**。规则非空时那三个开关不参与检测。面板里会变灰并写清楚原因，同时提供「转成可编辑规则」把它们变成三条真实规则（顺序与编译器一致：路径穿越 → SQL 注入 → XSS），行为不变，但从此可见可改
+- **面板的校验比后端严，这是故意的**。后端对写错的条件是"丢弃那一条并记 warning"，所以一个空值的条件不会让保存失败。它会悄悄消失，而一条本该只作用于 `/admin` 的规则就变成了全站生效。用户看不到 warning，所以面板必须在保存前就拦住
 - **配置写错不会关掉整个防火墙**。未知字段被忽略，坏正则 / 未知动作只丢弃那一条规则并记 warning，其余规则继续生效
 - **内置检测器匹配的是攻击形状，不是关键词**。`select a size from the list`、`--help`、multipart 的 `------` 边界都不会被拦；`' OR '1'='1`、`admin'--`、`UNION SELECT`、`; DROP TABLE`、`../../etc/passwd` 会被拦
 
@@ -598,7 +658,7 @@ curl -X POST http://localhost:5000/apigateway/api/environments/switch \
 
 几个使用上的事实：
 
-- **切换会重载工作集并刷新页面**，未保存的表单内容会丢 —— 确认框里写了这一点。
+- **切换会重载工作集并刷新页面**，未保存的表单内容会丢。确认框里写了这一点。
 - **日志、指标、链路追踪是运行态数据**，切到没跑过流量的环境后这些页面会是空的。这不是 bug：那个环境确实没有流量。
 - **环境名只允许字母、数字、`_`、`-`**，因为它要进文件名。`../prod` 这类名字在配置加载时就会报错，而不是等到打开库的时候。
 
@@ -622,7 +682,7 @@ curl -X POST http://localhost:5000/apigateway/api/environments/promote/apply \
 几个刻意的选择：
 
 - **差异按字段渲染成文本**（`Destinations: 2 → 5`），不是 `-{...}+{...}`。只比较**会改变流量行为**的字段：改一段描述不算差异
-- **令牌绑定的是配置指纹，不是差异**。第一版用差异做指纹，测试直接证明它会漏：一个"新增"的路由在差异里不带字段明细，于是批准之后偷偷改它的内容，差异完全相同，提升照常通过 —— 审的是一份东西，应用的是另一份
+- **令牌绑定的是配置指纹，不是差异**。第一版用差异做指纹，测试直接证明它会漏：一个"新增"的路由在差异里不带字段明细，于是批准之后偷偷改它的内容，差异完全相同，提升照常通过。审的是一份东西，应用的是另一份
 - **候选配置用它自己的集群校验**。拿 staging 的路由去对 prod 的集群表校验，方向是随机的：既会拦下合法提升，也会放过非法提升
 - **令牌用过即失效**，被拒绝的 apply 不能重放；来源或目标在批准后被任何人改动，apply 会 409 并要求重新走一遍
 
@@ -661,13 +721,13 @@ curl -X POST http://localhost:5000/apigateway/api/environments/promote/apply \
 
 几个刻意的选择：
 
-- **`Users` 为空就退回原来的单账号行为**（按管理员处理）。已有的 `JwtUsername` / `JwtPassword` 配置一个字都不用改 —— 升级不该锁住任何人的面板
+- **`Users` 为空就退回原来的单账号行为**（按管理员处理）。已有的 `JwtUsername` / `JwtPassword` 配置一个字都不用改。升级不该锁住任何人的面板
 - **viewer 按方法拒绝，不按路径白名单**。白名单会随页面增加而失效：新加一个页面就出现一个新的写入口，而没人会记得回去更新那张表
-- **operator 的路径黑名单是"默认允许"的**。新增的运维端点自动可用，代价是必须记得给真正的控制面端点打标记 —— 这个代价被显式接受，因为反方向（运维被自己的面板挡住）每天都在发生
+- **operator 的路径黑名单是"默认允许"的**。新增的运维端点自动可用，代价是必须记得给真正的控制面端点打标记。这个代价被显式接受，因为反方向（运维被自己的面板挡住）每天都在发生
 - **角色放在 JWT 的 `role` claim 里**，所以**降权需要重新登录**（8 小时 token）。这恰好是收紧权限时想要的语义：不靠"等他下次刷新"
-- **认证没开、用 API Key、或用自定义委托时，一律视为隐式管理员**。没有账号可归属时假装有角色，只会锁死存量部署。此时面板不会显示"只读"提示 —— 那句话在那种配置下是假的
+- **认证没开、用 API Key、或用自定义委托时，一律视为隐式管理员**。没有账号可归属时假装有角色，只会锁死存量部署。此时面板不会显示"只读"提示。那句话在那种配置下是假的
 - **403 带 `reason` 码**（`read-only` / `admin-required`），前端翻成本地语言。看到的是"当前账号为只读，不能修改任何配置"，不是一个裸 403 加一句英文
-- **面板按角色隐藏写操作，但这只是体验，不是安全边界**。真正的拦截在过滤器里 —— 页面加载和点击之间，token 可以被换成权限更高的那个
+- **面板按角色隐藏写操作，但这只是体验，不是安全边界**。真正的拦截在过滤器里。页面加载和点击之间，token 可以被换成权限更高的那个
 
 决策记录见 [`docs/adr/ADR-004-rbac-three-roles.md`](docs/adr/ADR-004-rbac-three-roles.md)。
 
@@ -686,8 +746,8 @@ GET <prefix>/api-docs           # 人看的版本：按控制器分组、可过�
 
 几点说明：
 
-- **加一个接口，文档就跟着变**。手写的 spec 在有人加第一个接口的那天就开始漂移，而一份会撒谎的文档比没有文档更糟 —— 它让集成方按图施工，然后在生产上 404。插件自带的控制器（熔断、限流、WAF…）挂在同一个前缀下，同样会被收进来
-- **请求体由 CLR 类型推导；推导不出来就写"任意"**。`JsonElement` 参数（原生 YARP 配置）只标注「结构见文档『配置参考』」，不编一个看起来精确的 schema —— 那会让人写出必然失败的请求
+- **加一个接口，文档就跟着变**。手写的 spec 在有人加第一个接口的那天就开始漂移，而一份会撒谎的文档比没有文档更糟。它让集成方按图施工，然后在生产上 404。插件自带的控制器（熔断、限流、WAF…）挂在同一个前缀下，同样会被收进来
+- **请求体由 CLR 类型推导；推导不出来就写"任意"**。`JsonElement` 参数（原生 YARP 配置）只标注「结构见文档『配置参考』」，不编一个看起来精确的 schema。那会让人写出必然失败的请求
 - **`required` 按 MVC 的规则算**：`[FromBody] Model body` 必填，`Model? body` 或带默认值才可选
 - **403 的说明里带 `reason` 码**（`read-only` / `admin-required`），和 RBAC 一节对应
 - **渲染页零依赖**（不引 CDN、不引 Swagger UI）。一个连自己都解释不了的控制面，恰好会在最需要它的时候（离线、内网、出不去外网）什么都解释不了
@@ -708,9 +768,9 @@ dotnet publish -c Release -o out
 # 或者手工把 out/ 整个目录拷进宿主的 plugins/my-plugin/，再重启
 ```
 
-**面板里的「插件市场」（`<prefix>/plugin-market`）** 是这条链路的入口，四件事都在一屏：装了什么（按来源分内置 / 外部）、各自绑了几个目标、外部插件的升级与卸载、以及外部插件必须满足的契约。安装只做复制与登记，**不重启网关、也不自动启用** —— 启用与绑定仍然在「插件配置」里，这样"装上去"和"开始改流量"是两个动作。安装/升级/卸载要求管理员角色，启用开关要求运维及以上。
+**面板里的「插件市场」（`<prefix>/plugin-market`）** 是这条链路的入口，四件事都在一屏：装了什么（按来源分内置 / 外部）、各自绑了几个目标、外部插件的升级与卸载、以及外部插件必须满足的契约。安装只做复制与登记，**不重启网关、也不自动启用**。启用与绑定仍然在「插件配置」里，这样"装上去"和"开始改流量"是两个动作。安装/升级/卸载要求管理员角色，启用开关要求运维及以上。
 
-三件必须先知道的事 —— 都是"不知道就会写出一段永远不执行的代码"的那种：
+有三件必须先知道的事。都是"不知道就会写出一段永远不执行的代码"的那种：
 
 - **中间件写在 `ConfigureProxyPipeline`**，不是 `ConfigureMiddleware`。应用级管线在启动时就构建好了，插件是之后才启用/重载的，加不进去。`ConfigureMiddleware` 目前只对内置 `waf` 生效
 - **`plugin.json` 是构建时生成的**。`entryAssembly` / `entryType` / `version` 从 csproj 属性推导，因为这三个字段写错只会在**别人装上去**的时候才暴露
@@ -758,7 +818,7 @@ docker build -f deploy/docker/Dockerfile -t aneiang/yarp-gateway:local .
 
 两件必须先知道的事：
 
-- **配置存储是单个 SQLite 文件，所以一个副本才是对的。** 两个副本就是两份互不知道对方的路由表，负载均衡把面板请求轮流发过去，"我刚保存的路由不见了"。要扩数据面用 `Deployment:Mode: Split`，不要 `replicaCount: 2` —— Helm chart 会直接拒绝渲染这种配置并说明原因
+- **配置存储是单个 SQLite 文件，所以一个副本才是对的。** 两个副本就是两份互不知道对方的路由表，负载均衡把面板请求轮流发过去，"我刚保存的路由不见了"。要扩数据面用 `Deployment:Mode: Split`，不要 `replicaCount: 2`。Helm chart 会直接拒绝渲染这种配置并说明原因
 - **配置存储必须挂在容器外。** 数据库里装的是全部路由、快照和审计记录；两个官方产物都已经处理（`VOLUME /app/data` 与带 `helm.sh/resource-policy: keep` 的 PVC）
 
 完整说明（探针、凭据、安全上下文、验证清单）见 [`deploy/README.md`](deploy/README.md)。
@@ -767,7 +827,7 @@ docker build -f deploy/docker/Dockerfile -t aneiang/yarp-gateway:local .
 
 ## 我们明确不做的事
 
-写清楚边界，是为了避免选型时误判 —— 下面这些不是"还没做"，而是**有意不做**：
+写清楚边界，是为了避免选型时误判。下面这些不是"还没做"，而是**有意不做**：
 
 | 不做 | 原因 | 该用什么 |
 |:--|:--|:--|
@@ -822,7 +882,7 @@ docker build -f deploy/docker/Dockerfile -t aneiang/yarp-gateway:local .
 
 1. Fork 本仓库并创建功能分支（`git checkout -b feature/your-feature`）。
 2. 提交时使用清晰的提交信息，说明改动内容与目的。
-3. 保持 **API 接口稳定** —— 新功能尽量以插件形式提供。
+3. 保持 **API 接口稳定**。新功能尽量以插件形式提供。
 4. 新增插件请遵循 `IGatewayPlugin` 清单约定（ID、显示名、版本、作用域、能力），并提供 JSON Schema。
 5. 修改 Dashboard 文案时，同步更新 `zh-CN` 与 `en-US` 两套语言包。
 6. 提交 Pull Request 前请完整编译，确保 **0 警告 / 0 错误**。

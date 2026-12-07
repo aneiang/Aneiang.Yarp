@@ -2,13 +2,14 @@
 
 <img src="logo.png" alt="Aneiang.Yarp" width="240" style="border-radius: 15px;"/>
 
-**Aneiang.Yarp — Full-featured API Gateway powered by YARP**
+**Aneiang.Yarp — API Gateway powered by YARP**
 
 Plugin Architecture · Dashboard · Dynamic Routing · WAF · Service Discovery · AI Assistant · 2FA · IP Isolation
 
 [![NuGet](https://img.shields.io/nuget/v/Aneiang.Yarp.svg)](https://www.nuget.org/packages/Aneiang.Yarp)
 [![NuGet](https://img.shields.io/nuget/v/Aneiang.Yarp.Dashboard.svg)](https://www.nuget.org/packages/Aneiang.Yarp.Dashboard)
 [![NuGet](https://img.shields.io/nuget/v/Aneiang.Yarp.Client.svg)](https://www.nuget.org/packages/Aneiang.Yarp.Client)
+[![NuGet downloads](https://img.shields.io/nuget/dt/Aneiang.Yarp.svg)](https://www.nuget.org/packages/Aneiang.Yarp)
 [![YARP](https://img.shields.io/badge/YARP-2.3.0-blue.svg)](https://github.com/microsoft/reverse-proxy)
 [![.NET](https://img.shields.io/badge/.NET-8.0%20%7C%209.0%20%7C%2010.0-purple.svg)](https://dotnet.microsoft.com/)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
@@ -19,9 +20,68 @@ Plugin Architecture · Dashboard · Dynamic Routing · WAF · Service Discovery 
 
 ---
 
-**Aneiang.Yarp** is a production-ready API gateway built on [Microsoft YARP](https://microsoft.github.io/reverse-proxy/) 2.3.0. It ships with everything you'd otherwise build yourself: a **plugin architecture** (11 built-in plugins), a visual **management dashboard**, WAF, AI assistant, multi-provider **service discovery**, notifications, health & circuit-breaker monitoring, and **one-line client auto-registration**.
+> **Repository moved.** The old `github.com/AneiangSoft/Aneiang.Yarp` is no longer maintained. Development continues at [github.com/aneiang/Aneiang.Yarp](https://github.com/aneiang/Aneiang.Yarp). NuGet packages are published as usual.
 
-[📖 Documentation](https://yarp.aneiang.com/docs/index.html#overview) · [🚀 Live Demo](https://yarp-test.aneiang.com/aneiang) `admin` / `demo123` 
+---
+
+<div align="center">
+
+**YARP has no dashboard. Here's one that also handles plugins, WAF and runtime routing.**
+
+<a href="https://yarp-test.aneiang.com/aneiang">
+  <img src="docs/overview.png" alt="Aneiang.Yarp dashboard" width="100%" style="border:1px solid #d0d7de;border-radius:10px" />
+</a>
+
+<sub>Routes, clusters, plugins, WAF, logs and monitoring in one place · click to try the live demo</sub>
+
+</div>
+
+---
+
+**Aneiang.Yarp** is an API gateway built on [Microsoft YARP](https://microsoft.github.io/reverse-proxy/) 2.3.0. It bundles what you'd otherwise build yourself: a **plugin architecture** (11 built-in plugins), a visual **management dashboard**, WAF, AI assistant, multi-provider **service discovery**, notifications, health & circuit-breaker monitoring, and **one-line client auto-registration**.
+
+[📖 Documentation](https://yarp.aneiang.com/docs/index.html#overview) · [🚀 Live Demo](https://yarp-test.aneiang.com/aneiang) `admin` / `demo123`
+
+---
+
+## See it in action
+
+<table>
+  <tr>
+    <th width="33%" align="left">Edit routes without restarting</th>
+    <th width="33%" align="left">WAF rules as cards, not hand-written JSON</th>
+    <th width="33%" align="left">Plugin center</th>
+  </tr>
+  <tr>
+    <td><img src="docs/route-list.png" alt="Route configuration" width="100%" /></td>
+    <td><img src="docs/waf.png" alt="WAF rules" width="100%" /></td>
+    <td><img src="docs/plugin.png" alt="Plugin center" width="100%" /></td>
+  </tr>
+</table>
+
+Every change is snapshotted and reversible. Query strings are not part of a route; the dashboard edits the standard YARP schema directly.
+
+---
+
+## FAQ
+
+**Is this a fork of YARP?**  
+No. It is a set of NuGet packages on top of YARP 2.3.0. Upgrade YARP independently; nothing is patched in the framework.
+
+**Do I have to use the dashboard?**  
+No. The core library works as a normal .NET middleware. `ProxyOnly` deployment runs the data plane without the admin panel.
+
+**Is this just another admin UI for YARP?**  
+No. The dashboard is one part. Plugins, WAF, client auto-registration, multi-environment config and monitoring live in the gateway itself.
+
+**Where does configuration go?**  
+A SQLCipher-encrypted SQLite file, with snapshots and audit records next to it. Multi-environment deployments use one file per environment.
+
+**Can I try it before installing?**  
+Yes — [live demo](https://yarp-test.aneiang.com/aneiang), `admin` / `demo123`. No signup.
+
+**Can I use it in production?**  
+It is MIT licensed and used behind real services. Read [Deployment](#deployment) first — the config store is a single SQLite file, so one replica is the correct default.
 
 ---
 
@@ -86,16 +146,16 @@ app.Run();
 
 ### Aneiang.Yarp vs. Bare YARP
 
-| Need | Bare YARP | Aneiang.Yarp |
-|:-----|:----------|:-------------|
-| Management UI | Build your own | ✅ Included |
-| Edit config at runtime | Reload file only | ✅ CRUD + form/JSON editor + rollback + audit |
-| Security (WAF) | None | ✅ WAF plugin (declarative rules, IP allow/deny, SQLi / XSS / path traversal, monitor mode) |
-| Microservice registration | None | ✅ One-line REST/gRPC + heartbeat recovery |
-| Observability | Logging only | ✅ Metrics, request logs, health, circuit-breaker panel |
-| Service discovery | Manual clusters | ✅ Consul / Nacos / Eureka / K8s / HTTP-JSON / Static |
-| AI assistant | None | ✅ Chat-based management (40 tools, read/write split) |
-| Extensibility | Custom middleware | ✅ Drop-in `IGatewayPlugin` framework |
+Bare YARP is the proxy. You build the rest:
+
+- **Management UI**: included, no second app to write
+- **Runtime config**: CRUD, form + JSON editor, snapshots, rollback and audit; bare YARP can only reload a file
+- **Security**: WAF plugin with declarative rules, IP allow/deny, SQLi / XSS / path traversal and a monitor mode
+- **Microservice registration**: one line, REST / gRPC with heartbeat recovery
+- **Observability**: metrics, request logs, health checks and a circuit-breaker panel
+- **Service discovery**: Consul / Nacos / Eureka / Kubernetes / HTTP-JSON / Static
+- **AI assistant**: chat-based management, 40 tools with a read/write split
+- **Extensibility**: `IGatewayPlugin` framework, bring your own plugins
 
 ---
 
