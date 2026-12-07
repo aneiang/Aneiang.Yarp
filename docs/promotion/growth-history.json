@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "source": {
+    "github": "https://api.github.com/repos/aneiang/Aneiang.Yarp",
+    "nuget": "https://azuresearch-usnc.nuget.org/query?q=packageid:<pkg>",
+    "demo": "https://yarp-test.aneiang.com/aneiang"
+  },
+  "retentionDays": 90,
+  "entries": [
+    {
+      "date": "2026-12-07",
+      "github": {
+        "stars": 3,
+        "forks": 0,
+        "openIssues": 0
+      },
+      "nuget": {
+        "Aneiang.Yarp": 4779,
+        "Aneiang.Yarp.Dashboard": 3801,
+        "Aneiang.Yarp.Client": 2742
+      },
+      "demo": {
+        "httpStatus": 200,
+        "finalUrl": "https://yarp-test.aneiang.com/aneiang/login"
+      }
+    }
+  ]
+}
