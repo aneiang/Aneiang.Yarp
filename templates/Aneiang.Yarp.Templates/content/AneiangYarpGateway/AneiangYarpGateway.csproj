@@ -12,6 +12,7 @@
         Aneiang.Yarp             — YARP wiring, dynamic routes, config management
         Aneiang.Yarp.Dashboard   — management UI + admin API, and the observability exporters
         Aneiang.Yarp.Storage.Sqlite — the default config store
+        Aneiang.Yarp.Client       — UseYarpKestrelAutoConfig() + gRPC registration client
 
       The dashboard package references every built-in plugin, because configuring a plugin from the
       UI requires knowing its schema. Builds without the dashboard (a pure data plane with routes
@@ -20,5 +21,6 @@
     <PackageReference Include="Aneiang.Yarp" Version="2.3.0.42" />
     <PackageReference Include="Aneiang.Yarp.Dashboard" Version="2.3.0.42" />
     <PackageReference Include="Aneiang.Yarp.Storage.Sqlite" Version="2.3.0.42" />
+    <PackageReference Include="Aneiang.Yarp.Client" Version="2.3.0.42" />
   </ItemGroup>
 </Project>

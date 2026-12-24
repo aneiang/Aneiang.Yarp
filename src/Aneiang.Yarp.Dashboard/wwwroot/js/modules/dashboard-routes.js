@@ -1987,26 +1987,19 @@
                 btnElement.innerHTML = '<i class="bi bi-arrow-clockwise spin"></i>';
             }
             try {
-                const basePath = '/' + (window.__dashboard?.routePrefix || 'apigateway');
-                const token = localStorage.getItem('dashboard_token') || '';
-                const resp = await fetch(basePath + '/api/config/routes/' + encodeURIComponent(routeId) + '/enabled', {
-                    method: 'PUT',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        ...(token ? { 'Authorization': 'Bearer ' + token } : {})
-                    },
-                    body: JSON.stringify({ enabled: enable })
-                });
-                const data = await resp.json();
-                if (data.code === 200) {
-                    window.DashboardModals.showSuccess(enable ? __('route.enabled') : __('route.disabled'));
-                    await self.loadRoutes(true);
-                    document.dispatchEvent(new CustomEvent('dashboard:configChanged', {
-                        detail: { type: 'route', id: routeId, action: enable ? 'enable' : 'disable' }
-                    }));
-                } else {
-                    window.DashboardModals.showError(data.message || __('route.toggleFailed'));
-                }
+                // Go through DashboardApi so the session cookie, config-version precondition,
+                // and 409 handling are applied exactly as on every other config write.
+                // DashboardApi unwraps { code, data } and throws on non-success, so a
+                // successful return is already the validated success path.
+                await window.DashboardApi.put(
+                    '/api/config/routes/' + encodeURIComponent(routeId) + '/enabled',
+                    { enabled: enable }
+                );
+                window.DashboardModals.showSuccess(enable ? __('route.enabled') : __('route.disabled'));
+                await self.loadRoutes(true);
+                document.dispatchEvent(new CustomEvent('dashboard:configChanged', {
+                    detail: { type: 'route', id: routeId, action: enable ? 'enable' : 'disable' }
+                }));
             } catch (error) {
                 console.error('[Routes] Toggle enabled failed:', error);
                 window.DashboardModals.showError(__('route.toggleFailed') + ': ' + error.message);

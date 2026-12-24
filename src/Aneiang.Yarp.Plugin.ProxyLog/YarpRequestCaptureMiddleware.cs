@@ -68,12 +68,17 @@ public sealed class YarpRequestCaptureMiddleware
                 out var settings
             )
             || _filter.IsSkippedRequest(context)
-            || (settings.SamplingEnabled && Random.Shared.NextDouble() > settings.SamplingRate)
         )
         {
             await _next(context);
             return;
         }
+
+        // Decide sampling once, up front. An unsampled request skips the expensive body
+        // buffering and sanitization now; the same decision is reused after the response.
+        // 5xx and slow requests are forced back in by ILogFilter.ShouldLog at that point.
+        var sampled = !settings.SamplingEnabled || Random.Shared.NextDouble() <= settings.SamplingRate;
+        context.Items[ProxyLogSampleKeys.Sampled] = sampled;
 
         // ── Phase 1: Capture request data (before _next) ──
         var timestamp = DateTime.Now;
@@ -81,7 +86,8 @@ public sealed class YarpRequestCaptureMiddleware
         var upstreamPath = context.Request.Path + context.Request.QueryString.Value;
 
         var captureRequestBody =
-            settings.RequestBodyCaptureEnabled
+            sampled
+            && settings.RequestBodyCaptureEnabled
             && ProxyLogBodyReader.IsRequestBodyCaptureSafe(context.Request);
         var requestBody = captureRequestBody
             ? await ProxyLogBodyReader.ReadRequestBodyAsync(
@@ -105,7 +111,7 @@ public sealed class YarpRequestCaptureMiddleware
         Stream? originalBody = null;
         Microsoft.AspNetCore.Http.Features.IHttpResponseBodyFeature? originalBodyFeature = null;
 
-        if (settings.ResponseBodyCaptureEnabled)
+        if (sampled && settings.ResponseBodyCaptureEnabled)
         {
             responseBodyStream = ProxyLogBodyReader.SetupResponseCapture(
                 context,
@@ -127,7 +133,17 @@ public sealed class YarpRequestCaptureMiddleware
             routeId ??= proxyFeature?.Route?.Config?.RouteId;
             var clusterId = proxyFeature?.Route?.Config?.ClusterId;
 
-            if (settings.ErrorsOnly && context.Response.StatusCode < 400)
+            // Real-time statistics cover every proxied request, not just sampled ones —
+            // they feed the capacity panel and must not follow the logging sample rate.
+            _statistics.RecordRequest(
+                context.Response.StatusCode,
+                (long)(elapsed.TotalMilliseconds * 1000),
+                routeId != null ? routeId.GetHashCode() : 0,
+                clusterId != null ? clusterId.GetHashCode() : 0
+            );
+
+            var elapsedMs = elapsed.TotalMilliseconds;
+            if (!_filter.ShouldLog(context, routeId, elapsedMs))
                 return;
 
             // ── Phase 5: Process response data ──
@@ -180,14 +196,6 @@ public sealed class YarpRequestCaptureMiddleware
                 responseHeaders,
                 downstreamText,
                 downstreamTruncated
-            );
-
-            // ── Phase 7: Record statistics (zero-allocation hot path) ──
-            _statistics.RecordRequest(
-                context.Response.StatusCode,
-                (long)(elapsed.TotalMilliseconds * 1000),
-                routeId != null ? routeId.GetHashCode() : 0,
-                clusterId != null ? clusterId.GetHashCode() : 0
             );
         }
         finally

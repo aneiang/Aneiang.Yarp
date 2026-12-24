@@ -7,6 +7,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Aneiang.Yarp\Aneiang.Yarp.csproj" />
+    <ProjectReference Include="..\..\src\Aneiang.Yarp.Client\Aneiang.Yarp.Client.csproj" />
     <ProjectReference Include="..\..\src\Aneiang.Yarp.Dashboard\Aneiang.Yarp.Dashboard.csproj" />
     <ProjectReference Include="..\..\src\Aneiang.Yarp.Storage.Sqlite\Aneiang.Yarp.Storage.Sqlite.csproj" />
     <!--<PackageReference Include="Aneiang.Yarp" Version="2.3.0.42" />

@@ -195,7 +195,11 @@ public sealed class McpServerHost : BackgroundService
             {
                 await app.StopAsync(CancellationToken.None);
             }
-            catch { }
+            catch (Exception ex)
+            {
+                // Dispose still has to run; a failed graceful stop must not strand the host.
+                _logger.LogWarning(ex, "MCP app failed to stop gracefully; disposing anyway");
+            }
             await app.DisposeAsync();
         }
     }

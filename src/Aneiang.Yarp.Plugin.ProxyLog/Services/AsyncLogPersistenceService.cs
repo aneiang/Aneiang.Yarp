@@ -31,9 +31,9 @@ public sealed class AsyncLogPersistenceService : IProxyLogPersistenceService, IP
     private readonly IGatewayPluginManager _pluginManager;
     private readonly ILogger<AsyncLogPersistenceService> _logger;
     private long _writtenCount;
-    private DateTime _lastCleanup = DateTime.Now;
     private CancellationTokenSource? _cts;
     private Task? _consumeTask;
+    private Task? _cleanupTask;
     private DateTimeOffset? _startedAt;
     private DateTimeOffset? _stoppedAt;
     private Exception? _lastError;
@@ -79,6 +79,7 @@ public sealed class AsyncLogPersistenceService : IProxyLogPersistenceService, IP
         _startedAt = DateTimeOffset.UtcNow;
         _cts = new CancellationTokenSource();
         _consumeTask = Task.Run(() => ConsumeLoopAsync(_cts.Token), CancellationToken.None);
+        _cleanupTask = Task.Run(() => CleanupLoopAsync(_cts.Token), CancellationToken.None);
         return ValueTask.CompletedTask;
     }
 
@@ -90,17 +91,20 @@ public sealed class AsyncLogPersistenceService : IProxyLogPersistenceService, IP
         try
         {
             await _consumeTask.WaitAsync(cancellationToken);
+            if (_cleanupTask is not null)
+                await _cleanupTask.WaitAsync(cancellationToken);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { }
         catch (Exception ex)
         {
             _lastError = ex;
             Interlocked.Increment(ref _failureCount);
-            _logger.LogWarning(ex, "AsyncLogPersistenceService consume task stopped with error");
+            _logger.LogWarning(ex, "AsyncLogPersistenceService stopped with error");
         }
         _cts?.Dispose();
         _cts = null;
         _consumeTask = null;
+        _cleanupTask = null;
         _stoppedAt = DateTimeOffset.UtcNow;
         _logger.LogInformation(
             "AsyncLogPersistenceService stopped. Written: {WrittenCount}, Dropped: {DroppedCount}",
@@ -141,50 +145,82 @@ public sealed class AsyncLogPersistenceService : IProxyLogPersistenceService, IP
     private async Task ConsumeLoopAsync(CancellationToken ct)
     {
         const int batchSize = 100;
-        var reader = _logStore.PersistenceReader;
+        var main = _logStore.PersistenceReader;
+        var priority = _logStore.PriorityReader;
         var batch = new List<LogEntry>(batchSize);
+
+        // Drain the priority lane first; returns true when anything was read.
+        bool DrainPriority()
+        {
+            var added = false;
+            while (batch.Count < batchSize && priority.TryRead(out var entry))
+            {
+                batch.Add(entry);
+                added = true;
+            }
+            return added;
+        }
 
         try
         {
-            while (await reader.WaitToReadAsync(ct))
+            while (true)
             {
                 batch.Clear();
-                if (!reader.TryRead(out var first))
-                    continue;
+                DrainPriority();
 
-                batch.Add(first);
+                if (batch.Count == 0 && !await main.WaitToReadAsync(ct))
+                    break;
+
                 using var flushDelay = new CancellationTokenSource(TimeSpan.FromMilliseconds(500));
                 while (batch.Count < batchSize)
                 {
-                    while (batch.Count < batchSize && reader.TryRead(out var entry))
+                    // Both lanes completed and drained: nothing more will ever arrive.
+                    if (
+                        main.Completion.IsCompleted
+                        && priority.Completion.IsCompleted
+                        && batch.Count == 0
+                    )
+                        return;
+
+                    // Always check priority first, then the main lane.
+                    DrainPriority();
+                    while (batch.Count < batchSize && main.TryRead(out var entry))
                         batch.Add(entry);
+                    DrainPriority();
 
                     if (batch.Count >= batchSize || flushDelay.IsCancellationRequested)
                         break;
 
+                    // Wait for either lane. A short timeout lets a priority entry arriving
+                    // during a quiet main lane be picked up promptly.
+                    using var waitCts = CancellationTokenSource.CreateLinkedTokenSource(
+                        flushDelay.Token,
+                        ct
+                    );
                     try
                     {
-                        if (!await reader.WaitToReadAsync(flushDelay.Token))
-                            break;
+                        var mainWait = main.WaitToReadAsync(waitCts.Token).AsTask();
+                        var priorityWait = priority.WaitToReadAsync(waitCts.Token).AsTask();
+                        var winner = await Task.WhenAny(mainWait, priorityWait);
+                        waitCts.Cancel();
+                        // Observe the losing task so cancellation never surfaces as an
+                        // unobserved task exception.
+                        var loser = ReferenceEquals(winner, mainWait) ? priorityWait : mainWait;
+                        _ = loser.ContinueWith(
+                            t => _ = t.Exception,
+                            TaskContinuationOptions.OnlyOnFaulted
+                        );
+                        _ = winner;
                     }
-                    catch (OperationCanceledException) when (flushDelay.IsCancellationRequested)
+                    catch (OperationCanceledException) when (
+                        flushDelay.IsCancellationRequested || ct.IsCancellationRequested
+                    )
                     {
                         break;
                     }
                 }
 
                 await FlushBatchAsync(batch, ct);
-
-                if (DateTime.Now - _lastCleanup > TimeSpan.FromHours(1))
-                {
-                    var settings = _runtimeSettings.Current;
-                    await _writer.CleanupAsync(
-                        settings.MetaRetentionDays,
-                        settings.BodyRetentionDays,
-                        ct
-                    );
-                    _lastCleanup = DateTime.Now;
-                }
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -194,7 +230,16 @@ public sealed class AsyncLogPersistenceService : IProxyLogPersistenceService, IP
         finally
         {
             batch.Clear();
-            while (reader.TryRead(out var entry))
+            while (priority.TryRead(out var entry))
+            {
+                batch.Add(entry);
+                if (batch.Count < batchSize)
+                    continue;
+
+                await FlushBatchAsync(batch, CancellationToken.None);
+                batch.Clear();
+            }
+            while (main.TryRead(out var entry))
             {
                 batch.Add(entry);
                 if (batch.Count < batchSize)
@@ -206,6 +251,37 @@ public sealed class AsyncLogPersistenceService : IProxyLogPersistenceService, IP
 
             if (batch.Count > 0)
                 await FlushBatchAsync(batch, CancellationToken.None);
+        }
+    }
+
+    /// <summary>
+    /// Independent retention loop. Keeping cleanup off the consume loop means a large
+    /// DELETE backlog can never stall log ingestion — the two share only the SQLite
+    /// write lock, and cleanup commits in bounded chunks.
+    /// </summary>
+    private async Task CleanupLoopAsync(CancellationToken ct)
+    {
+        // Delay the first pass so startup is not spent deleting before the service is warm.
+        using var timer = new PeriodicTimer(TimeSpan.FromHours(1));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(ct))
+            {
+                var settings = _runtimeSettings.Current;
+                await _writer.CleanupAsync(
+                    settings.MetaRetentionDays,
+                    settings.BodyRetentionDays,
+                    ct
+                );
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            // Cleanup is best-effort; a failure here must not take down the service.
+            _lastError = ex;
+            Interlocked.Increment(ref _failureCount);
+            _logger.LogWarning(ex, "Log retention loop stopped with error");
         }
     }
 

@@ -1,4 +1,5 @@
 using Aneiang.Yarp.Dashboard.Infrastructure;
+using Aneiang.Yarp.Dashboard.Infrastructure.Export;
 using Aneiang.Yarp.Dashboard.Modules.Dashboard.Models;
 using Aneiang.Yarp.Dashboard.Modules.Dashboard.Services;
 using Aneiang.Yarp.Plugin.ProxyLog.Models;
@@ -17,18 +18,21 @@ public class DashboardLogController : Controller
     private readonly IDashboardLogQueryService _logQuery;
     private readonly IProxyLogPersistenceService _persistenceService;
     private readonly LogSettingsService _logSettings;
+    private readonly ILogExportService _exportService;
     private readonly DashboardOptions _options;
 
     public DashboardLogController(
         IDashboardLogQueryService logQuery,
         IProxyLogPersistenceService persistenceService,
         LogSettingsService logSettings,
+        ILogExportService exportService,
         IOptions<DashboardOptions> dashboardOptions
     )
     {
         _logQuery = logQuery;
         _persistenceService = persistenceService;
         _logSettings = logSettings;
+        _exportService = exportService;
         _options = dashboardOptions.Value;
     }
 
@@ -79,6 +83,43 @@ public class DashboardLogController : Controller
         request.Page = Math.Max(1, request.Page);
         var result = await _logQuery.GetHistoryLogsAsync(request, ct);
         return Json(new { code = 200, data = result });
+    }
+
+    /// <summary>
+    /// Stream filtered historical logs to a CSV or JSON file. Uses the same filters as
+    /// /api/logs/history so what the operator sees on screen is what gets exported.
+    /// </summary>
+    [HttpGet("api/logs/export")]
+    public async Task<IActionResult> ExportLogs(
+        [FromQuery] ProxyLogExportQuery query,
+        [FromQuery] string? format = "csv",
+        CancellationToken ct = default
+    )
+    {
+        if (!_options.ProxyLog.LogPersistenceEnabled)
+            return BadRequest(new { code = 400, message = "Log persistence is not enabled" });
+
+        var sink = _exportService.Resolve(format);
+        if (sink == null)
+            return BadRequest(new
+            {
+                code = 400,
+                message = $"Unsupported export format: {format}. Use csv or json.",
+            });
+
+        query.MaxRows = Math.Clamp(query.MaxRows, 1, 100_000);
+        Response.ContentType = sink.ContentType;
+        Response.Headers.ContentDisposition =
+            $"attachment; filename=\"proxy-logs-{DateTime.Now:yyyyMMdd-HHmmss}.{sink.FileExtension}\"";
+
+        await _exportService.ExportAsync(
+            sink.Format,
+            query,
+            User?.Identity?.Name ?? "anonymous",
+            Response.Body,
+            ct
+        );
+        return new EmptyResult();
     }
 
     /// <summary>Single log detail (full body/headers) from SQLite.</summary>

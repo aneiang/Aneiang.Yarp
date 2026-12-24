@@ -1,5 +1,6 @@
 using Aneiang.Yarp.Storage;
 using Aneiang.Yarp.Storage.Entities;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
 
 namespace Aneiang.Yarp.Storage.Sqlite;
@@ -17,6 +18,7 @@ public sealed class SqliteProxyLogRepository : IProxyLogRepository
     private readonly SqliteProxyLogBatchWriter _writer;
     private readonly SqliteProxyLogReader _reader;
     private readonly SqliteProxyLogAggregator _aggregator;
+    private readonly SqliteProxyLogExportReader _exportReader;
 
     public SqliteProxyLogRepository(
         SqliteConnectionFactory connections,
@@ -27,6 +29,7 @@ public sealed class SqliteProxyLogRepository : IProxyLogRepository
         _writer = new SqliteProxyLogBatchWriter(connections, logger);
         _reader = new SqliteProxyLogReader(connections, _writer);
         _aggregator = new SqliteProxyLogAggregator(connections, _writer);
+        _exportReader = new SqliteProxyLogExportReader(connections, _writer);
     }
 
     public async Task WriteBatchAsync(
@@ -70,6 +73,7 @@ public sealed class SqliteProxyLogRepository : IProxyLogRepository
         string? keyword = null,
         string? eventType = null,
         string? upstreamPath = null,
+        string? traceId = null,
         CancellationToken ct = default
     )
     {
@@ -87,6 +91,7 @@ public sealed class SqliteProxyLogRepository : IProxyLogRepository
             keyword,
             eventType,
             upstreamPath,
+            traceId,
             ct
         );
     }
@@ -100,36 +105,54 @@ public sealed class SqliteProxyLogRepository : IProxyLogRepository
         await _writer.EnsureInitializedAsync(ct);
         await using var conn = _connections.CreateConnection();
         await conn.OpenAsync(ct);
-        await using var tx = conn.BeginTransaction();
-        try
-        {
-            await using var bodyCmd = conn.CreateCommand();
-            bodyCmd.Transaction = tx;
-            bodyCmd.CommandTimeout = 60;
-            bodyCmd.CommandText = """
-                DELETE FROM proxy_logs_body
-                WHERE MetaId IN (
-                    SELECT m.Id FROM proxy_logs_meta m
-                    WHERE m.Timestamp < datetime('now', @bodyDays || ' days')
-                )
-                """;
-            bodyCmd.Parameters.AddWithValue("@bodyDays", $"-{bodyRetentionDays}");
-            await bodyCmd.ExecuteNonQueryAsync(ct);
 
-            await using var metaCmd = conn.CreateCommand();
-            metaCmd.Transaction = tx;
-            metaCmd.CommandTimeout = 60;
-            metaCmd.CommandText =
-                "DELETE FROM proxy_logs_meta WHERE Timestamp < datetime('now', @metaDays || ' days')";
-            metaCmd.Parameters.AddWithValue("@metaDays", $"-{metaRetentionDays}");
-            await metaCmd.ExecuteNonQueryAsync(ct);
+        // Delete in bounded chunks so a large backlog never holds a write lock long enough
+        // to stall the persistence consumer. Each chunk commits before the next begins.
+        await DeleteExpiredChunksAsync(
+            conn,
+            ct,
+            "DELETE FROM proxy_logs_body WHERE MetaId IN (" +
+                "SELECT m.Id FROM proxy_logs_meta m WHERE m.Timestamp < datetime('now', @days || ' days') " +
+                "LIMIT 1000)",
+            bodyRetentionDays
+        );
+        await DeleteExpiredChunksAsync(
+            conn,
+            ct,
+            "DELETE FROM proxy_logs_meta WHERE Id IN (" +
+                "SELECT Id FROM proxy_logs_meta WHERE Timestamp < datetime('now', @days || ' days') " +
+                "LIMIT 1000)",
+            metaRetentionDays
+        );
 
-            await tx.CommitAsync(ct);
-        }
-        catch
+        // Minute aggregates are bounded by the same retention as the meta rows they summarize.
+        // One DELETE is enough here: there are at most a few rows per minute and endpoint.
+        await using var aggregateCmd = conn.CreateCommand();
+        aggregateCmd.CommandText =
+            "DELETE FROM proxy_log_minute_stats WHERE Bucket < @cutoff";
+        aggregateCmd.Parameters.AddWithValue(
+            "@cutoff",
+            DateTime.Now.AddDays(-metaRetentionDays).ToString("yyyy-MM-dd'T'HH:mm")
+        );
+        await aggregateCmd.ExecuteNonQueryAsync(ct);
+    }
+
+    private static async Task DeleteExpiredChunksAsync(
+        SqliteConnection conn,
+        CancellationToken ct,
+        string sql,
+        int retentionDays
+    )
+    {
+        while (true)
         {
-            await tx.RollbackAsync(CancellationToken.None);
-            throw;
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandTimeout = 30;
+            cmd.CommandText = sql;
+            cmd.Parameters.AddWithValue("@days", $"-{retentionDays}");
+            var deleted = await cmd.ExecuteNonQueryAsync(ct);
+            if (deleted < 1000)
+                break;
         }
     }
 
@@ -213,5 +236,15 @@ public sealed class SqliteProxyLogRepository : IProxyLogRepository
             clusterId,
             ct
         );
+    }
+
+    public async IAsyncEnumerable<ProxyLogExportEntry> StreamForExportAsync(
+        ProxyLogExportQuery query,
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default
+    )
+    {
+        await _writer.EnsureInitializedAsync(ct);
+        await foreach (var entry in _exportReader.StreamAsync(query, ct).WithCancellation(ct))
+            yield return entry;
     }
 }

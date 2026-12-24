@@ -155,10 +155,12 @@
         _renderLatencyChart: function (id, percentiles) {
             var chart = this._getChart(id);
             if (!chart) return;
-            chart.data.labels = ['P50', 'P90', 'P99'];
+            // P95 is the SLO-friendly percentile; fall back to P90 for older cached payloads.
+            var p95 = percentiles.p95 != null ? percentiles.p95 : percentiles.p90;
+            chart.data.labels = ['P50', 'P95', 'P99'];
             chart.data.datasets = [{
                 label: 'Latency (ms)',
-                data: [percentiles.p50 || 0, percentiles.p90 || 0, percentiles.p99 || 0],
+                data: [percentiles.p50 || 0, p95 || 0, percentiles.p99 || 0],
                 backgroundColor: ['#22c55e', '#f59e0b', '#ef4444'],
                 barThickness: 40
             }];

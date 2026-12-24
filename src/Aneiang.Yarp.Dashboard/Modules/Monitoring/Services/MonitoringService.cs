@@ -11,6 +11,9 @@ namespace Aneiang.Yarp.Dashboard.Modules.Monitoring.Services;
 /// </summary>
 public sealed class MonitoringService
 {
+    /// <summary>Most recent offline periods returned to the UI; the full count is reported separately.</summary>
+    private const int MaxOfflineSegments = 50;
+
     private readonly IProxyLogRepository _logs;
     private readonly IDashboardRouteQueryService _routes;
     private readonly IDashboardClusterQueryService _clusters;
@@ -42,11 +45,7 @@ public sealed class MonitoringService
     )
     {
         var items = await GetMergedEndpointsAsync(
-            windowMinutes,
-            clusterId,
-            ct,
-            thresholdMs,
-            bucketMinutes
+            windowMinutes, clusterId, ct, thresholdMs, bucketMinutes
         );
         var filtered = items
             .Where(e => e.SlowCount > 0)
@@ -73,11 +72,7 @@ public sealed class MonitoringService
     )
     {
         var items = await GetMergedEndpointsAsync(
-            windowMinutes,
-            clusterId,
-            ct,
-            thresholdMs,
-            bucketMinutes
+            windowMinutes, clusterId, ct, thresholdMs, bucketMinutes
         );
         var filtered = items
             .Where(e => e.ErrorCount > 0)
@@ -134,25 +129,29 @@ public sealed class MonitoringService
         var clusters = _clusters.GetClusters();
         var endpointCounts = await GetEndpointCountsAsync(startTime, ct);
 
-        var tasks = clusters.Select(async cluster =>
+        // One query for every cluster instead of one per cluster. The aggregator already
+        // groups by cluster_id, so partitioning in memory keeps the exact same bucket values
+        // while removing N-1 round trips (N = number of configured clusters).
+        var allBuckets = await _logs.GetStatusBucketsAsync(startTime, bucketMinutes, null, ct);
+        var bucketsByCluster = allBuckets
+            .GroupBy(b => b.ClusterId ?? string.Empty, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
+
+        var tasks = clusters.Select(cluster =>
         {
             var clusterKey = string.IsNullOrEmpty(cluster.ClusterKey)
                 ? cluster.ClusterId
                 : cluster.ClusterKey;
-            var buckets = await _logs.GetStatusBucketsAsync(
-                startTime,
-                bucketMinutes,
-                clusterKey,
-                ct
-            );
+            var lookupKey = clusterKey ?? string.Empty;
+            var buckets = bucketsByCluster.GetValueOrDefault(lookupKey) ?? [];
 
             var item = new ServiceMonitorItem
             {
-                ClusterId = clusterKey,
+                ClusterId = lookupKey,
                 ClusterName = string.IsNullOrEmpty(cluster.DisplayName)
-                    ? clusterKey
+                    ? lookupKey
                     : cluster.DisplayName,
-                EndpointCount = endpointCounts.GetValueOrDefault(clusterKey, 0),
+                EndpointCount = endpointCounts.GetValueOrDefault(lookupKey, 0),
             };
 
             // The strip is a fixed-width window, so fill gaps with "no traffic" instead of
@@ -168,8 +167,7 @@ public sealed class MonitoringService
                 startTime.Minute / bucketMinutes * bucketMinutes,
                 0
             );
-            var bucketCount =
-                (int)Math.Ceiling((now - firstBucket).TotalMinutes / bucketMinutes) + 1;
+            var bucketCount = (int)Math.Ceiling((now - firstBucket).TotalMinutes / bucketMinutes) + 1;
 
             ServiceOfflineSegment? open = null;
             for (var i = 0; i < bucketCount; i++)
@@ -178,20 +176,19 @@ public sealed class MonitoringService
                 byBucket.TryGetValue(bucketTime, out var bucket);
                 var requestCount = bucket?.RequestCount ?? 0;
                 var gatewayErrors = bucket?.GatewayErrorCount ?? 0;
-                var status =
-                    requestCount == 0 ? 0
-                    : gatewayErrors >= threshold ? 2
-                    : 1;
+                var status = requestCount == 0
+                    ? 0
+                    : gatewayErrors >= threshold
+                        ? 2
+                        : 1;
 
-                item.Timeline.Add(
-                    new ServiceTimelinePoint
-                    {
-                        Time = bucketTime,
-                        Status = status,
-                        Requests = requestCount,
-                        GatewayErrors = gatewayErrors,
-                    }
-                );
+                item.Timeline.Add(new ServiceTimelinePoint
+                {
+                    Time = bucketTime,
+                    Status = status,
+                    Requests = requestCount,
+                    GatewayErrors = gatewayErrors,
+                });
 
                 if (status == 2)
                 {
@@ -228,15 +225,22 @@ public sealed class MonitoringService
                 _ => "online",
             };
             item.LastOfflineStart = item.OfflineSegments.LastOrDefault()?.Start;
+
+            // Keep the exact count for the KPI, but cap the payload: a 72h window with
+            // 1-minute buckets can produce thousands of alternating segments. The UI
+            // collapses them anyway, so sending every one only wastes JSON/DOM budget.
+            item.OfflineSegmentTotal = item.OfflineSegments.Count;
+            if (item.OfflineSegments.Count > MaxOfflineSegments)
+            {
+                item.OfflineSegments = item.OfflineSegments
+                    .TakeLast(MaxOfflineSegments)
+                    .ToList();
+            }
             return item;
         });
 
-        var all = (await Task.WhenAll(tasks))
-            .OrderBy(s =>
-                s.Status == "offline" ? 0
-                : s.Status == "online" ? 1
-                : 2
-            )
+        var all = tasks
+            .OrderBy(s => s.Status == "offline" ? 0 : s.Status == "online" ? 1 : 2)
             .ThenBy(s => s.ClusterName, StringComparer.Ordinal)
             .ToList();
 
@@ -253,7 +257,7 @@ public sealed class MonitoringService
                 Offline = all.Count(s => s.Status == "offline"),
                 Online = all.Count(s => s.Status == "online"),
                 Unknown = all.Count(s => s.Status == "unknown"),
-                OfflineSegments = all.Sum(s => s.OfflineSegments.Count),
+                OfflineSegments = all.Sum(s => s.OfflineSegmentTotal),
             },
         };
     }
@@ -294,16 +298,15 @@ public sealed class MonitoringService
         var minutes = Math.Clamp(windowMinutes, 1, 10080);
         var startTime = DateTime.Now.AddMinutes(-minutes);
         var stats = await _logs.GetEndpointStatsAsync(startTime, clusterId, ct);
-        var slowBuckets =
-            thresholdMs <= 0
-                ? []
-                : await _logs.GetSlowEndpointBucketsAsync(
-                    startTime,
-                    bucketMinutes,
-                    thresholdMs,
-                    clusterId,
-                    ct
-                );
+        var slowBuckets = thresholdMs <= 0
+            ? []
+            : await _logs.GetSlowEndpointBucketsAsync(
+                startTime,
+                bucketMinutes,
+                thresholdMs,
+                clusterId,
+                ct
+            );
 
         var patterns = _routes
             .GetRoutes()
@@ -312,7 +315,11 @@ public sealed class MonitoringService
                 r => string.IsNullOrEmpty(r.RouteKey) ? r.RouteId : r.RouteKey,
                 StringComparer.Ordinal
             )
-            .ToDictionary(g => g.Key, g => g.First().Match!.Path!, StringComparer.Ordinal);
+            .ToDictionary(
+                g => g.Key,
+                g => g.First().Match!.Path!,
+                StringComparer.Ordinal
+            );
 
         var clusterNames = _clusters
             .GetClusters()
@@ -326,16 +333,10 @@ public sealed class MonitoringService
         // routes are weighted by sample count; this is an approximation, not a global sort.
         var merged = new Dictionary<string, EndpointMonitorItem>(StringComparer.Ordinal);
 
-        EndpointMonitorItem GetOrAdd(
-            string? method,
-            string? rawPath,
-            string? routeId,
-            string? clusterId
-        )
+        EndpointMonitorItem GetOrAdd(string? method, string? rawPath, string? routeId, string? clusterId)
         {
             var normalized = EndpointPathNormalizer.Normalize(
-                rawPath,
-                patterns.GetValueOrDefault(routeId ?? string.Empty)
+                rawPath, patterns.GetValueOrDefault(routeId ?? string.Empty)
             );
             var verb = string.IsNullOrEmpty(method) ? "ANY" : method!;
             var key = $"{verb}\u0001{normalized}\u0001{clusterId}";
@@ -361,11 +362,10 @@ public sealed class MonitoringService
         {
             var item = GetOrAdd(stat.Method, stat.UpstreamPath, stat.RouteId, stat.ClusterId);
             var weight = item.TotalCount + stat.TotalCount;
-            item.AvgLatencyMs =
-                weight == 0
-                    ? 0
-                    : (item.AvgLatencyMs * item.TotalCount + stat.AvgLatencyMs * stat.TotalCount)
-                        / weight;
+            item.AvgLatencyMs = weight == 0
+                ? 0
+                : (item.AvgLatencyMs * item.TotalCount + stat.AvgLatencyMs * stat.TotalCount)
+                    / weight;
             item.P50LatencyMs = Math.Max(item.P50LatencyMs, stat.P50LatencyMs);
             item.P95LatencyMs = Math.Max(item.P95LatencyMs, stat.P95LatencyMs);
             item.P99LatencyMs = Math.Max(item.P99LatencyMs, stat.P99LatencyMs);
@@ -381,12 +381,7 @@ public sealed class MonitoringService
         var slowBucketsByKey = new Dictionary<string, HashSet<DateTime>>(StringComparer.Ordinal);
         foreach (var bucket in slowBuckets)
         {
-            var item = GetOrAdd(
-                bucket.Method,
-                bucket.UpstreamPath,
-                bucket.RouteId,
-                bucket.ClusterId
-            );
+            var item = GetOrAdd(bucket.Method, bucket.UpstreamPath, bucket.RouteId, bucket.ClusterId);
             var key = $"{item.Method}\u0001{item.Path}\u0001{item.ClusterId}";
             slowByKey[key] = item;
             if (!activeBuckets.TryGetValue(key, out var active))
@@ -399,10 +394,8 @@ public sealed class MonitoringService
                 slowSet = new HashSet<DateTime>();
                 slowBucketsByKey[key] = slowSet;
             }
-            if (bucket.RequestCount > 0)
-                active.Add(bucket.TimeBucket);
-            if (bucket.SlowCount <= 0)
-                continue;
+            if (bucket.RequestCount > 0) active.Add(bucket.TimeBucket);
+            if (bucket.SlowCount <= 0) continue;
 
             item.SlowCount += bucket.SlowCount;
             slowSet.Add(bucket.TimeBucket);
@@ -415,13 +408,15 @@ public sealed class MonitoringService
             var slowCount = slowBucketsByKey.GetValueOrDefault(pair.Key)?.Count ?? 0;
             item.ActiveBuckets = activeCount;
             item.SlowBuckets = slowCount;
-            item.SlowRatio = item.TotalCount == 0 ? 0 : 100d * item.SlowCount / item.TotalCount;
+            item.SlowRatio = item.TotalCount == 0
+                ? 0
+                : 100d * item.SlowCount / item.TotalCount;
             // Persistent when most calls are slow, or when slow requests recur in
             // at least half of the buckets that had traffic.
-            item.SlowPattern =
-                item.SlowRatio >= 50 || (slowCount >= 2 && slowCount * 2 >= activeCount)
-                    ? "persistent"
-                    : "occasional";
+            item.SlowPattern = item.SlowRatio >= 50
+                || (slowCount >= 2 && slowCount * 2 >= activeCount)
+                ? "persistent"
+                : "occasional";
         }
 
         return merged.Values.ToList();

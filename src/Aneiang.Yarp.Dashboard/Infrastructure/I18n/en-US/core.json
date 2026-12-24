@@ -292,6 +292,8 @@
   "settings.system.authMode.none": "None",
   "settings.system.databaseFile": "Database File",
   "settings.system.databaseSize": "Database Size",
+  "settings.system.database": "Database",
+  "settings.db.copyPath": "Copy full path",
   "settings.system.basic": "Basic Info",
   "settings.system.deploy.title": "Deployment Mode",
   "settings.system.deploy.mode": "Deployment Mode",

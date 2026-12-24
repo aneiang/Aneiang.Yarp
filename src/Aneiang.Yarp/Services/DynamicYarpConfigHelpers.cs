@@ -3,12 +3,21 @@ using Yarp.ReverseProxy.Configuration;
 namespace Aneiang.Yarp.Services;
 
 /// <summary>
-/// Static helper methods extracted from <see cref="DynamicYarpConfigService"/>
-/// to improve separation of concerns and testability.
-/// All methods are pure functions with no dependency on instance state.
+/// Static helpers extracted from <see cref="DynamicYarpConfigService"/>
+/// to keep transformation and health-check mapping pure and testable.
 /// </summary>
 internal static class DynamicYarpConfigHelpers
 {
+    private static readonly HashSet<string> SupportedXForwardedValues = new(
+        StringComparer.OrdinalIgnoreCase
+    )
+    {
+        "Set",
+        "Append",
+        "Remove",
+        "Random",
+    };
+
     /// <summary>
     /// Normalizes X-Forwarded transform values: any non-standard value is corrected to "Set".
     /// </summary>
@@ -17,17 +26,14 @@ internal static class DynamicYarpConfigHelpers
         if (route.Transforms == null || route.Transforms.Count == 0)
             return route;
 
-        var normalized = new List<IReadOnlyDictionary<string, string>>();
+        var normalized = new List<IReadOnlyDictionary<string, string>>(route.Transforms.Count);
         var changed = false;
         foreach (var transform in route.Transforms)
         {
             if (
                 transform.TryGetValue("X-Forwarded", out var xForwarded)
                 && !string.IsNullOrWhiteSpace(xForwarded)
-                && !string.Equals(xForwarded, "Set", StringComparison.OrdinalIgnoreCase)
-                && !string.Equals(xForwarded, "Append", StringComparison.OrdinalIgnoreCase)
-                && !string.Equals(xForwarded, "Remove", StringComparison.OrdinalIgnoreCase)
-                && !string.Equals(xForwarded, "Random", StringComparison.OrdinalIgnoreCase)
+                && !SupportedXForwardedValues.Contains(xForwarded)
             )
             {
                 normalized.Add(new Dictionary<string, string> { ["X-Forwarded"] = "Set" });
@@ -40,129 +46,6 @@ internal static class DynamicYarpConfigHelpers
         }
 
         return changed ? route with { Transforms = normalized } : route;
-    }
-
-    /// <summary>Safely serializes a route to JSON; returns null on failure.</summary>
-    public static string? TrySerializeRoute(RouteConfig route)
-    {
-        try
-        {
-            return Serialization.YarpJsonConfig.SerializeRoute(route);
-        }
-        catch
-        {
-            return null;
-        }
-    }
-
-    /// <summary>Safely serializes a cluster to JSON; returns null on failure.</summary>
-    public static string? TrySerializeCluster(ClusterConfig cluster)
-    {
-        try
-        {
-            return Serialization.YarpJsonConfig.SerializeCluster(cluster);
-        }
-        catch
-        {
-            return null;
-        }
-    }
-
-    /// <summary>
-    /// Patches basic fields of an existing route ConfigJson while preserving advanced properties.
-    /// Returns null when there is no existing config (caller falls back to basic fields).
-    /// </summary>
-    public static string? PatchRouteConfigJson(
-        string? existingJson,
-        string clusterId,
-        string matchPath,
-        int order,
-        List<Dictionary<string, string>>? transforms
-    )
-    {
-        if (string.IsNullOrWhiteSpace(existingJson))
-            return null;
-
-        RouteConfig? parsed;
-        try
-        {
-            parsed = Serialization.YarpJsonConfig.DeserializeRoute(existingJson);
-        }
-        catch
-        {
-            return null;
-        }
-        if (parsed == null)
-            return null;
-
-        var patched = parsed with
-        {
-            ClusterId = clusterId,
-            Match =
-                parsed.Match != null
-                    ? new RouteMatch
-                    {
-                        Path = matchPath,
-                        Hosts = parsed.Match.Hosts,
-                        Methods = parsed.Match.Methods,
-                        Headers = parsed.Match.Headers,
-                        QueryParameters = parsed.Match.QueryParameters,
-                    }
-                    : new RouteMatch { Path = matchPath },
-            Order = order,
-            Transforms = transforms?.Select(t => (IReadOnlyDictionary<string, string>)t).ToList()
-                ?? parsed.Transforms,
-        };
-
-        return TrySerializeRoute(patched);
-    }
-
-    /// <summary>
-    /// Patches basic fields of an existing cluster ConfigJson while preserving advanced properties.
-    /// Returns null when there is no existing config (caller falls back to basic fields).
-    /// </summary>
-    public static string? PatchClusterConfigJson(
-        string? existingJson,
-        Dictionary<string, string> destinations,
-        string? loadBalancingPolicy
-    )
-    {
-        if (string.IsNullOrWhiteSpace(existingJson))
-            return null;
-
-        ClusterConfig? parsed;
-        try
-        {
-            parsed = Serialization.YarpJsonConfig.DeserializeCluster(existingJson);
-        }
-        catch
-        {
-            return null;
-        }
-        if (parsed == null)
-            return null;
-
-        var existingDestinations = parsed.Destinations;
-        var patchedDestinations = destinations.ToDictionary(
-            d => d.Key,
-            d =>
-            {
-                if (
-                    existingDestinations != null
-                    && existingDestinations.TryGetValue(d.Key, out var existing)
-                )
-                    return existing with { Address = d.Value };
-                return new DestinationConfig { Address = d.Value };
-            }
-        );
-
-        var patched = parsed with
-        {
-            Destinations = patchedDestinations,
-            LoadBalancingPolicy = loadBalancingPolicy ?? parsed.LoadBalancingPolicy,
-        };
-
-        return TrySerializeCluster(patched);
     }
 
     /// <summary>

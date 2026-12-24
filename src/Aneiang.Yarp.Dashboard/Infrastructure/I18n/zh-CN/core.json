@@ -292,6 +292,8 @@
   "settings.system.authMode.none": "无认证",
   "settings.system.databaseFile": "数据库文件",
   "settings.system.databaseSize": "数据库大小",
+  "settings.system.database": "数据库",
+  "settings.db.copyPath": "复制完整路径",
   "settings.system.basic": "基础信息",
   "settings.system.deploy.title": "部署模式",
   "settings.system.deploy.mode": "部署模式",

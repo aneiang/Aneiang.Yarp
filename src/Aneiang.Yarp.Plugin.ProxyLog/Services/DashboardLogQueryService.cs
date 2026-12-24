@@ -87,6 +87,7 @@ public sealed class DashboardLogQueryService : IDashboardLogQueryService
             request.Keyword,
             request.EventType,
             request.UpstreamPath,
+            request.TraceId,
             ct
         );
 

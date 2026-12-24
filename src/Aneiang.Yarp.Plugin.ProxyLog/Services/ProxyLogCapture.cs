@@ -82,7 +82,9 @@ public sealed class ProxyLogCapture : IProxyLogCapture
             }
         );
 
-        // ProxyResponse entry
+        // ProxyResponse entry. Only this half is persisted (see ProxyLogStore.Add), so it
+        // carries the request-side fields as well — otherwise the history detail view would
+        // lose the incoming body/headers once the ProxyRequest half stops being written.
         var downstreamUrl = ProxyLogBodyReader.GetDownstreamUrl(context)
             ?? BuildDownstreamUrl(proxyFeature, context.Request);
         var downstreamMethod = ProxyLogBodyReader.GetDownstreamMethod(context);
@@ -103,6 +105,9 @@ public sealed class ProxyLogCapture : IProxyLogCapture
                 DownstreamMethod = downstreamMethod,
                 DownstreamBody = downstreamText,
                 DownstreamBodyTruncated = downstreamTruncated,
+                RequestBody = requestBody,
+                RequestBodyTruncated = requestBodyTruncated,
+                RequestHeaders = requestHeaders,
                 StatusCode = context.Response.StatusCode,
                 ElapsedMs = elapsed.TotalMilliseconds,
                 ResponseHeaders = responseHeaders,

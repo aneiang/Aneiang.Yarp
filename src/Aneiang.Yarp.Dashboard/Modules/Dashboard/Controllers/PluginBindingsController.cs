@@ -23,10 +23,10 @@ public sealed class PluginBindingsController : ControllerBase
     private readonly IRouteRepository _routeRepository;
     private readonly IClusterRepository _clusterRepository;
     private readonly IGatewaySnapshotCompiler _snapshotCompiler;
-    private static readonly SemaphoreSlim PublishGate = new(1, 1);
 
     private readonly IGatewaySnapshotPublisher _snapshotPublisher;
     private readonly IPluginRuntimeDomainManager _runtimeDomains;
+    private readonly PluginBindingPublishGate _publishGate;
 
     public PluginBindingsController(
         IPluginConfigurationRepository repository,
@@ -38,7 +38,8 @@ public sealed class PluginBindingsController : ControllerBase
         IClusterRepository clusterRepository,
         IGatewaySnapshotCompiler snapshotCompiler,
         IGatewaySnapshotPublisher snapshotPublisher,
-        IPluginRuntimeDomainManager runtimeDomains
+        IPluginRuntimeDomainManager runtimeDomains,
+        PluginBindingPublishGate publishGate
     )
     {
         _repository = repository;
@@ -51,6 +52,7 @@ public sealed class PluginBindingsController : ControllerBase
         _snapshotCompiler = snapshotCompiler;
         _snapshotPublisher = snapshotPublisher;
         _runtimeDomains = runtimeDomains;
+        _publishGate = publishGate;
     }
 
     private string ResolveLocale() =>
@@ -256,7 +258,7 @@ public sealed class PluginBindingsController : ControllerBase
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeleteBinding(string id, CancellationToken ct)
     {
-        await PublishGate.WaitAsync(ct);
+        await _publishGate.WaitAsync(ct);
         try
         {
             var existing = await _repository.GetBindingAsync(id, ct);
@@ -288,7 +290,7 @@ public sealed class PluginBindingsController : ControllerBase
         }
         finally
         {
-            PublishGate.Release();
+            _publishGate.Release();
         }
     }
 
@@ -369,7 +371,7 @@ public sealed class PluginBindingsController : ControllerBase
                 }
             );
 
-        await PublishGate.WaitAsync(ct);
+        await _publishGate.WaitAsync(ct);
         try
         {
             var now = DateTime.UtcNow;
@@ -513,7 +515,7 @@ public sealed class PluginBindingsController : ControllerBase
         }
         finally
         {
-            PublishGate.Release();
+            _publishGate.Release();
         }
     }
 
@@ -531,7 +533,7 @@ public sealed class PluginBindingsController : ControllerBase
                 new { code = 400, message = "bindingIds is required and must be non-empty" }
             );
 
-        await PublishGate.WaitAsync(ct);
+        await _publishGate.WaitAsync(ct);
         try
         {
             var existing = await _repository.GetBindingsAsync(ct);
@@ -609,7 +611,7 @@ public sealed class PluginBindingsController : ControllerBase
         }
         finally
         {
-            PublishGate.Release();
+            _publishGate.Release();
         }
     }
 
@@ -627,7 +629,7 @@ public sealed class PluginBindingsController : ControllerBase
                 new { code = 400, message = "bindingIds is required and must be non-empty" }
             );
 
-        await PublishGate.WaitAsync(ct);
+        await _publishGate.WaitAsync(ct);
         try
         {
             var existing = await _repository.GetBindingsAsync(ct);
@@ -684,7 +686,7 @@ public sealed class PluginBindingsController : ControllerBase
         }
         finally
         {
-            PublishGate.Release();
+            _publishGate.Release();
         }
     }
 
@@ -692,7 +694,7 @@ public sealed class PluginBindingsController : ControllerBase
     /// Shared atomic flow: compile snapshot once, prepare runtime domain once,
     /// health check once; on success run <paramref name="applyAsync"/> (repo mutations)
     /// then commit runtime + publish snapshot; on failure run <paramref name="rollbackAsync"/>.
-    /// Caller must hold <see cref="PublishGate"/>.
+    /// Caller must hold <see cref="PluginBindingPublishGate"/>.
     /// </summary>
     private async Task<(bool ok, string? error)> CompilePrepareAndApplyAsync(
         IReadOnlyList<PluginBindingEntity> candidateBindings,
@@ -871,7 +873,7 @@ public sealed class PluginBindingsController : ControllerBase
 
     private async Task PersistAndPublishAsync(PluginBindingEntity candidate, CancellationToken ct)
     {
-        await PublishGate.WaitAsync(ct);
+        await _publishGate.WaitAsync(ct);
         try
         {
             var previous = await _repository.GetBindingAsync(candidate.Id, ct);
@@ -919,7 +921,7 @@ public sealed class PluginBindingsController : ControllerBase
         }
         finally
         {
-            PublishGate.Release();
+            _publishGate.Release();
         }
     }
 

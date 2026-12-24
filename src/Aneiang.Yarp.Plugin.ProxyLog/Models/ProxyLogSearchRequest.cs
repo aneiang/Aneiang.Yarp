@@ -41,4 +41,7 @@ public class ProxyLogSearchRequest
 
     /// <summary>Filter by exact upstream path (query string excluded).</summary>
     public string? UpstreamPath { get; set; }
+
+    /// <summary>Filter by exact trace identifier - one-click request correlation.</summary>
+    public string? TraceId { get; set; }
 }

@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Aneiang.Yarp.Dashboard.Infrastructure;
 using Aneiang.Yarp.Storage;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace Aneiang.Yarp.Dashboard.Modules.Dashboard.Services;
@@ -38,17 +39,20 @@ public class AIService
     private readonly AIConfigStore _config;
     private readonly AIFunctionService _functionService;
     private readonly IAIConversationRepository _conversationRepo;
+    private readonly ILogger<AIService> _logger;
 
     public AIService(
         AIConfigStore config,
         AIFunctionService functionService,
-        IAIConversationRepository conversationRepo
+        IAIConversationRepository conversationRepo,
+        ILogger<AIService> logger
     )
     {
         _http = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
         _config = config;
         _functionService = functionService;
         _conversationRepo = conversationRepo;
+        _logger = logger;
     }
 
     public bool IsConfigured => _config.IsConfigured;
@@ -483,7 +487,12 @@ public class AIService
                     {
                         parsedArgs = JsonDocument.Parse(args).RootElement.Clone();
                     }
-                    catch { }
+                    catch (JsonException ex)
+                    {
+                        // A malformed argument payload is treated as "no arguments" so the
+                        // tool call still proceeds; the parse error is recorded for diagnosis.
+                        _logger.LogWarning(ex, "Invalid JSON arguments from LLM for tool {ToolName}", name);
+                    }
                     var sw = System.Diagnostics.Stopwatch.StartNew();
                     var result = await _functionService.ExecuteReadToolAsync(name, parsedArgs);
                     sw.Stop();

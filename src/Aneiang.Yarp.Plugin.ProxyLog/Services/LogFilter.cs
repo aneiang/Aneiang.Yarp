@@ -93,28 +93,35 @@ public sealed class LogFilter : ILogFilter
         return false;
     }
 
-    public bool ShouldLog(HttpContext context, string? routeId)
+    public bool ShouldLog(HttpContext context, string? routeId, double elapsedMs = 0)
     {
         var settings = _runtimeSettings.Current;
+        var statusCode = context.Response.StatusCode;
 
-        // Min log level check
-        var currentLevel = context.Response.StatusCode switch
+        // Incident evidence must survive sampling: a 5xx or a request slower than the
+        // threshold is exactly what an operator will search for. Keep it regardless of
+        // level, errors-only mode, or the random sampling decision made at request start.
+        if (statusCode >= 500 || elapsedMs >= ProxyLogSampleKeys.SlowRequestForceCaptureMs)
+            return true;
+
+        // Min log level check.
+        var currentLevel = statusCode switch
         {
-            >= 500 => 3,
             >= 400 => 2,
             _ => 1,
         };
         if (currentLevel < settings.MinLogLevelNumeric)
             return false;
 
-        // Errors-only mode
-        if (settings.ErrorsOnly && context.Response.StatusCode < 400)
+        // Errors-only mode.
+        if (settings.ErrorsOnly && statusCode < 400)
             return false;
 
-        // Sampling
-        if (!_sampler.ShouldSample())
-            return false;
+        // Sampling: reuse the decision cached at request start so the body-capture work
+        // done (or skipped) there agrees with the final record decision.
+        if (context.Items.TryGetValue(ProxyLogSampleKeys.Sampled, out var cached) && cached is bool sampled)
+            return sampled;
 
-        return true;
+        return _sampler.ShouldSample();
     }
 }

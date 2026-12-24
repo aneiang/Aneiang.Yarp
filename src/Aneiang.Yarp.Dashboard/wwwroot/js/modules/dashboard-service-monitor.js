@@ -212,6 +212,17 @@
                     }
                 });
             });
+            body.querySelectorAll('[data-detail-toggle]').forEach(function (button) {
+                button.addEventListener('click', function () {
+                    var detail = this.closest('.mon-offline-detail');
+                    var list = detail && detail.querySelector('.mon-detail-list');
+                    if (!list) return;
+                    var expanded = list.classList.toggle('is-expanded');
+                    this.textContent = expanded
+                        ? this.getAttribute('data-label-less')
+                        : this.getAttribute('data-label-more');
+                });
+            });
         },
 
         buildStrip: function (service, index, hours) {
@@ -246,6 +257,7 @@
 
         buildDetail: function (service, index, hours) {
             var segments = service.offlineSegments || [];
+            var total = Number(service.offlineSegmentTotal) || segments.length;
             var title = isEn()
                 ? 'Offline periods (click the start time to view logs)'
                 : '离线明细（点击开始时间看日志）';
@@ -257,15 +269,40 @@
                         ? 'No offline period in the last ' + hours + ' hours.'
                         : '近 ' + hours + ' 小时内没有离线记录。') +
                     '</div>';
-            } else {
-                var self = this;
-                html += '<div class="mon-detail-list">' + segments.map(function (s) {
-                    return '<button type="button" class="mon-seg" data-log-start="' +
-                        self.escape(s.start) + '" data-service-index="' + index + '">' +
-                        self.escape(self.fmtTime(s.start)) + ' → ' +
-                        self.escape(self.fmtTime(s.end)) + ' · 502 ' +
-                        (Number(s.max502) || 0) + '</button>';
+                return html + '</div>';
+            }
+
+            var self = this;
+            var collapsedCount = 3;
+            var segmentHtml = function (s, extra) {
+                return '<button type="button" class="mon-seg' +
+                    (extra ? ' mon-seg--extra' : '') + '" data-log-start="' +
+                    self.escape(s.start) + '" data-service-index="' + index + '">' +
+                    self.escape(self.fmtTime(s.start)) + ' → ' +
+                    self.escape(self.fmtTime(s.end)) + ' · 502 ' +
+                    (Number(s.max502) || 0) + '</button>';
+            };
+            html += '<div class="mon-detail-list">' +
+                segments.map(function (s, i) {
+                    return segmentHtml(s, i >= collapsedCount);
                 }).join('') + '</div>';
+
+            // The API caps the list at 50; tell the user when there were more.
+            if (total > segments.length) {
+                html += '<div class="mon-offline-detail-note">' +
+                    (isEn()
+                        ? 'Showing the latest ' + segments.length + ' of ' + total + ' periods.'
+                        : '共 ' + total + ' 段，仅显示最近 ' + segments.length + ' 段。') +
+                    '</div>';
+            }
+            if (segments.length > collapsedCount) {
+                var hidden = segments.length - collapsedCount;
+                var more = isEn() ? 'Show ' + hidden + ' more' : '展开其余 ' + hidden + ' 段';
+                var less = isEn() ? 'Collapse' : '收起';
+                html += '<button type="button" class="mon-detail-toggle" ' +
+                    'data-detail-toggle="' + index + '" data-label-more="' +
+                    self.escape(more) + '" data-label-less="' + self.escape(less) + '">' +
+                    self.escape(more) + '</button>';
             }
             return html + '</div>';
         },
@@ -335,7 +372,8 @@
                 startTime: toLocalInput(start),
                 endTime: toLocalInput(end),
                 statusCodeMin: '502',
-                statusCodeMax: '502'
+                statusCodeMax: '502',
+                focusLog: '1'
             });
             window.location.href = '/' + prefix + '/logs?' + query.toString();
         }

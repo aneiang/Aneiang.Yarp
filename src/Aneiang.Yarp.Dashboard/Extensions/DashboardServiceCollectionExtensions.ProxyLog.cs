@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using Aneiang.Yarp.Dashboard.Infrastructure;
 using Aneiang.Yarp.Dashboard.Infrastructure.Auth;
 using Aneiang.Yarp.Dashboard.Infrastructure.Deployment;
+using Aneiang.Yarp.Dashboard.Infrastructure.Export;
 using Aneiang.Yarp.Dashboard.Infrastructure.HostedServices;
 using Aneiang.Yarp.Dashboard.Infrastructure.Performance;
 using Aneiang.Yarp.Dashboard.Infrastructure.Plugin;
@@ -116,6 +117,11 @@ public static partial class DashboardServiceCollectionExtensions
         services.AddSingleton<IPluginRuntimeResource>(sp =>
             sp.GetRequiredService<AsyncLogPersistenceService>()
         );
+
+        // D3: pluggable export sinks. Adding a format is a one-line registration here.
+        services.AddSingleton<ILogExportSink, CsvLogExportSink>();
+        services.AddSingleton<ILogExportSink, JsonLogExportSink>();
+        services.AddSingleton<ILogExportService, LogExportService>();
 
         return services;
     }

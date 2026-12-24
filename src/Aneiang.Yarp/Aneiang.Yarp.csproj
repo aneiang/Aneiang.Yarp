@@ -28,8 +28,15 @@
     <PackageReference Include="Grpc.AspNetCore" Version="2.65.0" />
   </ItemGroup>
 
+  <!--
+    Dependency direction: the core library must not reference the client SDK. The client is an
+    opt-in package for microservices that register themselves; pulling it into the gateway core
+    dragged Grpc.Net.Client and the whole registration hosted service into every plugin consumer.
+    Hosts that want upstream self-registration add Aneiang.Yarp.Client (and call
+    AddAneiangYarpClient) explicitly. The gRPC *server* stays in core because it is part of the
+    gateway's registry endpoint, not a client concern.
+  -->
   <ItemGroup>
-    <ProjectReference Include="..\Aneiang.Yarp.Client\Aneiang.Yarp.Client.csproj" />
     <ProjectReference Include="..\Aneiang.Yarp.Grpc\Aneiang.Yarp.Grpc.csproj" />
     <ProjectReference Include="..\Aneiang.Yarp.Plugin.Abstractions\Aneiang.Yarp.Plugin.Abstractions.csproj" />
     <ProjectReference Include="..\Aneiang.Yarp.Storage.Abstractions\Aneiang.Yarp.Storage.Abstractions.csproj" />

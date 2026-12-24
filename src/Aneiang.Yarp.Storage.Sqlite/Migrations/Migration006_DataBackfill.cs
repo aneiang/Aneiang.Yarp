@@ -129,7 +129,14 @@ internal sealed class Migration006_DataBackfill : ISchemaMigration
                 {
                     await tx.RollbackAsync(CancellationToken.None);
                 }
-                catch { }
+                catch (Exception rollbackEx)
+                {
+                    // The original failure is the actionable one; a failed rollback only means
+                    // SQLite already ended the transaction. Keep the original exception intact.
+                    System.Diagnostics.Debug.WriteLine(
+                        $"Data backfill rollback failed: {rollbackEx.Message}"
+                    );
+                }
                 throw;
             }
             if (affected <= 0)
