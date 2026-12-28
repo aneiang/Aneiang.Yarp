@@ -217,6 +217,13 @@ public class DashboardPagesController : Controller
         return View();
     }
 
+    [HttpGet("auto-mitigation")]
+    public IActionResult AutoMitigation()
+    {
+        SetCommonViewBag("auto-mitigation");
+        return View();
+    }
+
     #endregion
 
     #region DB Download

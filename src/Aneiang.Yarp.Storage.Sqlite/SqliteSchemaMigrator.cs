@@ -43,6 +43,7 @@ public sealed class SqliteSchemaMigrator : IHostedService
         new Migration020_ProxyLogRequests(),
         new Migration021_DiagnosticArchives(),
         new Migration022_IncidentContext(),
+        new Migration023_AutoMitigation(),
     ];
 
     /// <summary>

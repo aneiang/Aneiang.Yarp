@@ -1,0 +1,105 @@
+@{
+    var isEn = (ViewBag.Locale as string) == "en-US";
+    ViewData["Title"] = isEn ? "Auto Mitigation" : "自动止血";
+    Layout = "~/Views/Shared/_DashboardLayout.cshtml";
+}
+
+<style>
+    .am-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    .am-form { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 8px; padding: 14px; margin-bottom: 16px; }
+    .am-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+    .am-field label { display: block; font-size: 12px; color: var(--text-secondary); margin-bottom: 3px; }
+    .am-card { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 8px; padding: 12px 14px; margin-bottom: 10px; }
+    .am-card-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .am-title { font-weight: 600; font-size: 14px; }
+    .am-meta { color: var(--text-muted); font-size: 12px; margin-top: 6px; display: flex; gap: 14px; flex-wrap: wrap; }
+    .am-chip { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--surface-2, rgba(148,163,184,.12)); }
+    .am-chip--on { background: rgba(34,197,94,.14); color: #15803d; }
+    .am-chip--dry { background: rgba(245,158,11,.14); color: #b45309; }
+    .am-actions { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+    .am-table { width: 100%; font-size: 12px; border-collapse: collapse; }
+    .am-table th, .am-table td { padding: 6px 8px; border-bottom: 1px solid var(--border-color); text-align: left; }
+    .am-empty { text-align: center; color: var(--text-muted); padding: 30px 0; font-size: 13px; }
+</style>
+
+<div class="container-fluid py-3">
+    <div class="d-flex align-items-center justify-content-between mb-2">
+        <div>
+            <h5 class="mb-0"><i class="bi bi-shield-check me-2"></i>@(isEn ? "Auto Mitigation" : "自动止血")</h5>
+            <div class="small text-muted">
+                @(isEn ? "Local deterministic detection -> safe action -> verify -> restore. Dry-run by default." : "本地确定性检测 → 最小动作 → 效果复查 → 自动恢复；默认 Dry-Run，不自动改变线上流量。")
+            </div>
+        </div>
+        <button class="btn btn-sm btn-primary" id="am-new-btn"><i class="bi bi-plus-lg me-1"></i>@(isEn ? "New policy" : "新建策略")</button>
+    </div>
+
+    <div class="am-form" id="am-form" style="display:none;">
+        <div class="d-flex align-items-center justify-content-between mb-2">
+            <strong id="am-form-title">@(isEn ? "New auto-mitigation policy" : "新建自动止血策略")</strong>
+            <button class="btn-close btn-sm" id="am-form-close" type="button"></button>
+        </div>
+        <div class="am-grid">
+            <div class="am-field"><label for="am-name">@(isEn ? "Name" : "名称")</label><input class="form-control form-control-sm" id="am-name"></div>
+            <div class="am-field"><label for="am-scope-kind">@(isEn ? "Scope kind" : "作用范围")</label>
+                <select class="form-select form-select-sm" id="am-scope-kind">
+                    <option value="Global">Global</option><option value="Cluster">Cluster</option>
+                    <option value="Route">Route</option><option value="Destination">Destination</option>
+                </select>
+            </div>
+            <div class="am-field"><label for="am-scope">@(isEn ? "Scope (cluster/route/destination id)" : "范围 ID")</label><input class="form-control form-control-sm" id="am-scope"></div>
+            <div class="am-field"><label for="am-cluster">ClusterId (Destination)</label><input class="form-control form-control-sm" id="am-cluster"></div>
+            <div class="am-field"><label for="am-trigger">@(isEn ? "Trigger" : "触发指标")</label>
+                <select class="form-select form-select-sm" id="am-trigger">
+                    <option value="GatewayErrorRate">GatewayErrorRate</option>
+                    <option value="ErrorRate">ErrorRate</option>
+                    <option value="LatencyP99">LatencyP99</option>
+                    <option value="ConsecutiveTimeouts">ConsecutiveTimeouts</option>
+                </select>
+            </div>
+            <div class="am-field"><label for="am-threshold">@(isEn ? "Threshold" : "阈值")</label><input type="number" step="0.01" class="form-control form-control-sm" id="am-threshold" value="0.1"></div>
+            <div class="am-field"><label for="am-window">WindowSeconds</label><input type="number" class="form-control form-control-sm" id="am-window" value="60"></div>
+            <div class="am-field"><label for="am-for">ForSeconds</label><input type="number" class="form-control form-control-sm" id="am-for" value="60"></div>
+            <div class="am-field"><label for="am-min">MinSamples</label><input type="number" class="form-control form-control-sm" id="am-min" value="20"></div>
+            <div class="am-field"><label for="am-action">@(isEn ? "Action" : "动作")</label>
+                <select class="form-select form-select-sm" id="am-action">
+                    <option value="DrainDestination">DrainDestination</option>
+                    <option value="RestoreDestination">RestoreDestination</option>
+                    <option value="SwitchTimeout">SwitchTimeout</option>
+                    <option value="ApplyRateLimit">ApplyRateLimit</option>
+                </select>
+            </div>
+            <div class="am-field"><label for="am-action-value">ActionValue (timeout s)</label><input class="form-control form-control-sm" id="am-action-value"></div>
+            <div class="am-field"><label for="am-max-step">MaxStepPercent (1-50)</label><input type="number" class="form-control form-control-sm" id="am-max-step" value="50"></div>
+            <div class="am-field"><label for="am-cooldown">CooldownSeconds</label><input type="number" class="form-control form-control-sm" id="am-cooldown" value="300"></div>
+            <div class="am-field" style="display:flex;align-items:flex-end;gap:14px;padding-bottom:5px;">
+                <div class="form-check"><input class="form-check-input" type="checkbox" id="am-enabled"><label class="form-check-label" for="am-enabled">@(isEn ? "Enabled" : "启用")</label></div>
+                <div class="form-check"><input class="form-check-input" type="checkbox" id="am-dryrun" checked><label class="form-check-label" for="am-dryrun">Dry-Run</label></div>
+            </div>
+        </div>
+        <div class="d-flex justify-content-end gap-2 mt-3">
+            <button class="btn btn-sm btn-outline-secondary" id="am-form-cancel" type="button">@(isEn ? "Cancel" : "取消")</button>
+            <button class="btn btn-sm btn-primary" id="am-form-submit" type="button">@(isEn ? "Save policy" : "保存策略")</button>
+        </div>
+    </div>
+
+    <div id="am-sim" class="am-form" style="display:none;"></div>
+    <div id="am-policies"><div class="am-empty">@(isEn ? "Loading..." : "加载中...")</div></div>
+
+    <div class="d-flex align-items-center justify-content-between mt-4 mb-2">
+        <strong>@(isEn ? "Action ledger" : "执行记录")</strong>
+        <button class="btn btn-sm btn-outline-secondary" id="am-refresh-btn"><i class="bi bi-arrow-clockwise"></i></button>
+    </div>
+    <div class="am-card"><div id="am-actions"><div class="am-empty">@(isEn ? "Loading..." : "加载中...")</div></div></div>
+</div>
+
+@section Scripts {
+<script src="/_content/Aneiang.Yarp.Dashboard/js/modules/dashboard-auto-mitigation.js"></script>
+@await Html.PartialAsync("_DashboardPageInit")
+<script>
+    (function () {
+        if (window.DashboardApi) DashboardApi.init();
+        if (window.DashboardI18n) DashboardI18n.init();
+        if (window.AutoMitigationModule) AutoMitigationModule.init();
+    })();
+</script>
+}

@@ -51,6 +51,7 @@ public static class StorageServiceCollectionExtensions
         services.AddSingleton<IWebhookSettingsRepository, SqliteWebhookSettingsRepository>();
         services.AddSingleton<IMonitorSettingsRepository, SqliteMonitorSettingsRepository>();
         services.AddSingleton<IDiagnosticArchiveRepository, SqliteDiagnosticArchiveRepository>();
+        services.AddSingleton<IAutoMitigationRepository, SqliteAutoMitigationRepository>();
         services.AddSingleton<
             IWebhookDeliveryRecordRepository,
             SqliteWebhookDeliveryRecordRepository

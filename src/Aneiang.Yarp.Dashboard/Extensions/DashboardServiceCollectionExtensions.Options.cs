@@ -190,6 +190,11 @@ public static partial class DashboardServiceCollectionExtensions
 
         // Alert pipeline: gateway alerts flow into the notification dispatcher,
         // which fans out to subscribed webhook platforms with cooldown + retry.
+        // Auto-mitigation: deterministic local detection -> safe action -> verify -> restore.
+        services.AddSingleton<Modules.Monitoring.Services.AutoMitigationService>();
+        services.AddSingleton<Modules.Monitoring.Services.MitigationExecutor>();
+        services.AddHostedService<Modules.Monitoring.Services.AutoMitigationSupervisor>();
+
         services.AddSingleton<Infrastructure.Notifications.NotificationDispatcher>();
         services.AddHostedService(sp =>
             sp.GetRequiredService<Infrastructure.Notifications.NotificationDispatcher>()
