@@ -1,8 +1,12 @@
 using System.Text.Json;
 using Aneiang.Yarp.Dashboard.Infrastructure.Policies;
+using Aneiang.Yarp.Dashboard.Modules.GatewayConfig.Models;
 using Aneiang.Yarp.Dashboard.Modules.GatewayConfig.Services;
+using Aneiang.Yarp.Infrastructure;
 using Aneiang.Yarp.Serialization;
+using Aneiang.Yarp.Validation;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace Aneiang.Yarp.Dashboard.Modules.GatewayConfig.Controllers;
 
@@ -20,14 +24,17 @@ public class ConfigDiagnosticsController : ControllerBase
 {
     private readonly IConfigurationValidator _validator;
     private readonly IGatewayPolicyCatalog _policies;
+    private readonly ConfigPlanService _plans;
 
     public ConfigDiagnosticsController(
         IConfigurationValidator validator,
-        IGatewayPolicyCatalog policies
+        IGatewayPolicyCatalog policies,
+        ConfigPlanService plans
     )
     {
         _validator = validator;
         _policies = policies;
+        _plans = plans;
     }
 
     /// <summary>
@@ -141,5 +148,73 @@ public class ConfigDiagnosticsController : ControllerBase
                 meta = new { unverifiable = new[] { "rateLimiter", "outputCache" } },
             }
         );
+    }
+
+    /// <summary>
+    /// Dry-run a candidate configuration: compile it against the live plugin compiler,
+    /// diff it against current state, and report impact, traffic share and findings.
+    /// Nothing is published until <c>POST /api/config/plan/{id}/apply</c>.
+    /// </summary>
+    [HttpPost("plan")]
+    public async Task<IActionResult> CreatePlan(
+        [FromBody] ConfigPlanRequest request,
+        CancellationToken ct
+    )
+    {
+        if (request is null || request.Config.ValueKind != JsonValueKind.Object)
+            return BadRequest(new { code = 400, message = "Body must contain a config object" });
+
+        var expectedVersion = ConfigConcurrency.ReadExpectedVersion(Request);
+        if (expectedVersion.HasValue && !request.ExpectedVersion.HasValue)
+            request.ExpectedVersion = expectedVersion;
+
+        var report = await _plans.CreatePlanAsync(request, ct);
+        return Ok(new { code = 200, data = report });
+    }
+
+    /// <summary>Reads a cached plan report by ID.</summary>
+    [HttpGet("plan/{planId}")]
+    public IActionResult GetPlan(string planId)
+    {
+        var report = _plans.GetPlan(planId);
+        return report is null
+            ? NotFound(new { code = 404, message = "Plan not found or expired" })
+            : Ok(new { code = 200, data = report });
+    }
+
+    /// <summary>
+    /// Applies a previously generated plan under an optimistic version guard.
+    /// Requires <c>expectedVersion</c> in the body or <c>X-Config-Version</c> header.
+    /// </summary>
+    [HttpPost("plan/{planId}/apply")]
+    public async Task<IActionResult> ApplyPlan(
+        string planId,
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] JsonElement? body = null,
+        CancellationToken ct = default
+    )
+    {
+        long? expectedVersion = ConfigConcurrency.ReadExpectedVersion(Request);
+        if (!expectedVersion.HasValue && body.HasValue && body.Value.ValueKind == JsonValueKind.Object)
+        {
+            if (
+                body.Value.TryGetProperty("expectedVersion", out var v)
+                && v.TryGetInt64(out var parsed)
+            )
+                expectedVersion = parsed;
+        }
+
+        var (result, conflict) = await _plans.ApplyPlanAsync(
+            planId,
+            expectedVersion,
+            ClientIpResolver.GetClientIp(HttpContext),
+            ct
+        );
+        if (result is null)
+            return NotFound(new { code = 404, message = "Plan not found or expired" });
+        if (conflict)
+            return Conflict(new { code = 409, data = result, message = result.Message });
+        return result.Success
+            ? Ok(new { code = 200, data = result, message = result.Message })
+            : BadRequest(new { code = 400, data = result, message = result.Message });
     }
 }

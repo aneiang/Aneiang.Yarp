@@ -266,6 +266,14 @@ public class ConfigHistoryController : ConfigControllerBase
     #region Rollback
 
     /// <summary>
+    /// Rollback configuration to a specific version (query form used by config plans).
+    /// The audit source records the actual target version, never a generic "rollback".
+    /// </summary>
+    [HttpPost("rollback")]
+    public Task<IActionResult> RollbackByQuery([FromQuery] string version) =>
+        RollbackConfig(version);
+
+    /// <summary>
     /// Rollback configuration to a specific version.
     /// </summary>
     [HttpPost("rollback/{versionId}")]

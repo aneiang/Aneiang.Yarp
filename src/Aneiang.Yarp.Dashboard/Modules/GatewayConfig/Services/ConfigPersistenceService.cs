@@ -411,7 +411,7 @@ public class ConfigPersistenceService : IConfigPersistenceService
                 await _dynamicConfig.ReplaceAllConfig(
                     yarpRoutes,
                     yarpClusters,
-                    "rollback",
+                    "rollback:" + versionId,
                     "dashboard-user"
                 );
             _logger.LogInformation("Rolled back to version: {VersionId}", versionId);

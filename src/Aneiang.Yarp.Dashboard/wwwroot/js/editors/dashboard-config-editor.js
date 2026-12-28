@@ -401,6 +401,47 @@
                 return false;
             }
 
+            // Dry-run the candidate before publishing: compile without applying, show
+            // impact, traffic share and findings, and require acknowledgement for warnings.
+            if (window.DashboardConfigPlan && window.DashboardApi && window.DashboardApi.createConfigPlan) {
+                try {
+                    var draftId = this.configType === 'route'
+                        ? (this.draftData.RouteId || this.draftData.routeId)
+                        : (this.configType === 'cluster'
+                            ? (this.draftData.ClusterId || this.draftData.clusterId)
+                            : null);
+                    var report = await window.DashboardApi.createConfigPlan({
+                        kind: this.configType === 'full' ? 'full' : this.configType,
+                        config: this.draftData,
+                        id: draftId || undefined,
+                    });
+                    if (!report) {
+                        throw new Error('Pre-flight returned no report');
+                    }
+                    var approved = await window.DashboardConfigPlan.show(report);
+                    if (!approved) return false;
+                    var applied = await window.DashboardApi.applyConfigPlan(
+                        report.planId, report.expectedVersion
+                    );
+                    if (applied && applied.success) {
+                        this.originalData = JSON.parse(JSON.stringify(this.draftData));
+                        if (window.DashboardModals) window.DashboardModals.showSuccess('Saved successfully');
+                        return true;
+                    }
+                    if (window.DashboardModals) {
+                        window.DashboardModals.showError('Apply failed: ' + ((applied && applied.message) || 'Unknown error'));
+                    }
+                    return false;
+                } catch (planError) {
+                    console.error('[ConfigEditor] pre-flight plan failed:', planError);
+                    if (window.DashboardConfigPlan._resolve) window.DashboardConfigPlan._finish(false);
+                    if (window.DashboardModals) {
+                        window.DashboardModals.showError('Pre-flight failed: ' + planError.message);
+                    }
+                    return false;
+                }
+            }
+
             try {
                 var response;
                 

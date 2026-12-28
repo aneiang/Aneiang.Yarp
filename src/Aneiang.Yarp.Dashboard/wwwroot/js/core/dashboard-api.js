@@ -375,6 +375,12 @@
         getConfigHistory: () => DashboardApi.get('/api/config/history'),
         rollbackConfig: (versionId) => DashboardApi.post(`/api/config/rollback/${versionId}`),
         validateConfig: (config) => DashboardApi.post('/api/config/validate', config),
+        createConfigPlan: (payload) => DashboardApi.post('/api/config/plan', payload),
+        getConfigPlan: (planId) => DashboardApi.get('/api/config/plan/' + encodeURIComponent(planId)),
+        applyConfigPlan: (planId, expectedVersion) => DashboardApi.post(
+            '/api/config/plan/' + encodeURIComponent(planId) + '/apply',
+            { expectedVersion: expectedVersion }
+        ),
 
         // Proxy config apply-error capture (read-only; feeds the overview banner + list page markers)
         getProxyConfigErrors: (params, options) => DashboardApi.get('/api/config/apply-errors', params, options),

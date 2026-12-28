@@ -76,6 +76,7 @@ public static partial class DashboardServiceCollectionExtensions
 
         // Pre-flight checks: validate-before-save + whole-config integrity.
         services.AddSingleton<IConfigurationValidator, ConfigurationValidator>();
+        services.AddSingleton<ConfigPlanService>();
 
         // Swap the core library's permissive guard for the real validator, so every write path
         // — dashboard forms, client self-registration, batch import, history rollback, AI tools —
