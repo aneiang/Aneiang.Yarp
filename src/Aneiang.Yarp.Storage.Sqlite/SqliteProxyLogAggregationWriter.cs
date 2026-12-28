@@ -58,11 +58,18 @@ internal sealed class SqliteProxyLogAggregationWriter
                 groups[key] = accumulator = new Accumulator();
 
             accumulator.TotalCount++;
-            if (meta.StatusCode >= 400)
+            // Same taxonomy as the monitoring and history filters: gateway error wins over
+            // a downstream 5xx, and a timed-out/cancelled forward is a gateway error even
+            // when the recorded status is not 502.
+            var gatewayError = ProxyLogErrorClassifier.IsGatewayError(
+                meta.StatusCode,
+                meta.GatewayError
+            );
+            if (ProxyLogErrorClassifier.IsError(meta.StatusCode, meta.GatewayError))
                 accumulator.ErrorCount++;
             if (meta.StatusCode >= 500)
                 accumulator.ServerErrorCount++;
-            if (meta.StatusCode == 502)
+            if (gatewayError)
                 accumulator.GatewayErrorCount++;
             if (meta.ElapsedMs >= 1000)
                 accumulator.SlowCount++;

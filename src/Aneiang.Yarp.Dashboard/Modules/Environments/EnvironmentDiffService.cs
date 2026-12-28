@@ -189,6 +189,7 @@ public sealed class EnvironmentDiffService
         Add(changes, "corsPolicy", target.CorsPolicy, source.CorsPolicy);
         Add(changes, "rateLimiterPolicy", target.RateLimiterPolicy, source.RateLimiterPolicy);
         Add(changes, "outputCachePolicy", target.OutputCachePolicy, source.OutputCachePolicy);
+        Add(changes, "timeoutPolicy", target.TimeoutPolicy, source.TimeoutPolicy);
         Add(changes, "timeout", target.Timeout?.ToString(), source.Timeout?.ToString());
         Add(
             changes,

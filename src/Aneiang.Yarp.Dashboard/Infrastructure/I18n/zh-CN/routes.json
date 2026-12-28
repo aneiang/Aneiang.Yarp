@@ -110,5 +110,8 @@
   "policy.algo.FixedWindow": "固定窗口",
   "policy.algo.SlidingWindow": "滑动窗口",
   "policy.algo.TokenBucket": "令牌桶",
-  "policy.algo.Concurrency": "并发限制"
+  "policy.algo.Concurrency": "并发限制",
+  "route.copyTitle": "复制路由",
+  "route.copyHint": "基于当前配置创建一个新路由，请修改 Route ID 后保存",
+  "route.copyExists": "路由 {id} 已存在，请换一个 Route ID"
 }

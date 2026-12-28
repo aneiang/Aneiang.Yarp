@@ -21,9 +21,11 @@
             totalCount: 0,
             hasMore: false,
             items: [],
-            pairedCount: 0,
-            displayCount: 0,
-            persistenceEnabled: null // null=unknown, true/false
+            persistenceEnabled: null, // null=unknown, true/false
+            filterOptions: null, // { clusterIds, routeIds, statusCodes }
+            filterOptionsLoaded: false,
+            deepLink: null, // dropdown values from URL, applied after options load
+            hasCustomTimeRange: false
         },
 
         // Deep-link focus: highlight + expand the matching log after navigation
@@ -66,7 +68,7 @@
             if (typeof window.location === 'undefined') return;
             var params = new URLSearchParams(window.location.search);
             var keys = ['clusterId', 'routeId', 'upstreamPath', 'startTime', 'endTime',
-                        'statusCodeMin', 'statusCodeMax', 'traceId'];
+                        'statusCode', 'statusCodeMin', 'statusCodeMax', 'traceId', 'errorType'];
             var hasFilter = keys.some(function(k) { return params.has(k); });
             // focusLog can arrive alone (e.g. a "jump to newest log" link).
             if (!hasFilter && !params.has('focusLog')) return;
@@ -77,14 +79,29 @@
                 var el = window.DashboardDOM.safe('#' + id);
                 if (el && value != null) el.value = value;
             };
-            setValue('history-cluster-id', params.get('clusterId'));
-            setValue('history-route-id', params.get('routeId'));
+            // Dropdown values depend on the filter options loaded from the server; park
+            // them here and apply once the option lists exist.
+            var statusCode = params.get('statusCode');
+            if (!statusCode) {
+                var min = params.get('statusCodeMin');
+                var max = params.get('statusCodeMax');
+                if (min && min === max) statusCode = min;
+            }
+            this.historySearch.deepLink = {
+                clusterId: params.get('clusterId'),
+                routeId: params.get('routeId'),
+                statusCode: statusCode
+            };
             setValue('history-upstream-path', params.get('upstreamPath'));
             setValue('history-start-time', params.get('startTime'));
             setValue('history-end-time', params.get('endTime'));
-            setValue('history-status-min', params.get('statusCodeMin'));
-            setValue('history-status-max', params.get('statusCodeMax'));
+            if (params.get('startTime') || params.get('endTime')) {
+                var windowEl = window.DashboardDOM.safe('#history-window-select');
+                if (windowEl) windowEl.value = '';
+            }
             setValue('history-trace-id', params.get('traceId'));
+            setValue('history-error-type', params.get('errorType'));
+            setValue('history-keyword-input', params.get('keyword'));
 
             await self.switchTab('history');
         },
@@ -126,9 +143,61 @@
                 }
                 // Load history if persistence is enabled
                 if (this.historySearch.persistenceEnabled) {
+                    await this.ensureFilterOptions();
                     this.searchHistory();
                 }
             }
+        },
+
+        // Dropdown option lists (cluster / route / status code) come from the distinct
+        // values present in the request log table and are refreshed each time the
+        // history tab is opened.
+        ensureFilterOptions: async function() {
+            try {
+                const options = await window.DashboardApi.endpoints.getLogFilterOptions();
+                this.historySearch.filterOptions = options || {};
+                this.historySearch.filterOptionsLoaded = true;
+                this.populateFilterOptions();
+            } catch (e) {
+                console.error('[Logs] Failed to load filter options:', e);
+                this.historySearch.filterOptionsLoaded = true;
+            }
+        },
+
+        populateFilterOptions: function() {
+            const opts = this.historySearch.filterOptions || {};
+            const isEn = window.DashboardI18n?.getLocale?.() === 'en-US';
+
+            const fill = (id, values, allLabel, selectedFallback) => {
+                const select = window.DashboardDOM.safe('#' + id);
+                if (!select) return;
+                const previous = select.value || selectedFallback || '';
+                const optionsHtml = [`<option value="">${allLabel}</option>`];
+                (values || []).forEach(value => {
+                    const text = window.DashboardUtils?.escapeHtml
+                        ? window.DashboardUtils.escapeHtml(String(value))
+                        : String(value);
+                    optionsHtml.push(`<option value="${window.DashboardUtils?.escapeHtml ? window.DashboardUtils.escapeHtml(String(value)) : String(value)}">${text}</option>`);
+                });
+                select.innerHTML = optionsHtml.join('');
+                // Keep the current selection when it still exists.
+                if (previous && Array.from(select.options).some(o => o.value === previous)) {
+                    select.value = previous;
+                } else {
+                    select.value = '';
+                }
+            };
+
+            fill('history-cluster-id', opts.clusterIds, isEn ? 'All clusters' : '全部集群',
+                this.historySearch.deepLink?.clusterId);
+            fill('history-route-id', opts.routeIds, isEn ? 'All routes' : '全部路由',
+                this.historySearch.deepLink?.routeId);
+            fill('history-status-select',
+                (opts.statusCodes || []).map(v => String(v)),
+                isEn ? 'All statuses' : '全部状态码',
+                this.historySearch.deepLink?.statusCode != null ? String(this.historySearch.deepLink.statusCode) : '');
+
+            this.historySearch.deepLink = null;
         },
 
         // Surface the async writer's flushed/dropped counters in the header so operators
@@ -205,7 +274,6 @@
                 this.historySearch.page = result.page || params.page;
                 this.historySearch.pageSize = result.pageSize || params.pageSize;
                 this.historySearch.hasMore = result.hasMore || false;
-                this.historySearch.pairedCount = 0;
 
                 this.renderHistoryItems();
                 this.renderHistoryPagination();
@@ -223,55 +291,74 @@
             const startTimeEl = window.DashboardDOM.safe('#history-start-time');
             const endTimeEl = window.DashboardDOM.safe('#history-end-time');
             const levelEl = window.DashboardDOM.safe('#history-level-select');
-            const eventTypeEl = window.DashboardDOM.safe('#history-event-type-select');
             const keywordEl = window.DashboardDOM.safe('#history-keyword-input');
             const routeIdEl = window.DashboardDOM.safe('#history-route-id');
             const clusterIdEl = window.DashboardDOM.safe('#history-cluster-id');
             const upstreamPathEl = window.DashboardDOM.safe('#history-upstream-path');
             const traceIdEl = window.DashboardDOM.safe('#history-trace-id');
-            const statusMinEl = window.DashboardDOM.safe('#history-status-min');
-            const statusMaxEl = window.DashboardDOM.safe('#history-status-max');
+            const statusEl = window.DashboardDOM.safe('#history-status-select');
+            const windowEl = window.DashboardDOM.safe('#history-window-select');
 
             const params = {
                 page: this.historySearch.page,
                 pageSize: this.historySearch.pageSize
             };
 
-            // Time range
+            // Time range: explicit start/end win; otherwise a preset window is sent
+            // as-is so the backend's cached count can reuse the same window shape.
             const startTime = startTimeEl?.value;
             const endTime = endTimeEl?.value;
             if (startTime) params.startTime = startTime;
             if (endTime) params.endTime = endTime;
+            if (!startTime && !endTime) {
+                const windowHours = parseInt(windowEl?.value, 10);
+                if (windowHours > 0) params.windowHours = windowHours;
+            }
 
             // Level
             const level = levelEl?.value;
             if (level) params.level = level;
 
-            // Event type
-            const eventType = eventTypeEl?.value;
-            if (eventType) params.eventType = eventType;
-
             // Keyword
             const keyword = keywordEl?.value?.trim();
             if (keyword) params.keyword = keyword;
 
-            // RouteId / ClusterId
-            const routeId = routeIdEl?.value?.trim();
+            // RouteId / ClusterId dropdowns
+            const routeId = routeIdEl?.value;
             if (routeId) params.routeId = routeId;
-            const clusterId = clusterIdEl?.value?.trim();
+            const clusterId = clusterIdEl?.value;
             if (clusterId) params.clusterId = clusterId;
             const upstreamPath = upstreamPathEl?.value?.trim();
             if (upstreamPath) params.upstreamPath = upstreamPath;
             const traceId = traceIdEl?.value?.trim();
             if (traceId) params.traceId = traceId;
 
-            // StatusCode range
-            const statusMin = parseInt(statusMinEl?.value);
-            const statusMax = parseInt(statusMaxEl?.value);
-            if (statusMin > 0) params.statusCodeMin = statusMin;
-            if (statusMax > 0) params.statusCodeMax = statusMax;
+            // Exact status code picked from the dropdown
+            const statusCode = parseInt(statusEl?.value, 10);
+            if (statusCode > 0) params.statusCode = statusCode;
+
+            // Unified error taxonomy: gateway / downstream / error
+            const errorTypeEl = window.DashboardDOM.safe('#history-error-type');
+            const errorType = errorTypeEl?.value;
+            if (errorType) params.errorType = errorType;
 
             return params;
+        },
+
+        // Open the archive page pre-filled with the current history filter so the
+        // operator only needs to add a title/note and confirm the snapshot.
+        archiveCurrentFilter: async function() {
+            const params = this.buildHistorySearchParams();
+            const query = new URLSearchParams();
+            ['clusterId', 'routeId', 'upstreamPath', 'startTime', 'endTime',
+             'windowHours', 'statusCode', 'errorType', 'traceId', 'keyword']
+                .forEach(function (key) {
+                    if (params[key] != null && params[key] !== '') query.set(key, params[key]);
+                });
+            const dashboard = window.__dashboard || {};
+            const prefix = dashboard.routePrefix || 'apigateway';
+            const url = '/' + prefix + '/archives?' + query.toString() + '&create=1';
+            window.location.href = url;
         },
 
         // ── History export (D3) ──
@@ -287,6 +374,24 @@
             delete params.page;
             delete params.pageSize;
             params.format = format;
+
+            // Export still streams from the legacy meta query: translate the summary
+            // filters (single status, preset window) to its range/time parameters.
+            if (params.statusCode != null) {
+                params.statusCodeMin = params.statusCode;
+                params.statusCodeMax = params.statusCode;
+                delete params.statusCode;
+            }
+            if (params.windowHours) {
+                const hours = params.windowHours;
+                delete params.windowHours;
+                const since = new Date(Date.now() - hours * 3600 * 1000);
+                const pad = n => (n < 10 ? '0' + n : String(n));
+                params.startTime =
+                    since.getFullYear() + '-' + pad(since.getMonth() + 1) + '-' +
+                    pad(since.getDate()) + 'T' + pad(since.getHours()) + ':' +
+                    pad(since.getMinutes()) + ':' + pad(since.getSeconds());
+            }
 
             // Export uses the same filters as the visible history list, but with an
             // explicit row cap so a wide query cannot stream an unbounded file.
@@ -343,19 +448,11 @@
             const first = container.querySelector('.log-item');
             if (!first) return;
 
-            const logKey = first.getAttribute('data-log-key');
-            const requestId = first.getAttribute('data-request-id');
-            const responseId = first.getAttribute('data-response-id');
-
             this.markFocused(first);
 
             // Expand the entry so the matching log data is visible immediately.
-            if (logKey && logKey.startsWith('history-paired:') && requestId && responseId) {
-                this.toggleHistoryPairedEntry(logKey, requestId, responseId);
-            } else {
-                const id = first.getAttribute('data-log-id');
-                if (id) this.toggleHistoryEntry(id);
-            }
+            const id = first.getAttribute('data-log-id');
+            if (id) this.toggleHistoryEntry(id);
 
             // Bring the highlighted row into view.
             setTimeout(function() {
@@ -382,50 +479,9 @@
 
             container.classList.add('log-entries-container');
 
-            // Build traceId map for pairing ProxyRequest + ProxyResponse
-            const traceIdMap = new Map();
-            items.forEach((item, index) => {
-                if (item.traceId && (item.eventType === 'ProxyRequest' || item.eventType === 'ProxyResponse')) {
-                    if (!traceIdMap.has(item.traceId)) traceIdMap.set(item.traceId, []);
-                    traceIdMap.get(item.traceId).push({ item, index });
-                }
-            });
-
-            const processed = new Set();
+            // One row in proxy_logs_requests is one complete request/response pair.
             const fragment = document.createDocumentFragment();
-            let pairedCount = 0;
-
-            items.forEach((item, index) => {
-                if (processed.has(index)) return;
-
-                // Try to find paired request+response by traceId
-                if (item.traceId && traceIdMap.has(item.traceId)) {
-                    const group = traceIdMap.get(item.traceId);
-                    if (group.length >= 2) {
-                        const pairIndex = group.findIndex(x => x.index === index);
-                        if (pairIndex >= 0) {
-                            const requestInfo = group.find((x, i) => x.item.eventType === 'ProxyRequest' && !processed.has(x.index));
-                            const responseInfo = group.find((x, i) => x.item.eventType === 'ProxyResponse' && !processed.has(x.index));
-
-                            if (requestInfo && responseInfo) {
-                                processed.add(requestInfo.index);
-                                processed.add(responseInfo.index);
-                                pairedCount++;
-                                fragment.appendChild(this.createHistoryPairedItem(requestInfo.item, responseInfo.item));
-                                return;
-                            }
-                        }
-                    }
-                }
-
-                // Single/unpaired entry
-                processed.add(index);
-                fragment.appendChild(this.createHistoryItem(item));
-            });
-
-            // Store pairing stats for pagination adjustment
-            this.historySearch.pairedCount = pairedCount;
-            this.historySearch.displayCount = fragment.childElementCount;
+            items.forEach(item => fragment.appendChild(this.createHistoryItem(item)));
 
             container.innerHTML = '';
             container.appendChild(fragment);
@@ -458,9 +514,11 @@
             // Level badge
             const badge = this.createLevelBadge(meta.level);
 
-            // Event type tag
+            // Event type tag: one row = one complete request/response transaction.
             let eventTypeTag = '';
-            if (meta.eventType === 'ProxyRequest') {
+            if (meta.eventType === 'ProxyTransaction') {
+                eventTypeTag = `<span class="log-event-tag log-event-request">${__('index.log.eventType.transaction')}</span>`;
+            } else if (meta.eventType === 'ProxyRequest') {
                 eventTypeTag = `<span class="log-event-tag log-event-request">${__('index.log.eventType.request')}</span>`;
             } else if (meta.eventType === 'ProxyResponse') {
                 eventTypeTag = `<span class="log-event-tag log-event-response">${__('index.log.eventType.response')}</span>`;
@@ -484,6 +542,24 @@
                     className: `badge ${this.getStatusCodeBadge(meta.statusCode)}`,
                     textContent: meta.statusCode,
                     style: { minWidth: '40px', textAlign: 'center', fontSize: '11px' }
+                });
+            }
+
+            // Gateway-side failure tag: makes it obvious the gateway could not reach a
+            // destination, as opposed to a 4xx/5xx returned by the downstream itself.
+            let gatewayTag = null;
+            if (meta.gatewayError) {
+                gatewayTag = window.DashboardDOM.create('span', {
+                    className: 'badge bg-danger',
+                    textContent: __('index.log.gatewayTag'),
+                    title: meta.gatewayError,
+                    style: { fontSize: '10px' }
+                });
+            } else if (meta.statusCode == null) {
+                gatewayTag = window.DashboardDOM.create('span', {
+                    className: 'badge bg-secondary',
+                    textContent: __('index.log.inFlight'),
+                    style: { fontSize: '10px' }
                 });
             }
 
@@ -528,6 +604,7 @@
             while (pathSpan.firstChild) row.appendChild(pathSpan.firstChild);
 
             if (statusBadge) row.appendChild(statusBadge);
+            if (gatewayTag) row.appendChild(gatewayTag);
             if (durationSpan) row.appendChild(durationSpan);
 
             // Body indicator
@@ -548,237 +625,6 @@
             item.appendChild(detail);
 
             return item;
-        },
-
-        createHistoryPairedItem: function(requestItem, responseItem) {
-            const hasError = (responseItem.statusCode || 0) >= 500;
-            const levelClass = hasError ? 'level-error' : 'level-info';
-
-            const logKey = `history-paired:${requestItem.id}:${responseItem.id}`;
-
-            const item = window.DashboardDOM.create('div', {
-                className: `log-item ${levelClass} log-paired-item`,
-                attributes: { 'data-log-key': logKey, 'data-request-id': requestItem.id, 'data-response-id': responseItem.id }
-            });
-
-            const row = window.DashboardDOM.create('div', {
-                className: 'log-row',
-                events: { click: (e) => this.toggleHistoryPairedEntry(logKey, requestItem.id, responseItem.id, e) }
-            });
-
-            // Time (use response time)
-            const timeSpan = window.DashboardDOM.create('span', {
-                textContent: window.DashboardI18n.formatTime(new Date(responseItem.timestamp)),
-                style: { color: '#64748b', whiteSpace: 'nowrap', minWidth: '70px', fontSize: '12px' }
-            });
-
-            // Status badge
-            const statusCode = responseItem.statusCode || 0;
-            const statusBadge = window.DashboardDOM.create('span', {
-                className: `badge ${this.getStatusCodeBadge(statusCode)}`,
-                textContent: statusCode,
-                style: { minWidth: '40px', textAlign: 'center', fontSize: '11px' }
-            });
-
-            // Method badge
-            const method = requestItem.method || '-';
-            const methodColors = { 'GET': 'bg-success', 'POST': 'bg-primary', 'PUT': 'bg-info', 'DELETE': 'bg-danger', 'PATCH': 'bg-warning text-dark' };
-            const methodClass = methodColors[method] || 'bg-secondary';
-            const methodBadge = window.DashboardDOM.create('span', {
-                className: `badge ${methodClass}`,
-                textContent: method,
-                style: { minWidth: '45px', textAlign: 'center', fontSize: '10px', fontWeight: '700' }
-            });
-
-            // Path
-            const path = requestItem.upstreamPath || responseItem.upstreamPath || '-';
-            const pathSpan = window.DashboardDOM.create('code', {
-                textContent: path,
-                style: { background: '#f1f5f9', padding: '1px 6px', borderRadius: '3px', fontSize: '11px', color: '#0f172a', flex: '1', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }
-            });
-
-            // Duration
-            let durationSpan = null;
-            const elapsed = responseItem.elapsedMs;
-            if (elapsed != null) {
-                const elapsedClass = elapsed < 200 ? 'text-success' : elapsed < 1000 ? 'text-warning' : 'text-danger';
-                durationSpan = window.DashboardDOM.create('span', {
-                    className: elapsedClass,
-                    textContent: `${elapsed.toFixed(0)}ms`,
-                    style: { fontSize: '11px', fontWeight: '600', minWidth: '50px', textAlign: 'right', whiteSpace: 'nowrap' }
-                });
-            }
-
-            // Paired tag
-            const pairedTag = document.createElement('span');
-            pairedTag.innerHTML = `<span class="log-event-tag log-event-paired"><i class="bi bi-link-45deg"></i> ${__('index.log.pairedTag')}</span>`;
-
-            // Arrow
-            const arrowSpan = window.DashboardDOM.create('i', {
-                className: 'bi bi-chevron-right log-arrow',
-                style: { color: '#94a3b8', fontSize: '12px', transition: 'transform 0.2s ease' }
-            });
-
-            row.appendChild(timeSpan);
-            row.appendChild(statusBadge);
-            row.appendChild(methodBadge);
-            if (pairedTag.firstChild) row.appendChild(pairedTag.firstChild);
-            row.appendChild(pathSpan);
-            if (durationSpan) row.appendChild(durationSpan);
-            row.appendChild(arrowSpan);
-
-            // Detail section (lazy-loaded)
-            const detail = window.DashboardDOM.create('div', {
-                className: 'log-detail',
-                attributes: { 'data-paired-detail': 'true' }
-            });
-            detail.innerHTML = `<div class="log-detail-loading"><i class="bi bi-arrow-down-circle me-1"></i>${__('index.log.viewDetail')}</div>`;
-
-            item.appendChild(row);
-            item.appendChild(detail);
-
-            return item;
-        },
-
-        toggleHistoryPairedEntry: async function(logKey, requestId, responseId, event) {
-            const state = window.DashboardState;
-            const current = state.get(`ui.expandedLogs.${logKey}`) || false;
-
-            state.set(`ui.expandedLogs.${logKey}`, !current);
-
-            const logItem = document.querySelector(`.log-item[data-log-key="${CSS.escape(logKey)}"]`);
-            if (!logItem) return;
-            this.markFocused(logItem);
-
-            const arrow = logItem.querySelector('.log-arrow');
-            const detail = logItem.querySelector('.log-detail');
-
-            if (!current) {
-                if (arrow) arrow.classList.add('expanded');
-                if (detail) detail.classList.add('expanded');
-
-                const loaded = detail.getAttribute('data-detail-loaded');
-                if (!loaded) {
-                    await this.loadHistoryPairedDetail(requestId, responseId, detail);
-                }
-            } else {
-                if (arrow) arrow.classList.remove('expanded');
-                if (detail) detail.classList.remove('expanded');
-            }
-        },
-
-        loadHistoryPairedDetail: async function(requestId, responseId, detailEl) {
-            detailEl.innerHTML = `<div class="log-detail-loading"><i class="bi bi-spinner-border spinning me-1"></i>${__('index.log.loadingDetail')}</div>`;
-
-            const cacheKey = `paired:${requestId}:${responseId}`;
-
-            // Check cache
-            if (this.detailCache.has(cacheKey)) {
-                const cached = this.detailCache.get(cacheKey);
-                if (cached) {
-                    this.renderHistoryPairedDetailContent(cached.request, cached.response, detailEl);
-                    detailEl.setAttribute('data-detail-loaded', 'true');
-                    return;
-                }
-            }
-
-            try {
-                const [requestDetail, responseDetail] = await Promise.all([
-                    window.DashboardApi.endpoints.getLogDetail(requestId),
-                    window.DashboardApi.endpoints.getLogDetail(responseId)
-                ]);
-                this.detailCache.set(cacheKey, { request: requestDetail, response: responseDetail });
-                this.renderHistoryPairedDetailContent(requestDetail, responseDetail, detailEl);
-                detailEl.setAttribute('data-detail-loaded', 'true');
-            } catch (error) {
-                console.error('[Logs] Failed to load paired detail:', error);
-                detailEl.innerHTML = `<div style="color: var(--danger-color);padding:12px;"><i class="bi bi-x-circle me-1"></i>${__('index.log.loadDetailFailed')}</div>`;
-            }
-        },
-
-        renderHistoryPairedDetailContent: function(requestDetail, responseDetail, detailEl) {
-            const dtHtml = [];
-            dtHtml.push('<div class="log-flow">');
-
-            // Upstream Request
-            dtHtml.push('<div class="log-flow-section">');
-            dtHtml.push(`<div class="log-flow-title"><i class="bi bi-box-arrow-in-down"></i> ${__('index.log.upstream.request')}</div>`);
-            dtHtml.push('<div class="log-flow-body">');
-            if (requestDetail.method) {
-                const methodColors = { 'GET': 'bg-success', 'POST': 'bg-primary', 'PUT': 'bg-info', 'DELETE': 'bg-danger', 'PATCH': 'bg-warning text-dark' };
-                dtHtml.push(`<div class="log-kv"><span class="log-kv-label">${__('index.log.request.method')}</span><span class="badge ${methodColors[requestDetail.method] || 'bg-secondary'}">${requestDetail.method}</span></div>`);
-            }
-            if (requestDetail.upstreamPath) {
-                dtHtml.push(`<div class="log-kv"><span class="log-kv-label">${__('index.log.request.path')}</span><code class="log-kv-code">${window.DashboardUtils.escapeHtml(requestDetail.upstreamPath)}</code></div>`);
-            }
-            if (requestDetail.requestBody) {
-                dtHtml.push(`<div class="log-kv"><span class="log-kv-label">${__('index.log.request.body')}</span>`);
-                dtHtml.push(this.renderBodyContent(requestDetail.requestBody));
-                dtHtml.push('</div>');
-            }
-            if (requestDetail.requestHeaders && Object.keys(requestDetail.requestHeaders).length > 0) {
-                dtHtml.push(`<div class="log-kv"><span class="log-kv-label">${__('index.log.request.headers')}</span>`);
-                dtHtml.push(this.renderHeadersInline(requestDetail.requestHeaders));
-                dtHtml.push('</div>');
-            }
-            dtHtml.push('</div></div>');
-
-            // Arrow down
-            dtHtml.push('<div class="log-flow-arrow"><i class="bi bi-arrow-down-circle-fill"></i></div>');
-
-            // Downstream Request
-            dtHtml.push('<div class="log-flow-section">');
-            dtHtml.push(`<div class="log-flow-title"><i class="bi bi-box-arrow-up-right"></i> ${__('index.log.downstream.request')}</div>`);
-            dtHtml.push('<div class="log-flow-body">');
-            const dsUrl = requestDetail.downstreamUrl || responseDetail.downstreamUrl;
-            if (dsUrl) {
-                dtHtml.push(`<div class="log-kv"><span class="log-kv-label">${__('index.log.downstream.url')}</span><code class="log-kv-code">${window.DashboardUtils.escapeHtml(dsUrl)}</code></div>`);
-            }
-            dtHtml.push('</div></div>');
-
-            // Arrow up
-            dtHtml.push('<div class="log-flow-arrow"><i class="bi bi-arrow-up-circle-fill"></i></div>');
-
-            // Response
-            dtHtml.push('<div class="log-flow-section">');
-            dtHtml.push(`<div class="log-flow-title"><i class="bi bi-reply-all"></i> ${__('index.log.pairedResponse')}</div>`);
-            dtHtml.push('<div class="log-flow-body">');
-            if (responseDetail.statusCode != null) {
-                const elapsed = responseDetail.elapsedMs;
-                const elapsedClass = elapsed != null ? (elapsed < 200 ? 'text-success' : elapsed < 1000 ? 'text-warning' : 'text-danger') : '';
-                const elapsedText = elapsed != null ? ` <strong class="${elapsedClass}">(${elapsed.toFixed(1)}ms)</strong>` : '';
-                dtHtml.push(`<div class="log-kv"><span class="log-kv-label">${__('index.log.response.status')}</span><span class="badge ${this.getStatusCodeBadge(responseDetail.statusCode)}">${responseDetail.statusCode}</span>${elapsedText}</div>`);
-            }
-            if (responseDetail.responseBody) {
-                dtHtml.push(`<div class="log-kv"><span class="log-kv-label">${__('index.log.response.body')}</span>`);
-                dtHtml.push(this.renderBodyContent(responseDetail.responseBody));
-                dtHtml.push('</div>');
-            }
-            if (responseDetail.responseHeaders && Object.keys(responseDetail.responseHeaders).length > 0) {
-                dtHtml.push(`<div class="log-kv"><span class="log-kv-label">${__('index.log.response.headers')}</span>`);
-                dtHtml.push(this.renderHeadersInline(responseDetail.responseHeaders));
-                dtHtml.push('</div>');
-            }
-            dtHtml.push('</div></div>');
-
-            dtHtml.push('</div>'); // end log-flow
-
-            // Metadata row
-            dtHtml.push('<div class="log-meta-row">');
-            const rtId = requestDetail.routeId || responseDetail.routeId;
-            if (rtId) dtHtml.push(`<span><strong>RouteId:</strong> <code>${window.DashboardUtils.escapeHtml(rtId)}</code></span>`);
-            const clId = requestDetail.clusterId || responseDetail.clusterId;
-            if (clId) dtHtml.push(`<span><strong>ClusterId:</strong> <code>${window.DashboardUtils.escapeHtml(clId)}</code></span>`);
-            if (requestDetail.traceId) dtHtml.push(`<span><strong>TraceId:</strong> <code class="text-muted">${window.DashboardUtils.escapeHtml(requestDetail.traceId)}</code></span>`);
-            dtHtml.push('</div>');
-
-            // Exception
-            if (responseDetail.exception) {
-                dtHtml.push(`<div style="color: var(--danger-color);margin-top:6px"><strong>${__('index.log.exception')}</strong></div>`);
-                dtHtml.push(`<pre style="background: var(--danger-bg);border: 1px solid var(--danger-border);border-radius:4px;padding:8px;margin:4px 0 0;overflow-x:auto;white-space:pre-wrap;word-break:break-all;font-size:11px;color:#991b1b;">${window.DashboardUtils.escapeHtml(responseDetail.exception)}</pre>`);
-            }
-
-            detailEl.innerHTML = dtHtml.join('');
         },
 
         toggleHistoryEntry: async function(id, event) {
@@ -813,6 +659,14 @@
         },
 
         loadHistoryDetail: async function(id, detailEl) {
+            // Summary rows without a response meta row (in-flight or sampled out) have no
+            // body detail to load; the summary itself is already shown in the row.
+            if (!id || Number(id) <= 0) {
+                detailEl.innerHTML = `<div class="log-detail-loading">${__('index.log.noDetail')}</div>`;
+                detailEl.setAttribute('data-detail-loaded', 'true');
+                return;
+            }
+
             // Show loading state
             detailEl.innerHTML = `<div class="log-detail-loading"><i class="bi bi-spinner-border spinning me-1"></i>${__('index.log.loadingDetail')}</div>`;
 
@@ -838,17 +692,23 @@
         },
 
         renderHistoryDetailContent: function(detail, detailEl) {
-            // Reuse the existing detail rendering logic based on eventType
-            // ProxyLogDetailResult has the same fields as LogEntry for rendering
+            // One history row is one complete request/response transaction. The persisted
+            // response meta row carries both the request-side and response-side payloads.
             const dtHtml = [];
+            const methodColors = { 'GET': 'bg-success', 'POST': 'bg-primary', 'PUT': 'bg-info', 'DELETE': 'bg-danger', 'PATCH': 'bg-warning text-dark' };
 
-            if (detail.eventType === 'ProxyRequest') {
+            if (
+                detail.eventType === 'ProxyTransaction'
+                || detail.eventType === 'ProxyRequest'
+                || detail.eventType === 'ProxyResponse'
+            ) {
                 dtHtml.push('<div class="log-flow">');
+
+                // Upstream request
                 dtHtml.push('<div class="log-flow-section">');
-                dtHtml.push(`<div class="log-flow-title"><i class="bi bi-box-arrow-in-down"></i> ${__('index.log.upstream')}</div>`);
+                dtHtml.push(`<div class="log-flow-title"><i class="bi bi-box-arrow-in-down"></i> ${__('index.log.upstream.request')}</div>`);
                 dtHtml.push('<div class="log-flow-body">');
                 if (detail.method) {
-                    const methodColors = { 'GET': 'bg-success', 'POST': 'bg-primary', 'PUT': 'bg-info', 'DELETE': 'bg-danger', 'PATCH': 'bg-warning text-dark' };
                     dtHtml.push(`<div class="log-kv"><span class="log-kv-label">${__('index.log.request.method')}</span><span class="badge ${methodColors[detail.method] || 'bg-secondary'}">${detail.method}</span></div>`);
                 }
                 if (detail.upstreamPath) {
@@ -865,28 +725,35 @@
                     dtHtml.push('</div>');
                 }
                 dtHtml.push('</div></div>');
+
                 dtHtml.push('<div class="log-flow-arrow"><i class="bi bi-arrow-down-circle-fill"></i></div>');
+
+                // Downstream destination
                 dtHtml.push('<div class="log-flow-section">');
-                dtHtml.push(`<div class="log-flow-title"><i class="bi bi-box-arrow-up-right"></i> ${__('index.log.downstream')}</div>`);
+                dtHtml.push(`<div class="log-flow-title"><i class="bi bi-box-arrow-up-right"></i> ${__('index.log.downstream.request')}</div>`);
                 dtHtml.push('<div class="log-flow-body">');
-                if (detail.downstreamUrl) {
-                    dtHtml.push(`<div class="log-kv"><span class="log-kv-label">${__('index.log.downstream.url')}</span><code class="log-kv-code">${window.DashboardUtils.escapeHtml(detail.downstreamUrl)}</code></div>`);
+                const destination = detail.destination || detail.downstreamUrl;
+                if (destination) {
+                    dtHtml.push(`<div class="log-kv"><span class="log-kv-label">${__('index.log.downstream.url')}</span><code class="log-kv-code">${window.DashboardUtils.escapeHtml(destination)}</code></div>`);
                 }
                 dtHtml.push('</div></div>');
-                dtHtml.push('</div>'); // end log-flow
-            }
-            else if (detail.eventType === 'ProxyResponse') {
-                dtHtml.push('<div class="log-flow">');
+
+                dtHtml.push('<div class="log-flow-arrow"><i class="bi bi-arrow-up-circle-fill"></i></div>');
+
+                // Response
                 dtHtml.push('<div class="log-flow-section">');
-                dtHtml.push(`<div class="log-flow-title"><i class="bi bi-box-arrow-up-right"></i> ${__('index.log.downstream.response')}</div>`);
+                dtHtml.push(`<div class="log-flow-title"><i class="bi bi-reply-all"></i> ${__('index.log.pairedResponse')}</div>`);
                 dtHtml.push('<div class="log-flow-body">');
-                if (detail.downstreamUrl) {
-                    dtHtml.push(`<div class="log-kv"><span class="log-kv-label">${__('index.log.downstream.url')}</span><code class="log-kv-code">${window.DashboardUtils.escapeHtml(detail.downstreamUrl)}</code></div>`);
+                if (detail.statusCode != null) {
+                    const elapsed = detail.elapsedMs;
+                    const elapsedClass = elapsed != null ? (elapsed < 200 ? 'text-success' : elapsed < 1000 ? 'text-warning' : 'text-danger') : '';
+                    const elapsedText = elapsed != null ? ` <strong class="${elapsedClass}">(${elapsed.toFixed(1)}ms)</strong>` : '';
+                    dtHtml.push(`<div class="log-kv"><span class="log-kv-label">${__('index.log.response.status')}</span><span class="badge ${this.getStatusCodeBadge(detail.statusCode)}">${detail.statusCode}</span>${elapsedText}</div>`);
+                } else {
+                    dtHtml.push(`<div class="log-kv"><span class="log-kv-label">${__('index.log.response.status')}</span><span class="badge bg-secondary">${__('index.log.inFlight')}</span></div>`);
                 }
-                dtHtml.push(`<div class="log-kv"><span class="log-kv-label">${__('index.log.response.status')}</span><span class="badge ${this.getStatusCodeBadge(detail.statusCode)}">${detail.statusCode}</span></div>`);
-                if (detail.elapsedMs != null) {
-                    const elapsedClass = detail.elapsedMs < 200 ? 'text-success' : detail.elapsedMs < 1000 ? 'text-warning' : 'text-danger';
-                    dtHtml.push(`<div class="log-kv"><span class="log-kv-label">${__('index.log.response.duration')}</span><strong class="${elapsedClass}">${detail.elapsedMs.toFixed(1)} ms</strong></div>`);
+                if (detail.gatewayError) {
+                    dtHtml.push(`<div class="log-kv"><span class="log-kv-label">${__('index.log.gatewayError')}</span><code class="log-kv-code text-danger">${window.DashboardUtils.escapeHtml(detail.gatewayError)}</code></div>`);
                 }
                 if (detail.responseBody) {
                     dtHtml.push(`<div class="log-kv"><span class="log-kv-label">${__('index.log.response.body')}</span>`);
@@ -899,6 +766,7 @@
                     dtHtml.push('</div>');
                 }
                 dtHtml.push('</div></div>');
+
                 dtHtml.push('</div>'); // end log-flow
             }
             else {
@@ -941,16 +809,10 @@
 
             pagination.style.display = '';
 
-            // Adjust total to reflect merged (paired) rows
-            // Estimate total pairs across all pages using current page's pairing ratio
-            const rawCount = hs.items.length || 1;
-            const estimatedTotalPairs = Math.round((hs.pairedCount || 0) * hs.totalCount / rawCount);
-            const adjustedTotal = Math.max(0, hs.totalCount - estimatedTotalPairs);
-
-            // Page info text
+            // One row = one request, so totalCount is the exact number of rows.
             const totalPages = Math.ceil(hs.totalCount / hs.pageSize);
             if (pageInfo) {
-                pageInfo.textContent = `${__('index.log.pagination.total').replace('{total}', adjustedTotal)} · ${__('index.log.pagination.page').replace('{page}', hs.page)}/${totalPages}`;
+                pageInfo.textContent = `${__('index.log.pagination.total').replace('{total}', hs.totalCount)} · ${__('index.log.pagination.page').replace('{page}', hs.page)}/${totalPages}`;
             }
 
             // Prev/Next button states
@@ -1187,28 +1049,6 @@
         },
 
         createVirtualLogItem: function(entry, index, entries, traceIdMap, processed) {
-            // Try to find paired entry
-            if (entry.traceId) {
-                const group = traceIdMap.get(entry.traceId);
-                if (group && group.length > 1) {
-                    const pairIndex = group.findIndex(x => x.index === index);
-                    const pairInfo = group.find((x, i) => i !== pairIndex && !processed.has(x.index));
-
-                    if (pairInfo && !processed.has(pairInfo.index)) {
-                        const pairedEntry = pairInfo.entry;
-                        const requestEntry = entry.eventType === 'ProxyRequest' ? entry : pairedEntry;
-                        const responseEntry = entry.eventType === 'ProxyResponse' ? entry : pairedEntry;
-
-                        processed.add(index);
-                        processed.add(pairInfo.index);
-
-                        const logKey = `paired:${requestEntry.timestamp}|${responseEntry.timestamp}|${requestEntry.traceId}`;
-                        const isExpanded = window.DashboardState.get(`ui.expandedLogs.${logKey}`) || false;
-                        return this.createPairedLogItem(requestEntry, responseEntry, logKey, isExpanded);
-                    }
-                }
-            }
-
             // Single entry
             if (!processed.has(index)) {
                 processed.add(index);
@@ -1343,6 +1183,45 @@
                 };
             }
 
+            // History dropdown filters: change triggers a fresh search from page 1
+            ['history-route-id', 'history-cluster-id', 'history-status-select'].forEach((id) => {
+                const el = window.DashboardDOM.safe('#' + id);
+                if (el) {
+                    el.onchange = () => {
+                        this.historySearch.page = 1;
+                        this.searchHistory();
+                    };
+                }
+            });
+
+            // Preset time window and custom range are mutually exclusive: picking a
+            // preset clears the custom inputs, typing a custom time switches to Custom.
+            const windowSelect = window.DashboardDOM.safe('#history-window-select');
+            const startTimeInput = window.DashboardDOM.safe('#history-start-time');
+            const endTimeInput = window.DashboardDOM.safe('#history-end-time');
+            const triggerSearch = () => {
+                this.historySearch.page = 1;
+                this.searchHistory();
+            };
+            if (windowSelect) {
+                windowSelect.onchange = () => {
+                    if (windowSelect.value !== '') {
+                        if (startTimeInput) startTimeInput.value = '';
+                        if (endTimeInput) endTimeInput.value = '';
+                    }
+                    triggerSearch();
+                };
+            }
+            [startTimeInput, endTimeInput].forEach((input) => {
+                if (!input) return;
+                input.onchange = () => {
+                    if ((startTimeInput && startTimeInput.value) || (endTimeInput && endTimeInput.value)) {
+                        if (windowSelect) windowSelect.value = '';
+                    }
+                    triggerSearch();
+                };
+            });
+
             // Restore filter values from state
             this.restoreFilterValues();
         },
@@ -1379,54 +1258,10 @@
 
             const fragment = document.createDocumentFragment();
 
-            // Pre-group entries by traceId for O(n) pairing instead of O(n^2)
-            const traceIdMap = new Map();
-            const processed = new Set();
             const self = this;
 
-            // Build traceId index: O(n)
+            // One entry per proxied request: no request/response pairing needed.
             entries.forEach((entry, index) => {
-                if (entry.traceId) {
-                    if (!traceIdMap.has(entry.traceId)) {
-                        traceIdMap.set(entry.traceId, []);
-                    }
-                    traceIdMap.get(entry.traceId).push({ entry, index });
-                }
-            });
-
-            // Process entries: O(n)
-            entries.forEach((entry, index) => {
-                if (processed.has(index)) return;
-
-                // Try to find paired entry by traceId using pre-built map
-                if (entry.traceId) {
-                    const group = traceIdMap.get(entry.traceId);
-                    if (group && group.length > 1) {
-                        // Find the pair that hasn't been processed
-                        const pairIndex = group.findIndex(x => x.index === index);
-                        const pairInfo = group.length === 2
-                            ? group[pairIndex === 0 ? 1 : 0]
-                            : group.find((x, i) => i !== pairIndex && !processed.has(x.index));
-
-                        if (pairInfo && !processed.has(pairInfo.index)) {
-                            // Found a pair - create grouped item
-                            const pairedEntry = pairInfo.entry;
-                            const requestEntry = entry.eventType === 'ProxyRequest' ? entry : pairedEntry;
-                            const responseEntry = entry.eventType === 'ProxyResponse' ? entry : pairedEntry;
-
-                            const logKey = `paired:${requestEntry.timestamp}|${responseEntry.timestamp}|${requestEntry.traceId}`;
-                            const isExpanded = window.DashboardState.get(`ui.expandedLogs.${logKey}`) || false;
-                            const item = self.createPairedLogItem(requestEntry, responseEntry, logKey, isExpanded);
-                            fragment.appendChild(item);
-
-                            processed.add(index);
-                            processed.add(pairInfo.index);
-                            return;
-                        }
-                    }
-                }
-
-                // No pair found - render as single entry
                 const logKeyPart = entry.message || `${entry.eventType}:${entry.method}:${entry.upstreamPath}`;
                 const logKey = `${entry.timestamp}|${entry.level}|${logKeyPart.substring(0, 80)}`;
                 const isExpanded = window.DashboardState.get(`ui.expandedLogs.${logKey}`) || false;
@@ -1685,23 +1520,21 @@
 
             // Event type tag (for proxy request/response)
             let eventTypeTag = '';
-            if (entry.eventType === 'ProxyRequest') {
+            if (entry.eventType === 'ProxyResponse') {
+                eventTypeTag = `<span class="log-event-tag log-event-request">${__('index.log.eventType.transaction')}</span>`;
+            } else if (entry.eventType === 'ProxyRequest') {
                 eventTypeTag = `<span class="log-event-tag log-event-request">${__('index.log.eventType.request')}</span>`;
-            } else if (entry.eventType === 'ProxyResponse') {
-                eventTypeTag = `<span class="log-event-tag log-event-response">${__('index.log.eventType.response')}</span>`;
             } else {
                 eventTypeTag = `<span class="log-event-tag log-event-yarp">YARP</span>`;
             }
 
-            // Message (main content) - derive from structured fields when Message is null
-            // Memory optimization: ProxyRequest/ProxyResponse entries no longer store the redundant
-            // Message string — frontend derives "[Request] GET /path" or "[Response] 200 GET /path"
+            // One line = one proxied request (status + method + path + elapsed).
             let displayMessage = entry.message;
             if (!displayMessage) {
-                if (entry.eventType === 'ProxyRequest') {
+                if (entry.eventType === 'ProxyResponse') {
+                    displayMessage = `${entry.statusCode || ''} ${entry.method || ''} ${entry.upstreamPath || ''}`;
+                } else if (entry.eventType === 'ProxyRequest') {
                     displayMessage = `[Request] ${entry.method || ''} ${entry.upstreamPath || ''}`;
-                } else if (entry.eventType === 'ProxyResponse') {
-                    displayMessage = `[Response] ${entry.statusCode || ''} ${entry.method || ''} ${entry.upstreamPath || ''}`;
                 } else {
                     displayMessage = '';
                 }
@@ -1871,6 +1704,35 @@
             }
             else if (entry.eventType === 'ProxyResponse') {
                 dtHtml.push('<div class="log-flow">');
+
+                // Gateway request section (method / path / request body / request headers)
+                dtHtml.push('<div class="log-flow-section">');
+                dtHtml.push(`<div class="log-flow-title"><i class="bi bi-box-arrow-in-down"></i> ${__('index.log.upstream')}</div>`);
+                dtHtml.push('<div class="log-flow-body">');
+                if (entry.method) {
+                    dtHtml.push(`<div class="log-kv"><span class="log-kv-label">${__('index.log.request.method')}</span><span class="badge bg-secondary">${window.DashboardUtils.escapeHtml(entry.method)}</span></div>`);
+                }
+                if (entry.upstreamPath) {
+                    dtHtml.push(`<div class="log-kv"><span class="log-kv-label">${__('index.log.request.path')}</span><code class="log-kv-code">${window.DashboardUtils.escapeHtml(entry.upstreamPath)}</code></div>`);
+                }
+                if (entry.downstreamUrl || entry.destination) {
+                    dtHtml.push(`<div class="log-kv"><span class="log-kv-label">${__('index.log.downstream.url')}</span><code class="log-kv-code">${window.DashboardUtils.escapeHtml(entry.destination || entry.downstreamUrl)}</code></div>`);
+                }
+                if (entry.requestBody) {
+                    dtHtml.push(`<div class="log-kv"><span class="log-kv-label">${__('index.log.request.body')}</span>`);
+                    dtHtml.push(this.renderBodyContent(entry.requestBody, entry.requestBodyTruncated));
+                    dtHtml.push('</div>');
+                }
+                if (entry.requestHeaders && Object.keys(entry.requestHeaders).length > 0) {
+                    dtHtml.push(`<div class="log-kv"><span class="log-kv-label">${__('index.log.request.headers')}</span>`);
+                    dtHtml.push(this.renderHeadersInline(entry.requestHeaders));
+                    dtHtml.push('</div>');
+                }
+                if (entry.gatewayError || entry.statusCode === 502 || entry.statusCode === 504) {
+                    dtHtml.push(`<div class="log-kv"><span class="log-kv-label">${__('index.log.gatewayError')}</span><span class="badge bg-danger">${window.DashboardUtils.escapeHtml(entry.gatewayError || entry.statusCode)}</span></div>`);
+                }
+                dtHtml.push('</div></div>');
+                dtHtml.push('<div class="log-flow-arrow"><i class="bi bi-arrow-down-circle-fill"></i></div>');
 
                 // Downstream Response Section (from destination server)
                 dtHtml.push('<div class="log-flow-section">');

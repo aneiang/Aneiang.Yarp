@@ -48,6 +48,12 @@ public class ProxyLogDetailResult
     /// <summary>Downstream URL.</summary>
     public string? DownstreamUrl { get; set; }
 
+    /// <summary>YARP forwarder error name when the gateway could not complete the call.</summary>
+    public string? GatewayError { get; set; }
+
+    /// <summary>Resolved downstream destination for the request.</summary>
+    public string? Destination { get; set; }
+
     // --- Body fields (loaded from proxy_logs_body) ---
 
     /// <summary>Brief log message.</summary>

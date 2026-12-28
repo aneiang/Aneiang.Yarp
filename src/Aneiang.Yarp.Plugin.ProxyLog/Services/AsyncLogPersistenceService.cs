@@ -168,8 +168,22 @@ public sealed class AsyncLogPersistenceService : IProxyLogPersistenceService, IP
                 batch.Clear();
                 DrainPriority();
 
-                if (batch.Count == 0 && !await main.WaitToReadAsync(ct))
-                    break;
+                // The main lane can stay idle for a long time while error/slow entries arrive
+                // only on the priority lane. Waiting on both lanes here (and below) prevents
+                // those incident entries from being stranded until unrelated traffic appears.
+                if (batch.Count == 0)
+                {
+                    using var idleWaitCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                    try
+                    {
+                        if (!await WaitForEitherLaneAsync(main, priority, idleWaitCts))
+                            break;
+                    }
+                    catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                    {
+                        break;
+                    }
+                }
 
                 using var flushDelay = new CancellationTokenSource(TimeSpan.FromMilliseconds(500));
                 while (batch.Count < batchSize)
@@ -199,18 +213,7 @@ public sealed class AsyncLogPersistenceService : IProxyLogPersistenceService, IP
                     );
                     try
                     {
-                        var mainWait = main.WaitToReadAsync(waitCts.Token).AsTask();
-                        var priorityWait = priority.WaitToReadAsync(waitCts.Token).AsTask();
-                        var winner = await Task.WhenAny(mainWait, priorityWait);
-                        waitCts.Cancel();
-                        // Observe the losing task so cancellation never surfaces as an
-                        // unobserved task exception.
-                        var loser = ReferenceEquals(winner, mainWait) ? priorityWait : mainWait;
-                        _ = loser.ContinueWith(
-                            t => _ = t.Exception,
-                            TaskContinuationOptions.OnlyOnFaulted
-                        );
-                        _ = winner;
+                        await WaitForEitherLaneAsync(main, priority, waitCts);
                     }
                     catch (OperationCanceledException) when (
                         flushDelay.IsCancellationRequested || ct.IsCancellationRequested
@@ -252,6 +255,25 @@ public sealed class AsyncLogPersistenceService : IProxyLogPersistenceService, IP
             if (batch.Count > 0)
                 await FlushBatchAsync(batch, CancellationToken.None);
         }
+    }
+
+    /// <summary>
+    /// Waits for data on either lane, cancelling the loser and observing its exception so
+    /// cancellation never surfaces as an unobserved task exception.
+    /// </summary>
+    private static async Task<bool> WaitForEitherLaneAsync(
+        ChannelReader<LogEntry> main,
+        ChannelReader<LogEntry> priority,
+        CancellationTokenSource waitCts
+    )
+    {
+        var mainWait = main.WaitToReadAsync(waitCts.Token).AsTask();
+        var priorityWait = priority.WaitToReadAsync(waitCts.Token).AsTask();
+        var winner = await Task.WhenAny(mainWait, priorityWait);
+        waitCts.Cancel();
+        var loser = ReferenceEquals(winner, mainWait) ? priorityWait : mainWait;
+        _ = loser.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+        return await winner;
     }
 
     /// <summary>

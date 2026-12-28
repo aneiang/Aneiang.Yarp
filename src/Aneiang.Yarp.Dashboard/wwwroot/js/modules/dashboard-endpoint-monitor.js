@@ -47,6 +47,27 @@
                     self.switchTab(this.getAttribute('data-endpoint-tab'));
                 });
             });
+            document.querySelectorAll('[data-switch-tab]').forEach(function (card) {
+                var go = function () { self.switchTab(card.getAttribute('data-switch-tab')); };
+                card.addEventListener('click', go);
+                card.addEventListener('keydown', function (e) {
+                    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); }
+                });
+            });
+            var applyFilter = function () {
+                self._state.error.page = 1;
+                self._selected = { kind: null, index: -1 };
+                self.renderDetail();
+                self.loadPanel('error');
+            };
+            var typeEl = document.getElementById('error-endpoint-type');
+            if (typeEl) typeEl.addEventListener('change', applyFilter);
+            var applyBtn = document.getElementById('error-endpoint-apply');
+            if (applyBtn) applyBtn.addEventListener('click', applyFilter);
+            var qEl = document.getElementById('error-endpoint-q');
+            if (qEl) qEl.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') applyFilter();
+            });
             var drawer = document.getElementById('endpoint-detail');
             var backdrop = document.getElementById('endpoint-detail-backdrop');
             if (drawer) drawer.addEventListener('click', function (e) {
@@ -115,7 +136,7 @@
         loadPanel: async function (kind) {
             if (this._loading[kind]) return;
             this._loading[kind] = true;
-            var columnCount = kind === 'slow' ? 7 : 6;
+            var columnCount = 7;
             var body = document.getElementById(kind + '-endpoint-body');
             if (body) {
                 body.innerHTML = '<tr><td colspan="' + columnCount + '" class="mon-empty">' +
@@ -130,6 +151,12 @@
                 page: this._state[kind].page,
                 pageSize: this._pageSize
             };
+            if (kind === 'error') {
+                var typeEl = document.getElementById('error-endpoint-type');
+                var qEl = document.getElementById('error-endpoint-q');
+                if (typeEl && typeEl.value) params.errorType = typeEl.value;
+                if (qEl && qEl.value.trim()) params.q = qEl.value.trim();
+            }
             var url = kind === 'slow'
                 ? '/api/monitor/endpoints/slow'
                 : '/api/monitor/endpoints/errors';
@@ -225,8 +252,13 @@
             if (backdrop) backdrop.hidden = false;
             document.body.classList.add('mon-drawer-open');
             var self = this;
-            var jump = body.querySelector('[data-detail-logs]');
-            if (jump) jump.addEventListener('click', function () { self.openLogs(item); });
+            body.querySelectorAll('[data-detail-logs]').forEach(function (jump) {
+                jump.addEventListener('click', function () {
+                    self.openLogs(item, jump.getAttribute('data-log-error-type') || '');
+                });
+            });
+            var archiveBtn = body.querySelector('[data-detail-archive]');
+            if (archiveBtn) archiveBtn.addEventListener('click', function () { self.openArchive(item); });
             var close = drawer.querySelector('[data-detail-close]');
             if (close) close.focus();
         },
@@ -248,7 +280,8 @@
             var metrics = [
                 metric(t('调用次数', 'Calls'), self.number(item.totalCount)),
                 metric(t('错误数', 'Errors'), self.number(item.errorCount), item.errorCount > 0 ? 'danger' : ''),
-                metric('502', self.number(item.gatewayErrorCount), item.gatewayErrorCount > 0 ? 'danger' : ''),
+                metric(t('网关错误', 'Gateway errors'), self.number(item.gatewayErrorCount), item.gatewayErrorCount > 0 ? 'danger' : ''),
+                metric(t('下游错误', 'Downstream errors'), self.number(item.downstreamErrorCount), item.downstreamErrorCount > 0 ? 'danger' : ''),
                 metric(t('错误率', 'Error rate'), errorRate, item.errorCount > 0 ? 'danger' : ''),
                 metric(t('慢请求数', 'Slow calls'), self.number(item.slowCount), item.slowCount > 0 ? 'warning' : ''),
                 metric(t('慢请求占比', 'Slow %'), (Number(item.slowRatio) || 0).toFixed(1) + '%'),
@@ -291,10 +324,20 @@
                     '<button type="button" class="mon-detail-logs" data-detail-logs>' +
                         '<i class="bi bi-list-ul"></i>' + t('查看该接口日志', 'View logs for this endpoint') +
                     '</button>' +
+                    (Number(item.gatewayErrorCount) > 0
+                        ? '<button type="button" class="mon-detail-logs" data-detail-logs data-log-error-type="gateway">' +
+                          '<i class="bi bi-exclamation-octagon"></i>' + t('查看网关错误日志', 'Gateway error logs') + '</button>'
+                        : '') +
+                    (Number(item.downstreamErrorCount) > 0
+                        ? '<button type="button" class="mon-detail-logs" data-detail-logs data-log-error-type="downstream">' +
+                          '<i class="bi bi-arrow-down-right-circle"></i>' + t('查看下游错误日志', 'Downstream error logs') + '</button>'
+                        : '') +
+                    '<button type="button" class="mon-detail-logs" data-detail-archive>' +
+                        '<i class="bi bi-archive"></i>' + t('归档此接口现场', 'Archive this endpoint') + '</button>' +
                 '</div>';
         },
 
-        openLogs: function (item) {
+        openLogs: function (item, errorType) {
             var dashboard = window.__dashboard || {};
             var prefix = dashboard.routePrefix || 'apigateway';
             var minutes = parseInt(
@@ -308,12 +351,33 @@
                 endTime: this.toLocalInput(end),
                 focusLog: '1'
             });
+            if (errorType) query.set('errorType', errorType);
             if (item.routeIds && item.routeIds.length) {
                 query.set('routeId', item.routeIds[0]);
             } else {
                 query.set('upstreamPath', item.path || '');
             }
             window.location.href = '/' + prefix + '/logs?' + query.toString();
+        },
+
+        openArchive: function (item) {
+            var dashboard = window.__dashboard || {};
+            var prefix = dashboard.routePrefix || 'apigateway';
+            var minutes = parseInt(
+                (document.getElementById('monitor-window') || {}).value || '60', 10
+            );
+            var end = new Date();
+            var start = new Date(end.getTime() - minutes * 60000);
+            var query = new URLSearchParams({
+                clusterId: item.clusterId || '',
+                method: item.method || '',
+                path: item.path || '',
+                startTime: this.toLocalInput(start),
+                endTime: this.toLocalInput(end),
+                pathScope: '1',
+                create: '1'
+            });
+            window.location.href = '/' + prefix + '/archives?' + query.toString();
         },
 
         toLocalInput: function (date) {
@@ -363,8 +427,7 @@
             var items = result.items || [];
             this._items[kind] = items;
             if (!items.length) {
-                body.innerHTML = '<tr><td colspan="' + (kind === 'slow' ? 7 : 6) +
-                    '" class="mon-empty"><i class="bi bi-inbox"></i>' +
+                body.innerHTML = '<tr><td colspan="7" class="mon-empty"><i class="bi bi-inbox"></i>' +
                     t('当前范围没有符合条件的接口', 'No endpoints match this window.') + '</td></tr>';
                 return;
             }
@@ -406,7 +469,8 @@
                 } else {
                     metrics = '<td class="mon-num mon-strong">' +
                         self.number(item.errorCount) + '</td>' +
-                        '<td class="mon-num">' + self.number(item.gatewayErrorCount) + '</td>';
+                        '<td class="mon-num">' + self.number(item.gatewayErrorCount) + '</td>' +
+                        '<td class="mon-num">' + self.number(item.downstreamErrorCount) + '</td>';
                 }
 
                 // D2 minute-bucket aggregates: show P95 prominently, keep P50/P99 nearby.

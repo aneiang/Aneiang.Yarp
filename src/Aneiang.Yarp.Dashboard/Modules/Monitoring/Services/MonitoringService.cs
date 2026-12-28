@@ -68,15 +68,31 @@ public sealed class MonitoringService
         string? clusterId,
         int page,
         int pageSize,
-        CancellationToken ct
+        CancellationToken ct,
+        string? errorType = null,
+        string? keyword = null
     )
     {
         var items = await GetMergedEndpointsAsync(
             windowMinutes, clusterId, ct, thresholdMs, bucketMinutes
         );
+        var normalizedErrorType = ProxyLogErrorClassifier.NormalizeFilter(errorType);
+        var filter = keyword?.Trim();
         var filtered = items
-            .Where(e => e.ErrorCount > 0)
-            .OrderByDescending(e => e.ErrorCount)
+            .Where(e => e.ErrorCount > 0 || e.GatewayErrorCount > 0)
+            .Where(e => normalizedErrorType switch
+            {
+                ProxyLogErrorClassifier.Gateway => e.GatewayErrorCount > 0,
+                ProxyLogErrorClassifier.Downstream => e.DownstreamErrorCount > 0,
+                _ => true,
+            })
+            .Where(e => string.IsNullOrEmpty(filter)
+                || e.Path.Contains(filter, StringComparison.OrdinalIgnoreCase)
+                || e.Method.Contains(filter, StringComparison.OrdinalIgnoreCase)
+                || e.ClusterName.Contains(filter, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(e => normalizedErrorType == ProxyLogErrorClassifier.Downstream
+                ? e.DownstreamErrorCount
+                : e.ErrorCount)
             .ThenByDescending(e => e.GatewayErrorCount)
             .ToList();
 
@@ -373,6 +389,8 @@ public sealed class MonitoringService
             item.ErrorCount += stat.ErrorCount;
             item.GatewayErrorCount += stat.GatewayErrorCount;
         }
+        foreach (var item in merged.Values)
+            item.DownstreamErrorCount = Math.Max(0, item.ErrorCount - item.GatewayErrorCount);
 
         // Slowness is measured per request, then spread over fixed time buckets.
         // A slow endpoint must be slow in at least half of its active buckets.

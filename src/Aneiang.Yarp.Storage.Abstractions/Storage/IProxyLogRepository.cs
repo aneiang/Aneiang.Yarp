@@ -21,6 +21,30 @@ public interface IProxyLogRepository
     );
 
     /// <summary>
+    /// Insert an in-flight request row (StatusCode NULL) when a proxied request starts.
+    /// Upserts by TraceId so retries/replays cannot violate the unique key.
+    /// </summary>
+    Task RecordRequestStartedAsync(ProxyLogRequestStart start, CancellationToken ct = default);
+
+    /// <summary>
+    /// Remove an in-flight summary row when the request completed without being persisted
+    /// (sampled out). Only rows without a response status are removed.
+    /// </summary>
+    Task DiscardRequestStartedAsync(string traceId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Query request-summary rows from proxy_logs_requests (single-table indexed scan,
+    /// FTS5 keyword lookup, cached count, default time window).
+    /// </summary>
+    Task<(List<ProxyLogRequestEntity> Items, int TotalCount)> SearchRequestsAsync(
+        ProxyLogRequestQuery query,
+        CancellationToken ct = default
+    );
+
+    /// <summary>Distinct cluster/route/status values currently present in the request log table.</summary>
+    Task<ProxyLogFilterOptions> GetRequestFilterOptionsAsync(CancellationToken ct = default);
+
+    /// <summary>
     /// Get a single log detail (full body fields) by meta ID.
     /// Returns null if the meta ID doesn't exist or has no body row.
     /// </summary>

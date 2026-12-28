@@ -10,8 +10,9 @@ namespace Aneiang.Yarp.Plugin.ProxyLog.Services;
 /// Implementation of dashboard log query service.
 /// Supports both in-memory real-time queries and SQLite historical queries.
 /// Real-time: reads from ProxyLogStore ring buffer (max 64 entries).
-/// Historical: reads from proxy_logs_meta SQLite table (paginated, filtered).
-/// Detail: reads from proxy_logs_body SQLite table (single row, large fields).
+/// Historical: reads the indexed proxy_logs_requests summary table (single scan per page,
+/// FTS5 keyword lookup, cached count, bounded time window).
+/// Detail: reads legacy proxy_logs_meta + proxy_logs_body (single row, large fields).
 /// </summary>
 public sealed class DashboardLogQueryService : IDashboardLogQueryService
 {
@@ -74,22 +75,36 @@ public sealed class DashboardLogQueryService : IDashboardLogQueryService
                 HasMore = false,
             };
 
-        var (items, totalCount) = await _logRepository.SearchAsync(
-            request.Page,
-            request.PageSize,
-            request.RouteId,
-            request.ClusterId,
-            request.Level,
-            request.StatusCodeMin,
-            request.StatusCodeMax,
-            request.StartTime,
-            request.EndTime,
-            request.Keyword,
-            request.EventType,
-            request.UpstreamPath,
-            request.TraceId,
-            ct
-        );
+        // The history list reads the single request-summary table: one indexed scan per
+        // page, FTS5 keyword lookup, cached count and a bounded time window. Legacy
+        // meta/body stay only for detail retrieval and aggregation queries.
+        int? statusCode = request.StatusCode;
+        if (
+            !statusCode.HasValue
+            && request.StatusCodeMin.HasValue
+            && request.StatusCodeMin == request.StatusCodeMax
+        )
+            statusCode = request.StatusCodeMin;
+
+        var query = new ProxyLogRequestQuery
+        {
+            Page = request.Page,
+            PageSize = request.PageSize,
+            RouteId = request.RouteId,
+            ClusterId = request.ClusterId,
+            StatusCode = statusCode,
+            Level = request.Level,
+            StartTime = request.StartTime,
+            EndTime = request.EndTime,
+            Keyword = request.Keyword,
+            UpstreamPath = request.UpstreamPath,
+            TraceId = request.TraceId,
+            ErrorType = ProxyLogErrorClassifier.NormalizeFilter(request.ErrorType),
+            BypassCountCache = request.FreshCount,
+            DefaultWindowHours = request.WindowHours > 0 ? request.WindowHours : 24,
+        };
+
+        var (items, totalCount) = await _logRepository.SearchRequestsAsync(query, ct);
 
         var metaItems = items.Select(MapToMetaItem).ToList();
         var totalPages =
@@ -103,6 +118,16 @@ public sealed class DashboardLogQueryService : IDashboardLogQueryService
             PageSize = request.PageSize,
             HasMore = request.Page < totalPages,
         };
+    }
+
+    /// <inheritdoc />
+    public async Task<ProxyLogFilterOptions> GetHistoryFilterOptionsAsync(
+        CancellationToken ct = default
+    )
+    {
+        if (!_options.LogPersistenceEnabled)
+            return new ProxyLogFilterOptions();
+        return await _logRepository.GetRequestFilterOptionsAsync(ct);
     }
 
     /// <inheritdoc />
@@ -136,6 +161,8 @@ public sealed class DashboardLogQueryService : IDashboardLogQueryService
             HasRequestBody = meta.HasRequestBody != 0,
             HasResponseBody = meta.HasResponseBody != 0,
             DownstreamUrl = meta.DownstreamUrl,
+            GatewayError = meta.GatewayError,
+            Destination = meta.Destination,
             // Body fields
             Message = body?.Message,
             RequestBody = body?.RequestBody,
@@ -164,7 +191,44 @@ public sealed class DashboardLogQueryService : IDashboardLogQueryService
             HasRequestBody = meta.HasRequestBody != 0,
             HasResponseBody = meta.HasResponseBody != 0,
             DownstreamUrl = meta.DownstreamUrl,
+            GatewayError = meta.GatewayError,
+            Destination = meta.Destination,
         };
+
+    /// <summary>
+    /// Map a request-summary row to the list item shape. The detail endpoint resolves
+    /// proxy_logs_meta by id, so the response meta id is used as the item id when present.
+    /// </summary>
+    private static ProxyLogMetaItem MapToMetaItem(ProxyLogRequestEntity row)
+    {
+        var level =
+            row.StatusCode is null ? "Information"
+            : row.StatusCode >= 500 ? "Error"
+            : row.StatusCode >= 400 ? "Warning"
+            : "Information";
+
+        return new ProxyLogMetaItem
+        {
+            Id = row.ResponseMetaId ?? 0,
+            Timestamp = DateTime.TryParse(row.StartedAt, out var startedAt)
+                ? startedAt
+                : DateTime.MinValue,
+            // One row represents the whole request/response pair, not a response-only log.
+            EventType = "ProxyTransaction",
+            Level = level,
+            RouteId = row.RouteId,
+            ClusterId = row.ClusterId,
+            Method = row.Method,
+            UpstreamPath = row.Path,
+            StatusCode = row.StatusCode,
+            ElapsedMs = row.ElapsedMs,
+            TraceId = row.TraceId,
+            HasRequestBody = row.RequestMetaId.HasValue,
+            HasResponseBody = row.ResponseMetaId.HasValue,
+            GatewayError = row.GatewayError,
+            Destination = row.Destination,
+        };
+    }
 
     private static HeaderList? DeserializeHeaders(string? json)
     {

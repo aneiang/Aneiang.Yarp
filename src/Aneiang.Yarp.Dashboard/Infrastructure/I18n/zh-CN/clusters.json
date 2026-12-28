@@ -165,5 +165,8 @@
   "index.cluster.total": "个集群",
   "index.cluster.unavailable": "暂未开放",
   "index.cluster.updated": "更新于 ",
-  "index.noDataExport": "没有数据可导出"
+  "index.noDataExport": "没有数据可导出",
+  "cluster.copyTitle": "复制集群",
+  "cluster.copyHint": "基于当前配置创建一个新集群，请修改 Cluster ID 后保存",
+  "cluster.copyExists": "集群 {id} 已存在，请换一个 Cluster ID"
 }

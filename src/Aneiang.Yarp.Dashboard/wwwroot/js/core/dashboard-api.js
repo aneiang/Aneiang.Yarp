@@ -311,6 +311,7 @@
         getLogs: (count = 100) => DashboardApi.get('/api/logs', { count }),
         clearLogs: () => DashboardApi.delete('/api/logs'),
         getLogHistory: (params) => DashboardApi.get('/api/logs/history', params),
+        getLogFilterOptions: () => DashboardApi.get('/api/logs/filter-options'),
         exportLogs: (params, filename) => {
             const cleaned = {};
             Object.keys(params || {}).forEach((key) => {
@@ -330,6 +331,19 @@
         updateLogSettings: (data) => DashboardApi.put('/api/logs/settings', data),
         resetLogSettings: () => DashboardApi.put('/api/logs/settings/reset', {}),
         getLogRestartRequired: () => DashboardApi.get('/api/logs/settings/restart-required'),
+
+        // Troubleshooting archives
+        getArchives: (params) => DashboardApi.get('/api/archives', params),
+        getArchive: (id) => DashboardApi.get('/api/archives/' + encodeURIComponent(id)),
+        createArchive: (data) => DashboardApi.post('/api/archives', data),
+        updateArchive: (id, data) => DashboardApi.put('/api/archives/' + encodeURIComponent(id), data),
+        deleteArchive: (id) => DashboardApi.delete('/api/archives/' + encodeURIComponent(id)),
+        recheckArchive: (id) => DashboardApi.post('/api/archives/' + encodeURIComponent(id) + '/recheck', {}),
+        exportArchive: (id, format) => DashboardApi.download(
+            '/api/archives/' + encodeURIComponent(id) + '/export?format=' + (format || 'markdown'),
+            'archive-' + id + '.' + (format === 'json' ? 'json' : 'md'),
+            { timeout: 120000 }
+        ),
 
         // Statistics (aggregated from proxy log store)
         getStats: () => DashboardApi.get('/api/traffic/stats'),
@@ -391,6 +405,7 @@
         deleteBinding: (id) => DashboardApi.delete('/api/plugin-bindings/' + id),
         // Batch plugin binding operations (atomic: one snapshot compile + one runtime domain prep + one publish)
         batchCreateBindings: (data) => DashboardApi.post('/api/plugin-bindings/batch-create', data),
+        batchCreateMultipleBindings: (data) => DashboardApi.post('/api/plugin-bindings/batch-create-multi', data),
         batchSetBindingsEnabled: (bindingIds, enabled) => DashboardApi.post('/api/plugin-bindings/batch-enabled', { bindingIds, enabled: !!enabled }),
         batchDeleteBindings: (bindingIds) => DashboardApi.post('/api/plugin-bindings/batch-delete', { bindingIds }),
         getInstalledPlugins: () => DashboardApi.get('/api/plugin-bindings/plugins'),

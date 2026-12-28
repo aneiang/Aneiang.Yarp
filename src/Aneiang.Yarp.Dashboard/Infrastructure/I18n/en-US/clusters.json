@@ -165,5 +165,8 @@
   "index.cluster.total": "clusters",
   "index.cluster.unavailable": "Temporarily unavailable",
   "index.cluster.updated": "Updated at ",
-  "index.noDataExport": "No data to export"
+  "index.noDataExport": "No data to export",
+  "cluster.copyTitle": "Duplicate Cluster",
+  "cluster.copyHint": "Create a new cluster from this configuration; change the Cluster ID before saving",
+  "cluster.copyExists": "Cluster {id} already exists; choose another Cluster ID"
 }

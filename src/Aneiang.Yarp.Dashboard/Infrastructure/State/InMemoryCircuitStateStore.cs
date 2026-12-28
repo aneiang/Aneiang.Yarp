@@ -225,7 +225,7 @@ public sealed class InMemoryCircuitStateStore : ICircuitStateStore
 
     public IReadOnlyList<CircuitStateInfo> GetAllStateInfos()
     {
-        return _circuits
+        var states = _circuits
             .Select(kv => new CircuitStateInfo
             {
                 Key = kv.Key,
@@ -244,7 +244,31 @@ public sealed class InMemoryCircuitStateStore : ICircuitStateStore
                 LastAccessedAt = kv.Value.LastAccessedAt,
             })
             .ToList();
+
+        // EnsureCircuitExists seeds an "any" placeholder per cluster; real traffic adds one
+        // row per destination. Returning both makes the same cluster appear twice on the
+        // status page, so drop the placeholder once that cluster has destination rows.
+        var clustersWithDestinations = states
+            .Where(s => !IsPlaceholderDestination(s))
+            .Select(s => ClusterIdentityOf(s))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        return states
+            .Where(s =>
+                !IsPlaceholderDestination(s)
+                || !clustersWithDestinations.Contains(ClusterIdentityOf(s))
+            )
+            .ToList();
     }
+
+    private static bool IsPlaceholderDestination(CircuitStateInfo state) =>
+        string.Equals(state.DestinationKeySnapshot, "any", StringComparison.OrdinalIgnoreCase)
+        && string.Equals(state.DestinationUid, "any", StringComparison.OrdinalIgnoreCase);
+
+    private static string ClusterIdentityOf(CircuitStateInfo state) =>
+        string.IsNullOrWhiteSpace(state.ClusterUid)
+            ? state.ClusterKeySnapshot
+            : state.ClusterUid;
 
     public void CleanupStale(TimeSpan threshold)
     {

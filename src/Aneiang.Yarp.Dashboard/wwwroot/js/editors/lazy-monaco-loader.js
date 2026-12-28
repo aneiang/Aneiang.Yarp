@@ -9,7 +9,7 @@
     'use strict';
 
     var MONACO_BASE = '/_content/Aneiang.Yarp.Dashboard/lib/monaco';
-    var LOADER_URL = MONACO_BASE + '/loader.js';
+    var LOADER_URL = MONACO_BASE + '/vs/loader.js';
     var EDITOR_MAIN = MONACO_BASE + '/vs/editor/editor.main';
 
     // Singleton promise — resolved once Monaco is fully loaded.
@@ -42,9 +42,13 @@
         return new Promise(function(resolve, reject) {
             // Set worker environment before loading editor.main
             // This must be set before editor.main runs
+            // Monaco's workerMain.js resolves its AMD loader via '../../../vs/loader.js'
+            // relative to vs/base/worker/workerMain.js, which requires the canonical
+            // <base>/vs/... layout and baseUrl pointing at <base>/.
             window.MonacoEnvironment = {
+                baseUrl: MONACO_BASE + '/',
                 getWorkerUrl: function() {
-                    return MONACO_BASE + '/base/worker/workerMain.js';
+                    return MONACO_BASE + '/vs/base/worker/workerMain.js';
                 }
             };
 
@@ -61,7 +65,7 @@
             // Configure require paths for Monaco modules
             var configure = function() {
                 if (typeof require !== 'undefined') {
-                    require.config({ paths: { vs: MONACO_BASE } });
+                    require.config({ paths: { vs: MONACO_BASE + '/vs' } });
                 }
             };
 

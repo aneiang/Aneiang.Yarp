@@ -2,6 +2,7 @@ using Aneiang.Yarp.Dashboard.Infrastructure.Policies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Timeouts;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
@@ -22,15 +23,16 @@ public class GatewayPolicyCatalogTests
     // ---------- built-in set ----------
 
     [Fact]
-    public void BuiltIns_CoverAllFourKinds()
+    public void BuiltIns_CoverAllFiveKinds()
     {
         var kinds = GatewayPolicyDefaults.All.Select(p => p.Kind).Distinct().ToList();
 
-        Assert.Equal(4, kinds.Count);
+        Assert.Equal(5, kinds.Count);
         Assert.Contains(GatewayPolicyKind.Authorization, kinds);
         Assert.Contains(GatewayPolicyKind.Cors, kinds);
         Assert.Contains(GatewayPolicyKind.RateLimiter, kinds);
         Assert.Contains(GatewayPolicyKind.OutputCache, kinds);
+        Assert.Contains(GatewayPolicyKind.Timeout, kinds);
     }
 
     [Fact]
@@ -76,6 +78,18 @@ public class GatewayPolicyCatalogTests
     }
 
     [Fact]
+    public void GetPolicies_Timeout_IncludesBuiltInsAndSentinels()
+    {
+        // "Disable"/"Default" resolve without registration, so the picker must offer them
+        // next to gw-timeout-*; otherwise selecting them would show "未注册".
+        var policies = Catalog(Empty).GetPolicies(GatewayPolicyKind.Timeout);
+
+        Assert.Contains(policies, p => p.Name == GatewayPolicyDefaults.Timeout5Seconds);
+        Assert.Contains(policies, p => p.Name == GatewayPolicyDefaults.TimeoutDisable);
+        Assert.Contains(policies, p => p.Name == GatewayPolicyDefaults.TimeoutDefault);
+    }
+
+    [Fact]
     public void GetAll_ReturnsEverything()
     {
         Assert.Equal(GatewayPolicyDefaults.All.Count, Catalog(Empty).GetAll().Count);
@@ -91,6 +105,9 @@ public class GatewayPolicyCatalogTests
     [InlineData("gw-cache-30s")]
     [InlineData("gw-cache-5m")]
     [InlineData("gw-cache-1h")]
+    [InlineData("gw-timeout-5s")]
+    [InlineData("gw-timeout-30s")]
+    [InlineData("gw-timeout-2m")]
     public async Task BuiltInNames_ResolveAsFound(string name)
     {
         var info = GatewayPolicyDefaults.All.Single(p => p.Name == name);
@@ -185,6 +202,51 @@ public class GatewayPolicyCatalogTests
         Assert.Equal(PolicyResolutionStatus.Found, resolution.Status);
     }
 
+    // ---------- request timeouts ----------
+
+    [Theory]
+    [InlineData("Disable")]
+    [InlineData("Default")]
+    [InlineData("disable")]
+    [InlineData("default")]
+    public async Task Timeout_SentinelValues_ResolveAsFound(string name)
+    {
+        // YARP recognises these without any registered policy; flagging them unknown would
+        // reject a perfectly valid route.
+        var resolution = await Catalog(Empty).ResolveAsync(GatewayPolicyKind.Timeout, name);
+
+        Assert.Equal(PolicyResolutionStatus.Found, resolution.Status);
+    }
+
+    [Fact]
+    public async Task Timeout_UnknownName_IsUnknownWhenTimeoutsAreRegistered()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddGatewayPolicies();
+
+        using var provider = services.BuildServiceProvider();
+        var resolution = await Catalog(provider)
+            .ResolveAsync(GatewayPolicyKind.Timeout, "no-such-timeout");
+
+        Assert.Equal(PolicyResolutionStatus.Unknown, resolution.Status);
+    }
+
+    [Fact]
+    public async Task Timeout_HostRegisteredPolicy_IsFound()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddGatewayPolicies();
+        services.AddRequestTimeouts(o => o.AddPolicy("host-timeout", TimeSpan.FromSeconds(7)));
+
+        using var provider = services.BuildServiceProvider();
+        var resolution = await Catalog(provider)
+            .ResolveAsync(GatewayPolicyKind.Timeout, "host-timeout");
+
+        Assert.Equal(PolicyResolutionStatus.Found, resolution.Status);
+    }
+
     // ---------- unverifiable kinds ----------
 
     [Theory]
@@ -210,6 +272,10 @@ public class GatewayPolicyCatalogTests
         Assert.Equal(
             PolicyResolutionStatus.Unverifiable,
             (await Catalog(Empty).ResolveAsync(GatewayPolicyKind.Cors, "x")).Status
+        );
+        Assert.Equal(
+            PolicyResolutionStatus.Unverifiable,
+            (await Catalog(Empty).ResolveAsync(GatewayPolicyKind.Timeout, "x")).Status
         );
     }
 
@@ -252,6 +318,21 @@ public class GatewayPolicyCatalogTests
 
         foreach (var info in GatewayPolicyDefaults.All.Where(p => p.Kind == GatewayPolicyKind.Cors))
         {
+            var resolution = await catalog.ResolveAsync(info.Kind, info.Name);
+            Assert.Equal(PolicyResolutionStatus.Found, resolution.Status);
+        }
+
+        var timeoutOptions = provider.GetRequiredService<IOptions<RequestTimeoutOptions>>().Value;
+        foreach (
+            var info in GatewayPolicyDefaults.All.Where(p =>
+                p.Kind == GatewayPolicyKind.Timeout
+            )
+        )
+        {
+            Assert.True(
+                timeoutOptions.Policies.ContainsKey(info.Name),
+                $"{info.Name} was not registered with RequestTimeoutOptions"
+            );
             var resolution = await catalog.ResolveAsync(info.Kind, info.Name);
             Assert.Equal(PolicyResolutionStatus.Found, resolution.Status);
         }

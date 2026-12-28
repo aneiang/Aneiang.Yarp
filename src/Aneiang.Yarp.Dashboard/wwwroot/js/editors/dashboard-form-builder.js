@@ -217,7 +217,8 @@
             AuthorizationPolicy: 'authorization',
             CorsPolicy: 'cors',
             RateLimiterPolicy: 'rateLimiter',
-            OutputCachePolicy: 'outputCache'
+            OutputCachePolicy: 'outputCache',
+            TimeoutPolicy: 'timeout'
         },
 
         _policyKindFor: function(fieldName) {

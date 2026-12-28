@@ -104,6 +104,10 @@ public class EndpointMonitorItem
     [JsonPropertyName("gatewayErrorCount")]
     public int GatewayErrorCount { get; set; }
 
+    /// <summary>Downstream 4xx/5xx responses that were not gateway failures.</summary>
+    [JsonPropertyName("downstreamErrorCount")]
+    public int DownstreamErrorCount { get; set; }
+
     /// <summary>Requests whose latency reaches the slow threshold.</summary>
     [JsonPropertyName("slowCount")]
     public int SlowCount { get; set; }

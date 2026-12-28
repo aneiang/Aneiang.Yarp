@@ -604,6 +604,7 @@ public sealed class ConfigurationValidator : IConfigurationValidator
                 nameof(route.OutputCachePolicy),
                 route.OutputCachePolicy
             ),
+            (GatewayPolicyKind.Timeout, nameof(route.TimeoutPolicy), route.TimeoutPolicy),
         };
 
         foreach (var (kind, field, value) in checks)

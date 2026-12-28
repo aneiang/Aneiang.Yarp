@@ -19,6 +19,7 @@ public sealed class SqliteProxyLogRepository : IProxyLogRepository
     private readonly SqliteProxyLogReader _reader;
     private readonly SqliteProxyLogAggregator _aggregator;
     private readonly SqliteProxyLogExportReader _exportReader;
+    private readonly SqliteProxyLogRequestStore _requests;
 
     public SqliteProxyLogRepository(
         SqliteConnectionFactory connections,
@@ -30,6 +31,7 @@ public sealed class SqliteProxyLogRepository : IProxyLogRepository
         _reader = new SqliteProxyLogReader(connections, _writer);
         _aggregator = new SqliteProxyLogAggregator(connections, _writer);
         _exportReader = new SqliteProxyLogExportReader(connections, _writer);
+        _requests = new SqliteProxyLogRequestStore(connections);
     }
 
     public async Task WriteBatchAsync(
@@ -40,6 +42,38 @@ public sealed class SqliteProxyLogRepository : IProxyLogRepository
     {
         await _writer.EnsureInitializedAsync(ct);
         await _writer.WriteBatchAsync(metaEntries, bodyEntries, ct);
+    }
+
+    public async Task RecordRequestStartedAsync(
+        ProxyLogRequestStart start,
+        CancellationToken ct = default
+    )
+    {
+        await _writer.EnsureInitializedAsync(ct);
+        await _requests.RecordStartedAsync(start, ct);
+    }
+
+    public async Task DiscardRequestStartedAsync(string traceId, CancellationToken ct = default)
+    {
+        await _writer.EnsureInitializedAsync(ct);
+        await _requests.DiscardStartedAsync(traceId, ct);
+    }
+
+    public async Task<(List<ProxyLogRequestEntity> Items, int TotalCount)> SearchRequestsAsync(
+        ProxyLogRequestQuery query,
+        CancellationToken ct = default
+    )
+    {
+        await _writer.EnsureInitializedAsync(ct);
+        return await _requests.SearchAsync(query, ct);
+    }
+
+    public async Task<ProxyLogFilterOptions> GetRequestFilterOptionsAsync(
+        CancellationToken ct = default
+    )
+    {
+        await _writer.EnsureInitializedAsync(ct);
+        return await _requests.GetFilterOptionsAsync(ct);
     }
 
     public async Task<ProxyLogBodyEntity?> GetBodyByMetaIdAsync(
@@ -124,6 +158,9 @@ public sealed class SqliteProxyLogRepository : IProxyLogRepository
                 "LIMIT 1000)",
             metaRetentionDays
         );
+
+        // Summary rows follow the same retention and are deleted in time-indexed chunks.
+        await _requests.CleanupAsync(conn, metaRetentionDays, ct);
 
         // Minute aggregates are bounded by the same retention as the meta rows they summarize.
         // One DELETE is enough here: there are at most a few rows per minute and endpoint.

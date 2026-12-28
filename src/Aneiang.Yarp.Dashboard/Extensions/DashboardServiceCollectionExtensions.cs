@@ -73,8 +73,9 @@ public static partial class DashboardServiceCollectionExtensions
         services.AddDashboardTracing();
 
         // Named policies referenced by route AuthorizationPolicy / CorsPolicy /
-        // RateLimiterPolicy / OutputCachePolicy. Without these the route form asked for a
-        // policy name that could never resolve, and the failure surfaced at request time.
+        // RateLimiterPolicy / OutputCachePolicy / TimeoutPolicy. Without these the route
+        // form asked for a policy name that could never resolve, and the failure surfaced
+        // at request time.
         services.AddGatewayPolicies();
 
         // Plugins that contribute host-scoped YARP extension points (LB policies, transforms).

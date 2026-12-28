@@ -56,6 +56,8 @@ public class MonitoringController : Controller
     public async Task<IActionResult> GetErrorEndpoints(
         [FromQuery] int minutes = 60,
         [FromQuery] string? clusterId = null,
+        [FromQuery] string? errorType = null,
+        [FromQuery] string? q = null,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 10,
         CancellationToken ct = default
@@ -69,7 +71,9 @@ public class MonitoringController : Controller
             clusterId,
             page,
             pageSize,
-            ct
+            ct,
+            errorType,
+            q
         );
         return Json(new { code = 200, data = items });
     }

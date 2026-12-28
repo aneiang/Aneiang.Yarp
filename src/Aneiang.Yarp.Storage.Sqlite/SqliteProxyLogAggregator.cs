@@ -418,6 +418,16 @@ internal sealed class SqliteProxyLogAggregator
         var eventFilter = HasColumn("EventType") ? "AND EventType = 'ProxyResponse'" : "";
         var clusterFilter =
             clusterId != null && HasColumn("ClusterId") ? "AND ClusterId = @cluster" : "";
+        var hasGatewayError = HasColumn("GatewayError");
+        var errorExpr = hasGatewayError
+            ? "(StatusCode >= 400 OR (GatewayError IS NOT NULL AND GatewayError <> ''))"
+            : "StatusCode >= 400";
+        var gatewayExpr = hasGatewayError
+            ? "(StatusCode IN (502, 504) OR (GatewayError IS NOT NULL AND GatewayError <> ''))"
+            : "StatusCode IN (502, 504)";
+        // The ranked CTE selects from base, so GatewayError must be projected here too
+        // before the error expressions can reference it.
+        var gatewayErrorSelect = hasGatewayError ? ", GatewayError" : "";
 
         cmd.CommandText = $"""
             WITH base AS (
@@ -428,7 +438,7 @@ internal sealed class SqliteProxyLogAggregator
                          ELSE COALESCE(UpstreamPath, '') END AS Path,
                     COALESCE(RouteId, '') AS RouteId,
                     COALESCE(ClusterId, '') AS ClusterId,
-                    ElapsedMs, StatusCode
+                    ElapsedMs, StatusCode{gatewayErrorSelect}
                 FROM proxy_logs_meta
                 WHERE Timestamp >= @from {eventFilter} {clusterFilter}
             ),
@@ -445,8 +455,8 @@ internal sealed class SqliteProxyLogAggregator
             SELECT
                 Method, Path, RouteId, ClusterId,
                 COUNT(*) AS total,
-                SUM(CASE WHEN StatusCode >= 400 THEN 1 ELSE 0 END) AS errors,
-                SUM(CASE WHEN StatusCode = 502 THEN 1 ELSE 0 END) AS gw_errors,
+                SUM(CASE WHEN {errorExpr} THEN 1 ELSE 0 END) AS errors,
+                SUM(CASE WHEN {gatewayExpr} THEN 1 ELSE 0 END) AS gw_errors,
                 AVG(CASE WHEN ElapsedMs > 0 THEN ElapsedMs ELSE NULL END) AS avg_ms,
                 MAX(CASE WHEN rn = MAX(1, CAST(cnt * 0.50 AS INTEGER)) THEN ElapsedMs ELSE 0 END) AS p50,
                 MAX(CASE WHEN rn = MAX(1, CAST(cnt * 0.95 AS INTEGER)) THEN ElapsedMs ELSE 0 END) AS p95,
@@ -533,6 +543,12 @@ internal sealed class SqliteProxyLogAggregator
         var eventFilter = HasColumn("EventType") ? "AND EventType = 'ProxyResponse'" : "";
         var clusterFilter =
             clusterId != null && HasColumn("ClusterId") ? "AND ClusterId = @cluster" : "";
+        var errorExpr = HasColumn("GatewayError")
+            ? "(StatusCode >= 400 OR (GatewayError IS NOT NULL AND GatewayError <> ''))"
+            : "StatusCode >= 400";
+        var gatewayExpr = HasColumn("GatewayError")
+            ? "(StatusCode IN (502, 504) OR (GatewayError IS NOT NULL AND GatewayError <> ''))"
+            : "StatusCode IN (502, 504)";
 
         cmd.CommandText = $"""
             SELECT
@@ -540,8 +556,8 @@ internal sealed class SqliteProxyLogAggregator
                 strftime('%Y-%m-%dT%H:', Timestamp, 'localtime') ||
                     printf('%02d:00', (CAST(strftime('%M', Timestamp, 'localtime') AS INTEGER) / @bucket) * @bucket) AS time_bucket,
                 COUNT(*) AS total,
-                SUM(CASE WHEN StatusCode >= 400 THEN 1 ELSE 0 END) AS errors,
-                SUM(CASE WHEN StatusCode = 502 THEN 1 ELSE 0 END) AS gw_errors
+                SUM(CASE WHEN {errorExpr} THEN 1 ELSE 0 END) AS errors,
+                SUM(CASE WHEN {gatewayExpr} THEN 1 ELSE 0 END) AS gw_errors
             FROM proxy_logs_meta
             WHERE Timestamp >= @from {eventFilter} {clusterFilter}
             GROUP BY cluster_id, time_bucket

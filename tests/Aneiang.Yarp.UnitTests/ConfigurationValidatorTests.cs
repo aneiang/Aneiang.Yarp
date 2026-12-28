@@ -239,6 +239,22 @@ public class ConfigurationValidatorTests
         Assert.True(report.Ok);
     }
 
+    [Fact]
+    public async Task Route_WithUnknownTimeoutPolicy_IsRejected()
+    {
+        var policies = new FakePolicyCatalog().Answer(
+            GatewayPolicyKind.Timeout,
+            "typo-timeout",
+            PolicyResolutionStatus.Unknown
+        );
+
+        var report = await Create(new FakeDynamicConfig(), policies)
+            .ValidateRouteAsync(Route(timeoutPolicy: "typo-timeout"), true);
+
+        Assert.False(report.Ok);
+        Assert.True(HasError(report, "TimeoutPolicy"));
+    }
+
     // ---------- route: cluster reference ----------
 
     [Fact]
@@ -331,19 +347,20 @@ public class ConfigurationValidatorTests
     }
 
     [Fact]
-    public async Task Route_ChecksAllFourPolicyFields()
+    public async Task Route_ChecksAllFivePolicyFields()
     {
         var policies = new FakePolicyCatalog();
         var route = Route(
             authorizationPolicy: "a",
             corsPolicy: "b",
             rateLimiterPolicy: "c",
-            outputCachePolicy: "d"
+            outputCachePolicy: "d",
+            timeoutPolicy: "e"
         );
 
         await Create(new FakeDynamicConfig(), policies).ValidateRouteAsync(route, true);
 
-        Assert.Equal(4, policies.Queried.Count);
+        Assert.Equal(5, policies.Queried.Count);
     }
 
     [Fact]

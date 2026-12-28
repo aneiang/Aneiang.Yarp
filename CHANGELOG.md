@@ -4,6 +4,16 @@ English | [简体中文](CHANGELOG.zh-CN.md)
 
 > Version format: `2.3.0` is the YARP version; the trailing number is this project's iteration.
 
+## 2.3.0.43 (In development)
+
+- One summary row per request: added `proxy_logs_requests` with background backfill; history search supports time windows, status codes, gateway / downstream error classification and exact TraceId lookup
+- Unified error classification across logs, endpoint monitoring, service monitoring and deep links
+- Diagnostic archives: server-computed snapshots of saved filters, with recheck and Markdown / JSON export
+- Live log view switched to one row per request, showing request and response segments together
+- Route-level `Timeout` / `TimeoutPolicy` support; timeouts now surface as 504 Gateway Timeout instead of 400
+- Dashboard: restored Monaco `vs/` layout to fix worker loading and cluster completion; removed canary UI
+- Under the hood: cloned config snapshot DTOs to prevent mutation of live config; added end-to-end smoke and timeout integration tests
+
 ## 2.3.0.42
 
 - Added endpoint monitoring: stats by actual request path, path parameters merged; slow endpoints tagged "persistent / occasional" instead of percentiles

@@ -376,8 +376,8 @@
                 html += '<div class="btn-group" style="flex-shrink:0;" onclick="event.stopPropagation()">';
                 html += '<button class="btn btn-sm btn-outline-success" onclick="event.stopPropagation();window.DashboardApp.modules.clusters.showQuickAddRouteModal(\'' + (cluster.clusterId || '').replace(/'/g, "\\'") + '\')" title="' + __('cluster.quickAddRouteTitle') + '"><i class="bi bi-plus-circle"></i></button>';
                 html += '<button class="btn btn-sm btn-outline-primary" onclick="event.stopPropagation();window.DashboardApp.modules.clusters.showEditModal(\'' + (cluster.clusterId || '').replace(/'/g, "\\'") + '\')" title="' + __('index.cluster.edit') + '"><i class="bi bi-pencil"></i></button>';
+                html += '<button class="btn btn-sm btn-outline-secondary" onclick="event.stopPropagation();window.DashboardApp.modules.clusters.showCopyModal(\'' + (cluster.clusterId || '').replace(/'/g, "\\'") + '\')" title="' + __('cluster.copyTitle') + '"><i class="bi bi-copy"></i></button>';
                 html += '<button class="btn btn-sm btn-outline-warning" onclick="event.stopPropagation();window.DashboardApp.modules.clusters.showRenameModal(\'' + (cluster.clusterId || '').replace(/'/g, "\\'") + '\')" title="' + __('cluster.renameTitle') + '"><i class="bi bi-input-cursor-text"></i></button>';
-                html += '<button class="btn btn-sm btn-outline-info" onclick="event.stopPropagation();window.CanaryModule && window.CanaryModule.openStartDialog(\'' + (cluster.clusterId || '').replace(/'/g, "\\'") + '\')" title="' + __('canary.start') + '"><i class="bi bi-signpost-split"></i></button>';
                 html += '<button class="btn btn-sm btn-outline-danger" onclick="event.stopPropagation();window.DashboardApp.modules.clusters.deleteCluster(\'' + (cluster.clusterId || '').replace(/'/g, "\\'") + '\')" title="' + __('index.cluster.delete') + '"><i class="bi bi-trash"></i></button>';
                 html += '</div></div>';
 
@@ -693,19 +693,19 @@
             renameBtn.appendChild(window.DashboardDOM.create('i', { className: 'bi bi-input-cursor-text' }));
             container.appendChild(renameBtn);
 
-            // Canary rollout button
-            const canaryBtn = window.DashboardDOM.create('button', {
-                className: 'btn btn-sm btn-outline-info',
-                attributes: { title: __('canary.start') },
+            // Duplicate button
+            const copyBtn = window.DashboardDOM.create('button', {
+                className: 'btn btn-sm btn-outline-secondary',
+                attributes: { title: __('cluster.copyTitle') },
                 events: {
                     click: (e) => {
                         e.stopPropagation();
-                        if (window.CanaryModule) window.CanaryModule.openStartDialog(cluster.clusterId);
+                        this.showCopyModal(cluster.clusterId);
                     }
                 }
             });
-            canaryBtn.appendChild(window.DashboardDOM.create('i', { className: 'bi bi-signpost-split' }));
-            container.appendChild(canaryBtn);
+            copyBtn.appendChild(window.DashboardDOM.create('i', { className: 'bi bi-copy' }));
+            container.appendChild(copyBtn);
 
             // Delete button
             const deleteBtn = window.DashboardDOM.create('button', {
@@ -745,6 +745,7 @@
             detailHtml.push('<div class="detail-actions-right">');
             detailHtml.push(`<button class="btn btn-sm btn-outline-success detail-action-btn" onclick="ClustersModule.showQuickAddRouteModal('${window.DashboardUtils.escapeHtml(cluster.clusterId)}')" title="${__('cluster.quickAddRoute', { cluster: cluster.clusterId })}"><i class="bi bi-plus-circle"></i> ${__('cluster.quickAddRouteTitle')}</button>`);
             detailHtml.push(`<button class="btn btn-sm btn-outline-primary detail-action-btn" onclick="ClustersModule.showEditModal('${window.DashboardUtils.escapeHtml(cluster.clusterId)}')" title="${__('index.cluster.edit')}"><i class="bi bi-pencil"></i> ${__('index.cluster.edit')}</button>`);
+            detailHtml.push(`<button class="btn btn-sm btn-outline-secondary detail-action-btn" onclick="ClustersModule.showCopyModal('${window.DashboardUtils.escapeHtml(cluster.clusterId)}')" title="${__('cluster.copyTitle')}"><i class="bi bi-copy"></i> ${__('cluster.copyTitle')}</button>`);
             detailHtml.push(`<button class="btn btn-sm btn-outline-info detail-action-btn" onclick="ClustersModule.copyClusterJson('${window.DashboardUtils.escapeHtml(cluster.clusterId)}')" title="${__('index.copyJson.title')}"><i class="bi bi-clipboard-data"></i> ${__('index.copyJson')}</button>`);
             detailHtml.push('</div>');
             detailHtml.push('</div>');
@@ -1469,6 +1470,66 @@
                     }
 
                     self.saveClusterFromJson(parsedData, clusterId);
+                    return true;
+                }
+            });
+        },
+
+        showCopyModal: function(clusterId) {
+            const self = this;
+
+            const clusters = window.DashboardState.get('data.clusters') || [];
+            const cluster = clusters.find(c => c.clusterId === clusterId);
+            if (!cluster) {
+                window.DashboardModals.showError(__('index.cluster.notFound'));
+                return;
+            }
+
+            const built = this.buildYarpCluster(cluster, { stripPolicyMeta: true });
+            const yarpCluster = built.yarpCluster;
+            const preservedPolicyMeta = built.preservedPolicyMeta;
+
+            window.DashboardModals.showJsonModal({
+                title: __('cluster.copyTitle'),
+                data: yarpCluster,
+                schemaType: 'cluster',
+                size: 'xl',
+                hint: __('cluster.copyHint'),
+                editableId: {
+                    label: 'Cluster ID',
+                    value: clusterId + '-copy',
+                    placeholder: __('modal.clusterIdPlaceholder'),
+                    readOnly: false
+                },
+                onSave: function(parsedData, newId) {
+                    if (!parsedData.Destinations || typeof parsedData.Destinations !== 'object') {
+                        window.DashboardModals.showError(__('index.cluster.invalidDestinations'));
+                        return false;
+                    }
+                    let hasValidAddress = false;
+                    for (const destName in parsedData.Destinations) {
+                        const dest = parsedData.Destinations[destName];
+                        if (dest && dest.Address && (dest.Address.startsWith('http://') || dest.Address.startsWith('https://'))) {
+                            hasValidAddress = true;
+                            break;
+                        }
+                    }
+                    if (!hasValidAddress) {
+                        window.DashboardModals.showError(__('index.cluster.invalidAddress'));
+                        return false;
+                    }
+                    if ((window.DashboardState.get('data.clusters') || []).some(c => c.clusterId === newId)) {
+                        window.DashboardModals.showError(__('cluster.copyExists').replace('{id}', newId));
+                        return false;
+                    }
+                    if (Object.keys(preservedPolicyMeta).length > 0) {
+                        if (!parsedData.Metadata) parsedData.Metadata = {};
+                        Object.keys(preservedPolicyMeta).forEach(function(key) {
+                            parsedData.Metadata[key] = preservedPolicyMeta[key];
+                        });
+                    }
+
+                    self.saveClusterFromJson(parsedData, newId);
                     return true;
                 }
             });

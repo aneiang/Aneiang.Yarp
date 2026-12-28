@@ -91,6 +91,15 @@ public class LogEntry
 
     /// <summary>Exception details (stack trace), null if no exception.</summary>
     public string? Exception { get; set; }
+
+    /// <summary>
+    /// YARP forwarder error name (e.g. Request, RequestCanceled, RequestTimedOut) when the
+    /// gateway failed before receiving a downstream response. Null when downstream answered.
+    /// </summary>
+    public string? GatewayError { get; set; }
+
+    /// <summary>Resolved downstream destination (address + path) for the request.</summary>
+    public string? Destination { get; set; }
 }
 
 /// <summary>

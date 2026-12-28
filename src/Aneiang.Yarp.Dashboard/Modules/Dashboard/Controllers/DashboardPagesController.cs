@@ -210,6 +210,13 @@ public class DashboardPagesController : Controller
         return View();
     }
 
+    [HttpGet("archives")]
+    public IActionResult Archives()
+    {
+        SetCommonViewBag("archives");
+        return View();
+    }
+
     #endregion
 
     #region DB Download

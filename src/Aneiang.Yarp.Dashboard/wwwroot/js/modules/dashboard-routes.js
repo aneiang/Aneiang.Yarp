@@ -574,6 +574,7 @@
                 html += '<div class="btn-group" style="flex-shrink:0;" onclick="event.stopPropagation()">';
                 html += '<button class="btn btn-sm btn-outline-' + (isEn2 ? 'success' : 'secondary') + '" onclick="event.stopPropagation();window.DashboardApp.modules.routes.toggleRouteEnabled(\'' + (route.routeId || '').replace(/'/g, "\\'") + '\',' + !isEn2 + ')" title="' + (isEn2 ? (window.__ && __("route.disable")) : (window.__ && __("route.enable"))) + '"><i class="bi bi-toggle-' + (isEn2 ? 'on' : 'off') + '"></i></button>';
                 html += '<button class="btn btn-sm btn-outline-primary" onclick="event.stopPropagation();window.DashboardApp.modules.routes.showEditModal(\'' + (route.routeId || '').replace(/'/g, "\\'") + '\')" title="' + (window.__ && __("index.route.edit")) + '"><i class="bi bi-pencil"></i></button>';
+                html += '<button class="btn btn-sm btn-outline-secondary" onclick="event.stopPropagation();window.DashboardApp.modules.routes.showCopyModal(\'' + (route.routeId || '').replace(/'/g, "\\'") + '\')" title="' + (window.__ && __("route.copyTitle")) + '"><i class="bi bi-copy"></i></button>';
                 html += '<button class="btn btn-sm btn-outline-danger" onclick="event.stopPropagation();window.DashboardApp.modules.routes.deleteRoute(\'' + (route.routeId || '').replace(/'/g, "\\'") + '\')" title="' + (window.__ && __("index.route.delete")) + '"><i class="bi bi-trash"></i></button>';
                 html += '</div></div>';
 
@@ -1050,6 +1051,20 @@
             renameBtn.appendChild(window.DashboardDOM.create('i', { className: 'bi bi-input-cursor-text' }));
             container.appendChild(renameBtn);
 
+            // Duplicate button
+            const copyBtn = window.DashboardDOM.create('button', {
+                className: 'btn btn-sm btn-outline-secondary',
+                attributes: { title: __('route.copyTitle') },
+                events: {
+                    click: (e) => {
+                        e.stopPropagation();
+                        this.showCopyModal(route.routeId);
+                    }
+                }
+            });
+            copyBtn.appendChild(window.DashboardDOM.create('i', { className: 'bi bi-copy' }));
+            container.appendChild(copyBtn);
+
             // Enable/Disable toggle
             const isEnabled = route.enabled !== false;
             const toggleBtn = window.DashboardDOM.create('button', {
@@ -1107,6 +1122,7 @@
             detailHtml.push(`<div class="detail-actions-left"><span class="detail-actions-label"><i class="bi bi-signpost-split"></i> ${__('index.route.title')}</span></div>`);
             detailHtml.push('<div class="detail-actions-right">');
             detailHtml.push(`<button class="btn btn-sm btn-outline-primary detail-action-btn" onclick="RoutesModule.showEditModal('${window.DashboardUtils.escapeHtml(route.routeId)}')" title="${__('index.route.edit')}"><i class="bi bi-pencil"></i> ${__('index.route.edit')}</button>`);
+            detailHtml.push(`<button class="btn btn-sm btn-outline-secondary detail-action-btn" onclick="RoutesModule.showCopyModal('${window.DashboardUtils.escapeHtml(route.routeId)}')" title="${__('route.copyTitle')}"><i class="bi bi-copy"></i> ${__('route.copyTitle')}</button>`);
             detailHtml.push(`<button class="btn btn-sm btn-outline-info detail-action-btn" onclick="RoutesModule.copyRouteJson('${window.DashboardUtils.escapeHtml(route.routeId)}')" title="${__('index.copyJson.title')}"><i class="bi bi-clipboard-data"></i> ${__('index.copyJson')}</button>`);
             detailHtml.push('</div>');
             detailHtml.push('</div>');
@@ -1928,6 +1944,58 @@
             });
         },
 
+        showCopyModal: function(routeId) {
+            const self = this;
+
+            const routes = window.DashboardState.get('data.routes') || [];
+            const route = routes.find(r => r.routeId === routeId);
+            if (!route) {
+                window.DashboardModals.showError(__('index.route.notFound'));
+                return;
+            }
+
+            const built = this.buildYarpRoute(route, { stripPolicyMeta: true });
+            const yarpRoute = built.yarpRoute;
+            const preservedPolicyMeta = built.preservedPolicyMeta;
+
+            window.DashboardModals.showJsonModal({
+                title: __('route.copyTitle'),
+                data: yarpRoute,
+                schemaType: 'route',
+                size: 'xl',
+                hint: __('route.copyHint'),
+                editableId: {
+                    label: 'Route ID',
+                    value: routeId + '-copy',
+                    placeholder: __('modal.routeIdPlaceholder'),
+                    readOnly: false
+                },
+                onSave: function(parsedData, newId) {
+                    if (!parsedData.ClusterId || !parsedData.ClusterId.trim()) {
+                        window.DashboardModals.showError(__('index.route.invalidCluster'));
+                        return false;
+                    }
+                    if (!parsedData.Match || (!parsedData.Match.Path && !parsedData.Match.Hosts)) {
+                        window.DashboardModals.showError(__('index.route.invalidMatch'));
+                        return false;
+                    }
+                    if ((window.DashboardState.get('data.routes') || []).some(r => r.routeId === newId)) {
+                        window.DashboardModals.showError(__('route.copyExists').replace('{id}', newId));
+                        return false;
+                    }
+                    if (Object.keys(preservedPolicyMeta).length > 0) {
+                        if (!parsedData.Metadata) parsedData.Metadata = {};
+                        Object.keys(preservedPolicyMeta).forEach(function(key) {
+                            parsedData.Metadata[key] = preservedPolicyMeta[key];
+                        });
+                    }
+
+                    self.saveRouteFromJson(parsedData, newId);
+                    return true;
+                }
+            });
+        },
+
         showRenameModal: function(routeId) {
             const newId = prompt(__('route.renamePrompt'), routeId);
             if (newId === null) return;
@@ -2073,6 +2141,9 @@
                 } else if (action === 'edit') {
                     e.stopPropagation();
                     self.showEditModal(routeId);
+                } else if (action === 'copy') {
+                    e.stopPropagation();
+                    self.showCopyModal(routeId);
                 } else if (action === 'delete') {
                     e.stopPropagation();
                     self.deleteRoute(routeId);
@@ -2167,6 +2238,7 @@
                 '<div class="route-card-actions btn-group">' +
                 '<button class="btn btn-sm ' + (route.enabled !== false ? 'btn-outline-success' : 'btn-outline-secondary') + '" title="' + (route.enabled !== false ? __("route.disable") : __("route.enable")) + '" data-action="toggle"><i class="bi bi-toggle-' + (route.enabled !== false ? 'on' : 'off') + '"></i></button>' +
                 '<button class="btn btn-sm btn-outline-primary" title="' + __("index.route.edit") + '" data-action="edit"><i class="bi bi-pencil"></i></button>' +
+                '<button class="btn btn-sm btn-outline-secondary" title="' + __("route.copyTitle") + '" data-action="copy"><i class="bi bi-copy"></i></button>' +
                 '<button class="btn btn-sm btn-outline-danger" title="' + __("index.route.delete") + '" data-action="delete"><i class="bi bi-trash"></i></button>' +
                 '</div>' +
                 '</div>' +

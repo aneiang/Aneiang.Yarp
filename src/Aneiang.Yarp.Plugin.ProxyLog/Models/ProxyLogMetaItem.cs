@@ -48,4 +48,10 @@ public class ProxyLogMetaItem
 
     /// <summary>Downstream URL after transforms.</summary>
     public string? DownstreamUrl { get; set; }
+
+    /// <summary>YARP forwarder error name when the gateway failed to complete the forward.</summary>
+    public string? GatewayError { get; set; }
+
+    /// <summary>Resolved downstream destination for the request.</summary>
+    public string? Destination { get; set; }
 }

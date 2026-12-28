@@ -150,6 +150,8 @@ internal sealed class SqliteProxyLogReader
             HasRequestBody = SafeReadInt32(r, "HasRequestBody"),
             HasResponseBody = SafeReadInt32(r, "HasResponseBody"),
             DownstreamUrl = SafeReadString(r, "DownstreamUrl"),
+            GatewayError = SafeReadString(r, "GatewayError"),
+            Destination = SafeReadString(r, "Destination"),
         };
 
     private static ProxyLogBodyEntity MapBody(SqliteDataReader r) =>

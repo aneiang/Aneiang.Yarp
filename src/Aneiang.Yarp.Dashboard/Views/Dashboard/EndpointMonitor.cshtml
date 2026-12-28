@@ -65,7 +65,7 @@
     </section>
 
     <div class="mon-kpis">
-        <div class="mon-kpi mon-kpi--warning">
+        <div class="mon-kpi mon-kpi--warning" data-switch-tab="slow" role="button" tabindex="0" title="@(isEn ? "Show slow endpoints" : "查看慢接口")">
             <div class="mon-kpi-icon"><i class="bi bi-hourglass-split"></i></div>
             <div class="mon-kpi-body">
                 <div class="mon-kpi-value" id="kpi-slow-count">—</div>
@@ -73,7 +73,7 @@
                 <div class="mon-kpi-note">@(isEn ? "Reaching the latency threshold" : "达到耗时阈值")</div>
             </div>
         </div>
-        <div class="mon-kpi mon-kpi--danger">
+        <div class="mon-kpi mon-kpi--danger" data-switch-tab="error" role="button" tabindex="0" title="@(isEn ? "Show error endpoints" : "查看错误接口")">
             <div class="mon-kpi-icon"><i class="bi bi-exclamation-octagon"></i></div>
             <div class="mon-kpi-body">
                 <div class="mon-kpi-value" id="kpi-error-count">—</div>
@@ -94,7 +94,7 @@
             <div class="mon-kpi-body">
                 <div class="mon-kpi-value" id="kpi-gateway-errors">—</div>
                 <div class="mon-kpi-label">@(isEn ? "Gateway errors" : "网关错误总数")</div>
-                <div class="mon-kpi-note">@(isEn ? "502 responses in this window" : "本时间范围内的 502 响应")</div>
+                <div class="mon-kpi-note">@(isEn ? "502/504 or forwarder failures" : "502/504 或转发失败（含超时）")</div>
             </div>
         </div>
     </div>
@@ -139,6 +139,23 @@
         </div>
 
         <div class="mon-endpoint-view" data-endpoint-view="error" hidden>
+            <div class="row g-2 align-items-center px-3 py-2 border-bottom">
+                <div class="col-auto">
+                    <select class="form-select form-select-sm" id="error-endpoint-type" style="width:170px;" title="@(isEn ? "Filter by error type" : "按错误类型筛选")">
+                        <option value="">@(isEn ? "All errors" : "全部错误")</option>
+                        <option value="gateway">@(isEn ? "Gateway errors" : "网关错误")</option>
+                        <option value="downstream">@(isEn ? "Downstream errors" : "下游错误")</option>
+                    </select>
+                </div>
+                <div class="col-auto">
+                    <input type="text" class="form-control form-control-sm" id="error-endpoint-q" style="width:220px;" placeholder="@(isEn ? "Method / path / service" : "方法 / 路径 / 服务")">
+                </div>
+                <div class="col-auto">
+                    <button class="btn btn-sm btn-outline-primary" id="error-endpoint-apply">
+                        <i class="bi bi-funnel"></i>
+                    </button>
+                </div>
+            </div>
             <div class="mon-scroll">
                 <table class="mon-table">
                     <thead>
@@ -146,13 +163,14 @@
                             <th>@(isEn ? "Endpoint" : "接口")</th>
                             <th>@(isEn ? "Service" : "服务")</th>
                             <th class="mon-num">@(isEn ? "Errors" : "错误数")</th>
-                            <th class="mon-num">502</th>
+                            <th class="mon-num">@(isEn ? "Gateway" : "网关错误")</th>
+                            <th class="mon-num">@(isEn ? "Downstream" : "下游错误")</th>
                             <th class="mon-num">@(isEn ? "P50 / P95 / P99" : "延迟分位 P50/P95/P99")</th>
                             <th class="mon-num">@(isEn ? "Calls" : "调用次数")</th>
                         </tr>
                     </thead>
                     <tbody id="error-endpoint-body" data-endpoint-body="error">
-                        <tr><td colspan="6" class="mon-empty">@(isEn ? "Loading..." : "加载中...")</td></tr>
+                        <tr><td colspan="7" class="mon-empty">@(isEn ? "Loading..." : "加载中...")</td></tr>
                     </tbody>
                 </table>
             </div>

@@ -31,6 +31,12 @@
             var refreshBtn = document.getElementById('service-monitor-refresh');
             if (refreshBtn) refreshBtn.addEventListener('click', function () { self.load(); });
 
+            var reload = function () { self._state.page = 1; self.load(); };
+            var hoursEl = document.getElementById('service-hours');
+            var bucketEl = document.getElementById('service-bucket');
+            if (hoursEl) hoursEl.addEventListener('change', reload);
+            if (bucketEl) bucketEl.addEventListener('change', reload);
+
             var pager = document.getElementById('service-pager');
             if (pager) pager.addEventListener('click', function (e) {
                 var btn = e.target.closest('button[data-page]');
@@ -64,10 +70,23 @@
 
             try {
                 var settings = await window.DashboardApi.get('/api/monitor/settings') || {};
-                var result = await window.DashboardApi.get('/api/monitor/services', {
+                var hoursEl = document.getElementById('service-hours');
+                var bucketEl = document.getElementById('service-bucket');
+                var request = {
                     page: this._state.page,
                     pageSize: this._pageSize
-                }) || {};
+                };
+                if (hoursEl && hoursEl.value) request.hours = parseInt(hoursEl.value, 10);
+                if (bucketEl && bucketEl.value) request.bucketMinutes = parseInt(bucketEl.value, 10);
+                var result = await window.DashboardApi.get('/api/monitor/services', request) || {};
+                if (result.hours) {
+                    this._settings = Object.assign({}, settings, {
+                        timelineHours: result.hours,
+                        bucketMinutes: result.bucketMinutes,
+                        offline502Threshold: result.offline502Threshold
+                    });
+                    settings = this._settings;
+                }
                 var totalPages = result.totalPages || 0;
                 if (totalPages > 0 && this._state.page > totalPages) {
                     this._state.page = totalPages;
@@ -119,8 +138,8 @@
             if (subtitle) {
                 subtitle.textContent = isEn()
                     ? 'A bucket is offline when it reaches ' + threshold +
-                      ' gateway errors; bucket size is ' + bucket + ' minutes.'
-                    : '一个时间桶内出现 ' + threshold + ' 次 502 即判定离线，时间桶粒度为 ' +
+                      ' gateway errors (502/504 or forwarder failure); bucket size is ' + bucket + ' minutes.'
+                    : '一个时间桶内出现 ' + threshold + ' 次网关错误（502/504 或转发失败/超时）即判定离线，时间桶粒度为 ' +
                       bucket + ' 分钟。';
             }
             var title = document.getElementById('service-timeline-title');
@@ -212,6 +231,12 @@
                     }
                 });
             });
+            body.querySelectorAll('[data-archive-service][data-service-index]').forEach(function (button) {
+                button.addEventListener('click', function () {
+                    var service = services[parseInt(this.getAttribute('data-service-index'), 10)];
+                    if (service) self.openArchive(service);
+                });
+            });
             body.querySelectorAll('[data-detail-toggle]').forEach(function (button) {
                 button.addEventListener('click', function () {
                     var detail = this.closest('.mon-offline-detail');
@@ -234,7 +259,7 @@
             var cells = points.map(function (p) {
                 var cls = p.status === 2 ? 'mon-strip-cell--offline'
                     : p.status === 1 ? 'mon-strip-cell--online' : '';
-                var title = self.fmtTime(p.time) + ' | 502 ' +
+                var title = self.fmtTime(p.time) + ' | ' + t('网关错误', 'gateway errors') + ' ' +
                     (Number(p.gatewayErrors) || 0) + ' / ' + t('请求', 'requests') + ' ' +
                     (Number(p.requests) || 0);
                 var clickable = p.status === 2
@@ -262,7 +287,12 @@
                 ? 'Offline periods (click the start time to view logs)'
                 : '离线明细（点击开始时间看日志）';
             var html = '<div class="mon-offline-detail">' +
-                '<div class="mon-offline-detail-title">' + title + '</div>';
+                '<div class="mon-offline-detail-title d-flex align-items-center gap-2">' +
+                    '<span>' + title + '</span>' +
+                    '<button type="button" class="btn btn-sm btn-outline-secondary" data-archive-service data-service-index="' + index + '">' +
+                        '<i class="bi bi-archive me-1"></i>' + t('归档该服务现场', 'Archive this service') +
+                    '</button>' +
+                '</div>';
             if (!segments.length) {
                 html += '<div class="mon-offline-detail-empty">' +
                     (isEn()
@@ -279,7 +309,7 @@
                     (extra ? ' mon-seg--extra' : '') + '" data-log-start="' +
                     self.escape(s.start) + '" data-service-index="' + index + '">' +
                     self.escape(self.fmtTime(s.start)) + ' → ' +
-                    self.escape(self.fmtTime(s.end)) + ' · 502 ' +
+                    self.escape(self.fmtTime(s.end)) + ' · ' + t('网关错误', 'gateway errors') + ' ' +
                     (Number(s.max502) || 0) + '</button>';
             };
             html += '<div class="mon-detail-list">' +
@@ -356,6 +386,26 @@
                 ' aria-label="' + this.escape(label) + '">' + this.escape(label) + '</button>';
         },
 
+        openArchive: function (service) {
+            var dashboard = window.__dashboard || {};
+            var prefix = dashboard.routePrefix || 'apigateway';
+            var hours = parseInt((document.getElementById('service-hours') || {}).value || '12', 10);
+            var end = new Date();
+            var start = new Date(end.getTime() - hours * 3600000);
+            var pad = function (n) { return n < 10 ? '0' + n : String(n); };
+            var toLocal = function (date) {
+                return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' +
+                    pad(date.getDate()) + 'T' + pad(date.getHours()) + ':' + pad(date.getMinutes());
+            };
+            var query = new URLSearchParams({
+                clusterId: service.clusterId || '',
+                startTime: toLocal(start),
+                endTime: toLocal(end),
+                create: '1'
+            });
+            window.location.href = '/' + prefix + '/archives?' + query.toString();
+        },
+
         openLogs: function (service, startTime) {
             var dashboard = window.__dashboard || {};
             var prefix = dashboard.routePrefix || 'apigateway';
@@ -371,8 +421,7 @@
                 clusterId: service.clusterId,
                 startTime: toLocalInput(start),
                 endTime: toLocalInput(end),
-                statusCodeMin: '502',
-                statusCodeMax: '502',
+                errorType: 'gateway',
                 focusLog: '1'
             });
             window.location.href = '/' + prefix + '/logs?' + query.toString();

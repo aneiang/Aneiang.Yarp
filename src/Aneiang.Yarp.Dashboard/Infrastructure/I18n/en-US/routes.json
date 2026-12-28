@@ -110,5 +110,8 @@
   "policy.algo.FixedWindow": "Fixed Window",
   "policy.algo.SlidingWindow": "Sliding Window",
   "policy.algo.TokenBucket": "Token Bucket",
-  "policy.algo.Concurrency": "Concurrency"
+  "policy.algo.Concurrency": "Concurrency",
+  "route.copyTitle": "Duplicate Route",
+  "route.copyHint": "Create a new route from this configuration; change the Route ID before saving",
+  "route.copyExists": "Route {id} already exists; choose another Route ID"
 }

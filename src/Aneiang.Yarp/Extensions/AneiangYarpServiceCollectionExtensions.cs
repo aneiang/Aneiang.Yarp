@@ -73,6 +73,11 @@ public static class AneiangYarpServiceCollectionExtensions
 
         var proxyBuilder = services.AddReverseProxy();
 
+        // Route-level Timeout / TimeoutPolicy are enforced by the ASP.NET Core request
+        // timeouts middleware. Without these services YARP logs "TimeoutNotApplied" and
+        // lets the request run to completion — the configuration silently does nothing.
+        services.AddRequestTimeouts();
+
         // Enable YARP active health checks (periodic probing of backend destinations)
         // YARP registers IActiveHealthCheckMonitor internally; just need health check services
         services.AddHealthChecks();

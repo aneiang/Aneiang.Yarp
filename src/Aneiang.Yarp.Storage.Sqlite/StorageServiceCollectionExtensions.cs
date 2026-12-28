@@ -1,6 +1,7 @@
 using Aneiang.Yarp.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
 namespace Aneiang.Yarp.Storage.Sqlite;
@@ -49,6 +50,7 @@ public static class StorageServiceCollectionExtensions
         services.AddSingleton<ILogSettingsRepository, SqliteLogSettingsRepository>();
         services.AddSingleton<IWebhookSettingsRepository, SqliteWebhookSettingsRepository>();
         services.AddSingleton<IMonitorSettingsRepository, SqliteMonitorSettingsRepository>();
+        services.AddSingleton<IDiagnosticArchiveRepository, SqliteDiagnosticArchiveRepository>();
         services.AddSingleton<
             IWebhookDeliveryRecordRepository,
             SqliteWebhookDeliveryRecordRepository
@@ -57,6 +59,10 @@ public static class StorageServiceCollectionExtensions
         // AI repositories (always registered; tables created by migration)
         services.AddSingleton<IAIConversationRepository, SqliteAIConversationRepository>();
         services.AddSingleton<IAIAnalysisRepository, SqliteAIAnalysisRepository>();
+
+        // Background, chunked copy of legacy proxy_logs_meta rows into the new
+        // proxy_logs_requests summary table. Never blocks startup.
+        services.AddHostedService<ProxyLogRequestBackfillService>();
 
         return services;
     }

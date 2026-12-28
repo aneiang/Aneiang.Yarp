@@ -85,6 +85,17 @@ public class DashboardLogController : Controller
         return Json(new { code = 200, data = result });
     }
 
+    /// <summary>Distinct cluster / route / status-code values for the history filter dropdowns.</summary>
+    [HttpGet("api/logs/filter-options")]
+    public async Task<IActionResult> GetLogFilterOptions(CancellationToken ct)
+    {
+        if (!_options.ProxyLog.LogPersistenceEnabled)
+            return Json(new { code = 200, data = new ProxyLogFilterOptions() });
+
+        var data = await _logQuery.GetHistoryFilterOptionsAsync(ct);
+        return Json(new { code = 200, data });
+    }
+
     /// <summary>
     /// Stream filtered historical logs to a CSV or JSON file. Uses the same filters as
     /// /api/logs/history so what the operator sees on screen is what gets exported.

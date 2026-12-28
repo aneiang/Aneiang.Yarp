@@ -12,11 +12,25 @@
             <i class="bi bi-info-circle"></i>
             <span id="service-monitor-subtitle">
                 @(isEn
-                    ? "A bucket is offline when its gateway error count reaches the threshold."
-                    : "时间桶内的网关错误次数达到阈值即判定离线；有正常响应则判定在线。")
+                    ? "A bucket is offline when its gateway error count (502/504 or forwarder failure) reaches the threshold."
+                    : "时间桶内的网关错误次数（502/504 或转发失败/超时）达到阈值即判定离线，其余有流量的桶为在线。")
             </span>
         </div>
         <div class="mon-toolbar-actions">
+            <select id="service-hours" class="mon-control" aria-label="@(isEn ? "Time range" : "时间范围")" title="@(isEn ? "Availability window" : "可用性时间范围")">
+                <option value="6">@(isEn ? "Last 6 hours" : "近 6 小时")</option>
+                <option value="12" selected>@(isEn ? "Last 12 hours" : "近 12 小时")</option>
+                <option value="24">@(isEn ? "Last 24 hours" : "近 24 小时")</option>
+                <option value="48">@(isEn ? "Last 48 hours" : "近 48 小时")</option>
+                <option value="72">@(isEn ? "Last 72 hours" : "近 72 小时")</option>
+            </select>
+            <select id="service-bucket" class="mon-control" aria-label="@(isEn ? "Bucket size" : "时间桶粒度")" title="@(isEn ? "Bucket size (minutes)" : "时间桶粒度（分钟）")">
+                <option value="1">@(isEn ? "1 min bucket" : "1 分钟桶")</option>
+                <option value="5" selected>@(isEn ? "5 min bucket" : "5 分钟桶")</option>
+                <option value="15">@(isEn ? "15 min bucket" : "15 分钟桶")</option>
+                <option value="30">@(isEn ? "30 min bucket" : "30 分钟桶")</option>
+                <option value="60">@(isEn ? "60 min bucket" : "60 分钟桶")</option>
+            </select>
             <button class="mon-icon-btn" id="service-monitor-refresh" title="@(isEn ? "Refresh" : "刷新")" aria-label="@(isEn ? "Refresh" : "刷新")">
                 <i class="bi bi-arrow-clockwise"></i>
             </button>

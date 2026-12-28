@@ -107,6 +107,8 @@ public sealed class SqliteProxyLogWriter
             HasRequestBody = entry.RequestBody != null ? 1 : 0,
             HasResponseBody = entry.ResponseBody != null ? 1 : 0,
             DownstreamUrl = entry.DownstreamUrl,
+            GatewayError = entry.GatewayError,
+            Destination = entry.Destination ?? entry.DownstreamUrl,
         };
 
     private static ProxyLogBodyEntity? MapToBody(LogEntry entry)

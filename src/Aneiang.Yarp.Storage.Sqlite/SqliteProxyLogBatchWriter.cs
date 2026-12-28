@@ -38,6 +38,8 @@ internal sealed class SqliteProxyLogBatchWriter
         ("@hrb", "HasRequestBody", _ => true),
         ("@hsb", "HasResponseBody", _ => true),
         ("@du", "DownstreamUrl", m => m.DownstreamUrl != null),
+        ("@ge", "GatewayError", m => m.GatewayError != null),
+        ("@dst", "Destination", m => m.Destination != null),
     ];
 
     public SqliteProxyLogBatchWriter(SqliteConnectionFactory connections, ILogger logger)
@@ -71,9 +73,9 @@ internal sealed class SqliteProxyLogBatchWriter
 
     public HashSet<string> MetaColumns => _metaColumns;
 
-    // SQLite's default SQLITE_MAX_VARIABLE_NUMBER is 999. The meta row has at most 13
-    // parameters, so 70 rows stays safely below the limit even with body columns added.
-    private const int MaxRowsPerStatement = 70;
+    // SQLite's conservative SQLITE_MAX_VARIABLE_NUMBER is 999. The meta row has at most 15
+    // parameters, so 60 rows stays safely below the limit even with body columns added.
+    private const int MaxRowsPerStatement = 60;
 
     public async Task WriteBatchAsync(
         IReadOnlyList<ProxyLogMetaEntity> metaEntries,
@@ -98,6 +100,18 @@ internal sealed class SqliteProxyLogBatchWriter
             {
                 var count = Math.Min(MaxRowsPerStatement, metaEntries.Count - offset);
                 var metaIds = await WriteMetaChunkAsync(conn, tx, metaEntries, offset, count, ct);
+                // Keep the request-summary row in step inside the same transaction: the
+                // in-flight row inserted at request start is completed here by TraceId,
+                // or inserted when no start row exists.
+                await SqliteProxyLogRequestStore.SyncFromMetaChunkAsync(
+                    conn,
+                    tx,
+                    metaEntries,
+                    offset,
+                    count,
+                    metaIds,
+                    ct
+                );
                 await WriteBodyChunkAsync(conn, tx, bodyEntries, offset, count, metaIds, ct);
             }
 
@@ -235,6 +249,8 @@ internal sealed class SqliteProxyLogBatchWriter
             "HasRequestBody" => meta.HasRequestBody,
             "HasResponseBody" => meta.HasResponseBody,
             "DownstreamUrl" => meta.DownstreamUrl,
+            "GatewayError" => meta.GatewayError,
+            "Destination" => meta.Destination,
             _ => null,
         };
 

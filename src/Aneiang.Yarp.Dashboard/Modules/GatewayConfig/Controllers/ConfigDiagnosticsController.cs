@@ -136,6 +136,7 @@ public class ConfigDiagnosticsController : ControllerBase
                     cors = Map(GatewayPolicyKind.Cors),
                     rateLimiter = Map(GatewayPolicyKind.RateLimiter),
                     outputCache = Map(GatewayPolicyKind.OutputCache),
+                    timeout = Map(GatewayPolicyKind.Timeout),
                 },
                 meta = new { unverifiable = new[] { "rateLimiter", "outputCache" } },
             }

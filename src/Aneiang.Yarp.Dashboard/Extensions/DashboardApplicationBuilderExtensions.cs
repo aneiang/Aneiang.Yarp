@@ -72,6 +72,12 @@ public static class DashboardApplicationBuilderExtensions
         public bool UseRateLimiterMiddleware { get; set; } = true;
 
         /// <summary>
+        /// Mount <c>UseRequestTimeouts()</c> so route <c>Timeout</c> / <c>TimeoutPolicy</c>
+        /// metadata is actually enforced. Set to <c>false</c> only if you mount it yourself.
+        /// </summary>
+        public bool UseRequestTimeoutsMiddleware { get; set; } = true;
+
+        /// <summary>
         /// Open the <c>gateway.forward</c> span around each proxied request. The middleware
         /// no-ops when no tracer is listening, so leaving it on costs one boolean check;
         /// turn it off only if you instrument the pipeline yourself.
@@ -157,6 +163,19 @@ public static class DashboardApplicationBuilderExtensions
         {
             app.UseRateLimiter();
         }
+
+        // Route Timeout / TimeoutPolicy metadata is only honoured when the request
+        // timeouts middleware is in the pipeline; it must run after UseRouting() and
+        // before the proxy endpoint executes.
+        if (useOptions.UseRequestTimeoutsMiddleware)
+        {
+            app.UseRequestTimeouts();
+        }
+
+        // Mounted even when the host supplies its own UseRequestTimeouts(): it rewrites
+        // YARP's 400-on-cancellation into the 504 a timed-out caller expects, and no-ops
+        // when the timeouts middleware is absent (the feature is null).
+        app.UseMiddleware<RequestTimeoutStatusMiddleware>();
 
         if (autoUseMiddleware && useOptions.UseDeploymentMiddleware)
         {

@@ -36,6 +36,16 @@ public class DashboardEndpointCoverageTests
         "GET /api/plugin-resources/totals",
         "GET /api/plugin-resources/{pluginId}",
         "GET /api/presets/{id}",
+
+        // Canary rollout API kept for external callers/automation; the dashboard UI entry
+        // was intentionally removed from the cluster page (feature hidden, API retained).
+        "GET /api/canary/candidates/{clusterId}",
+        "GET /api/canary/rollouts",
+        "GET /api/canary/rollouts/{id}",
+        "POST /api/canary/rollouts",
+        "POST /api/canary/rollouts/{id}/abort",
+        "POST /api/canary/rollouts/{id}/promote",
+        "POST /api/canary/rollouts/{id}/resume",
     };
 
     /// <summary>

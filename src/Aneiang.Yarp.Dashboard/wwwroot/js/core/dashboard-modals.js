@@ -510,6 +510,89 @@
     };
 
     /**
+     * Suggest existing cluster IDs inside the JSON editor's "ClusterId" value.
+     * Scoped to this editor's model so concurrent/closing modals never leak providers.
+     */
+    function registerRouteClusterCompletion(editorInstance) {
+        if (typeof monaco === 'undefined' || !monaco.languages || !monaco.languages.registerCompletionItemProvider) return;
+        var model = editorInstance.getModel && editorInstance.getModel();
+        if (!model) return;
+
+        // Clusters may not be loaded yet when a modal opens directly on the routes page.
+        var clustersRequest = null;
+        function ensureClusters() {
+            var cached = (window.DashboardState && window.DashboardState.get('data.clusters')) || [];
+            if (cached.length > 0 || !window.DashboardApi || !window.DashboardApi.endpoints) {
+                return Promise.resolve(cached);
+            }
+            if (!clustersRequest) {
+                clustersRequest = window.DashboardApi.endpoints.getClusters()
+                    .then(function(list) {
+                        var clusters = list || [];
+                        if (window.DashboardState) window.DashboardState.set('data.clusters', clusters);
+                        return clusters;
+                    })
+                    .catch(function() {
+                        clustersRequest = null;
+                        return [];
+                    });
+            }
+            return clustersRequest;
+        }
+
+        var provider = monaco.languages.registerCompletionItemProvider('json', {
+            triggerCharacters: ['"', ':', ' '],
+            provideCompletionItems: function(modelArg, position) {
+                if (modelArg !== model) return { suggestions: [] };
+
+                var line = modelArg.getLineContent(position.lineNumber);
+                var before = line.slice(0, position.column - 1);
+                var match = before.match(/"(?:ClusterId|clusterId)"\s*:\s*"([^"]*)$/);
+                if (!match) return { suggestions: [] };
+
+                var typed = match[1] || '';
+                var typedLower = typed.toLowerCase();
+                var range = {
+                    startLineNumber: position.lineNumber,
+                    endLineNumber: position.lineNumber,
+                    startColumn: position.column - typed.length,
+                    endColumn: position.column
+                };
+
+                function toSuggestions(clusters) {
+                    var seen = {};
+                    var suggestions = [];
+                    clusters.forEach(function(cluster) {
+                        var id = cluster && cluster.clusterId;
+                        if (!id || seen[id]) return;
+                        seen[id] = true;
+                        if (typedLower && id.toLowerCase().indexOf(typedLower) === -1) return;
+                        suggestions.push({
+                            label: id,
+                            kind: monaco.languages.CompletionItemKind.Value,
+                            insertText: id,
+                            filterText: id,
+                            detail: cluster.loadBalancingPolicy || '',
+                            range: range,
+                            // Rank existing clusters above generic JSON suggestions.
+                            sortText: '0_' + id.toLowerCase()
+                        });
+                    });
+                    return { suggestions: suggestions };
+                }
+
+                var cached = (window.DashboardState && window.DashboardState.get('data.clusters')) || [];
+                if (cached.length > 0) return toSuggestions(cached);
+                return ensureClusters().then(toSuggestions);
+            }
+        });
+
+        editorInstance.onDidDispose(function() {
+            if (provider && provider.dispose) provider.dispose();
+        });
+    }
+
+    /**
      * Show JSON editor modal with schema validation
      * @param {object} config - {title, data, onSave, readOnly, schemaType, schemaUri}
      * schemaType: 'cluster' | 'route' | 'full' or null for no schema
@@ -659,6 +742,9 @@
 
                 return window.DashboardMonacoEditor.init(modalId + '-editor', editorOptions).then(function(editorInstance) {
                     editor = editorInstance;
+                    if (schemaType === 'route') {
+                        registerRouteClusterCompletion(editorInstance);
+                    }
                 });
             } else {
                 // Fallback to textarea

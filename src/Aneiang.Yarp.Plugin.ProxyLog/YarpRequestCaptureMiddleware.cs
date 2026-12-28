@@ -4,7 +4,9 @@ using Aneiang.Yarp.Plugin.ProxyLog.Models;
 using Aneiang.Yarp.Plugin.ProxyLog.Services;
 using Aneiang.Yarp.Plugins;
 using Aneiang.Yarp.Services;
+using Aneiang.Yarp.Storage;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.IO;
 using Yarp.ReverseProxy.Model;
@@ -29,6 +31,8 @@ public sealed class YarpRequestCaptureMiddleware
     private readonly LockFreeStatistics _statistics;
     private readonly ProxyLogRuntimeSettings _runtimeSettings;
     private readonly GatewayPluginExecutionPlanProvider _executionPlans;
+    private readonly IProxyLogRepository _repository;
+    private readonly ILogger<YarpRequestCaptureMiddleware> _logger;
 
     public YarpRequestCaptureMiddleware(
         RequestDelegate next,
@@ -38,7 +42,9 @@ public sealed class YarpRequestCaptureMiddleware
         RecyclableMemoryStreamManager memoryStreamManager,
         LockFreeStatistics statistics,
         ProxyLogRuntimeSettings runtimeSettings,
-        GatewayPluginExecutionPlanProvider executionPlans
+        GatewayPluginExecutionPlanProvider executionPlans,
+        IProxyLogRepository repository,
+        ILogger<YarpRequestCaptureMiddleware> logger
     )
     {
         _next = next;
@@ -49,6 +55,8 @@ public sealed class YarpRequestCaptureMiddleware
         _statistics = statistics;
         _runtimeSettings = runtimeSettings;
         _executionPlans = executionPlans;
+        _repository = repository;
+        _logger = logger;
     }
 
     /// <summary>
@@ -84,6 +92,29 @@ public sealed class YarpRequestCaptureMiddleware
         var timestamp = DateTime.Now;
         var startTimestamp = Stopwatch.GetTimestamp();
         var upstreamPath = context.Request.Path + context.Request.QueryString.Value;
+
+        // Decide the trace id once so the in-flight summary row and the completed log
+        // entry (written after YARP has run) refer to the same request.
+        var traceId = Activity.Current?.TraceId.ToString() ?? Guid.NewGuid().ToString("N");
+        context.Items[ProxyLogSampleKeys.TraceId] = traceId;
+        var tracked = defaults.PersistenceEnabled;
+        if (tracked)
+        {
+            await TryRecordRequestStartedAsync(
+                new ProxyLogRequestStart
+                {
+                    StartedAt = timestamp,
+                    TraceId = traceId,
+                    Method = context.Request.Method,
+                    Path = upstreamPath,
+                    RouteId = routeId,
+                    ClusterId = context.GetEndpoint()
+                        ?.Metadata.GetMetadata<RouteModel>()
+                        ?.Config
+                        ?.ClusterId,
+                }
+            );
+        }
 
         var captureRequestBody =
             sampled
@@ -144,7 +175,13 @@ public sealed class YarpRequestCaptureMiddleware
 
             var elapsedMs = elapsed.TotalMilliseconds;
             if (!_filter.ShouldLog(context, routeId, elapsedMs))
+            {
+                // Sampling decided not to keep this request: drop the in-flight summary row
+                // so it cannot linger forever as "request in progress".
+                if (tracked)
+                    await TryDiscardRequestStartedAsync(traceId);
                 return;
+            }
 
             // ── Phase 5: Process response data ──
             var responseBodyText =
@@ -209,6 +246,40 @@ public sealed class YarpRequestCaptureMiddleware
                 );
                 await responseBodyStream.DisposeAsync();
             }
+        }
+    }
+
+    private async Task TryRecordRequestStartedAsync(ProxyLogRequestStart start)
+    {
+        try
+        {
+            await _repository.RecordRequestStartedAsync(start, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            // Logging must never break proxying; the completion write still inserts the
+            // summary row when no in-flight row exists.
+            _logger.LogDebug(
+                ex,
+                "Failed to record in-flight request row for trace {TraceId}",
+                start.TraceId
+            );
+        }
+    }
+
+    private async Task TryDiscardRequestStartedAsync(string traceId)
+    {
+        try
+        {
+            await _repository.DiscardRequestStartedAsync(traceId, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(
+                ex,
+                "Failed to discard in-flight request row for trace {TraceId}",
+                traceId
+            );
         }
     }
 

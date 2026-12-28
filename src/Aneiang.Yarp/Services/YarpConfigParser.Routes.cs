@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Configuration;
 using Yarp.ReverseProxy.Configuration;
 
@@ -31,6 +32,10 @@ partial class YarpConfigParser
                             : null,
                     AuthorizationPolicy = child["AuthorizationPolicy"],
                     CorsPolicy = child["CorsPolicy"],
+                    RateLimiterPolicy = child["RateLimiterPolicy"],
+                    OutputCachePolicy = child["OutputCachePolicy"],
+                    Timeout = ParseTimeout(child["Timeout"]),
+                    TimeoutPolicy = child["TimeoutPolicy"],
                     Metadata = metadata,
                     Transforms = transforms,
                 }
@@ -38,6 +43,17 @@ partial class YarpConfigParser
         }
         return routes;
     }
+
+    /// <summary>
+    /// Parses a route timeout written in standard TimeSpan form (<c>00:00:01</c>).
+    /// Unparseable values are left unset rather than crashing startup, matching how the
+    /// cluster parser treats optional scalar fields.
+    /// </summary>
+    private static TimeSpan? ParseTimeout(string? value) =>
+        !string.IsNullOrWhiteSpace(value)
+        && TimeSpan.TryParse(value, CultureInfo.InvariantCulture, out var timeout)
+            ? timeout
+            : null;
 
     private static RouteMatch? ParseMatch(IConfigurationSection section)
     {

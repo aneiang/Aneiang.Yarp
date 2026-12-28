@@ -1,5 +1,5 @@
 using Aneiang.Yarp.Plugin.ProxyLog.Models;
-using Aneiang.Yarp.Storage.Entities;
+using Aneiang.Yarp.Storage;
 
 namespace Aneiang.Yarp.Plugin.ProxyLog.Services;
 
@@ -38,4 +38,10 @@ public interface IDashboardLogQueryService
     /// Called when a user expands a row in the UI.
     /// </summary>
     Task<ProxyLogDetailResult?> GetLogDetailAsync(long metaId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Distinct cluster / route / status-code values present in the request-summary table,
+    /// used to populate the history filter dropdowns.
+    /// </summary>
+    Task<ProxyLogFilterOptions> GetHistoryFilterOptionsAsync(CancellationToken ct = default);
 }

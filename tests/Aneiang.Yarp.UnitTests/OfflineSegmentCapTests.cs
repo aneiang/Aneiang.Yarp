@@ -38,6 +38,10 @@ public class OfflineSegmentCapTests
         public Task<List<ProxyLogRouteIssue>> GetTopIssuesAsync(DateTime startTime, int count, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<int> GetRecent5xxCountAsync(int minutes, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<List<ProxyLogSlowEndpointBucket>> GetSlowEndpointBucketsAsync(DateTime startTime, int bucketMinutes, double thresholdMs, string? clusterId = null, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task RecordRequestStartedAsync(ProxyLogRequestStart start, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task DiscardRequestStartedAsync(string traceId, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<(List<ProxyLogRequestEntity> Items, int TotalCount)> SearchRequestsAsync(ProxyLogRequestQuery query, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<ProxyLogFilterOptions> GetRequestFilterOptionsAsync(CancellationToken ct = default) => throw new NotImplementedException();
         public IAsyncEnumerable<ProxyLogExportEntry> StreamForExportAsync(ProxyLogExportQuery query, CancellationToken ct = default) => throw new NotImplementedException();
     }
 

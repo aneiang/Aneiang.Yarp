@@ -520,6 +520,254 @@ public sealed class PluginBindingsController : ControllerBase
     }
 
     /// <summary>
+    /// Batch-bind several plugins/capabilities to multiple routes/clusters in one atomic cycle.
+    /// Each binding carries its own configuration; existing bindings for the same
+    /// (pluginId, scope, scopeId) are skipped unless <c>overwriteExisting</c> is set.
+    /// </summary>
+    [HttpPost("batch-create-multi")]
+    public async Task<IActionResult> BatchCreateMultipleBindings(
+        [FromBody] BatchCreateMultipleBindingsRequest request,
+        CancellationToken ct
+    )
+    {
+        if (request is null || request.ScopeIds is null || request.ScopeIds.Count == 0)
+            return BadRequest(
+                new { code = 400, message = "scopeIds is required and must be non-empty" }
+            );
+
+        if (request.Bindings is null || request.Bindings.Count == 0)
+            return BadRequest(
+                new { code = 400, message = "bindings is required and must be non-empty" }
+            );
+
+        if (!TryParseScope(request.Scope, out var scope))
+            return BadRequest(new { code = 400, message = "Scope must be Route or Cluster." });
+
+        var specs = new List<(string PluginId, string ConfigJson, bool Enabled, int SchemaVersion, int Order, string Version)>();
+        var seenPlugins = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in request.Bindings)
+        {
+            if (item is null)
+                return BadRequest(new { code = 400, message = "bindings items cannot be null." });
+
+            var pluginId = (item.PluginId ?? string.Empty).Trim();
+            var manifest = _pluginManager.GetManifest(pluginId);
+            if (string.IsNullOrWhiteSpace(pluginId) || manifest == null)
+                return BadRequest(
+                    new { code = 400, message = $"Plugin '{item.PluginId}' is not installed." }
+                );
+
+            if (!seenPlugins.Add(pluginId))
+                return BadRequest(
+                    new { code = 400, message = $"Plugin '{pluginId}' appears more than once in bindings." }
+                );
+
+            if (item.Enabled && !_pluginManager.IsPluginEnabled(pluginId))
+                return BadRequest(
+                    new
+                    {
+                        code = 400,
+                        message = $"Plugin '{pluginId}' is disabled and cannot have an enabled binding.",
+                    }
+                );
+
+            if (!GetSupportedScopes(pluginId).Contains(scope))
+                return BadRequest(
+                    new
+                    {
+                        code = 400,
+                        message = $"Plugin '{pluginId}' does not support {scope} bindings.",
+                    }
+                );
+
+            if (item.SchemaVersion < 1)
+                return BadRequest(
+                    new { code = 400, message = "SchemaVersion must be greater than zero." }
+                );
+
+            var schema = manifest.Schemas.SingleOrDefault(s => s.Version == item.SchemaVersion);
+            if (schema == null)
+                return BadRequest(
+                    new
+                    {
+                        code = 400,
+                        message = $"Plugin '{pluginId}' does not declare configuration schema v{item.SchemaVersion}.",
+                    }
+                );
+
+            if (
+                !_schemaValidator.TryValidate(
+                    item.ConfigJson ?? string.Empty,
+                    schema.ConfigJsonSchema,
+                    out var normalizedJson,
+                    out var schemaError
+                )
+            )
+                return BadRequest(
+                    new
+                    {
+                        code = 400,
+                        message = $"ConfigJson is invalid for '{pluginId}' schema v{item.SchemaVersion}: {schemaError}",
+                    }
+                );
+
+            specs.Add(
+                (pluginId, normalizedJson, item.Enabled, item.SchemaVersion, item.Order, manifest.Version)
+            );
+        }
+
+        await _publishGate.WaitAsync(ct);
+        try
+        {
+            var now = DateTime.UtcNow;
+            var existing = await _repository.GetBindingsAsync(ct);
+            var items = new List<BatchItemResult>();
+            var toUpsert = new List<PluginBindingEntity>();
+            var previousForRollback = new List<PluginBindingEntity?>();
+
+            foreach (var rawScopeId in request.ScopeIds)
+            {
+                var scopeId = (rawScopeId ?? string.Empty).Trim();
+                if (string.IsNullOrWhiteSpace(scopeId))
+                {
+                    items.Add(new BatchItemResult(scopeId, false, $"{scope} target UID is required."));
+                    continue;
+                }
+
+                var target = await ResolveTargetAsync(scope, scopeId, ct);
+                if (target == null)
+                {
+                    items.Add(
+                        new BatchItemResult(scopeId, false, $"{scope} '{scopeId}' does not exist.")
+                    );
+                    continue;
+                }
+
+                foreach (var spec in specs)
+                {
+                    var match = existing.FirstOrDefault(b =>
+                        string.Equals(b.PluginId, spec.PluginId, StringComparison.OrdinalIgnoreCase)
+                        && b.Scope == scope
+                        && string.Equals(
+                            b.ScopeId,
+                            target.Value.currentId,
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                    );
+
+                    if (match != null && !request.OverwriteExisting)
+                    {
+                        items.Add(
+                            new BatchItemResult(
+                                scopeId,
+                                true,
+                                $"Binding already exists for '{spec.PluginId}' on {scope} '{scopeId}' — skipped."
+                            )
+                        );
+                        continue;
+                    }
+
+                    PluginBindingEntity candidate;
+                    if (match != null)
+                    {
+                        previousForRollback.Add(CloneBinding(match));
+                        candidate = CloneBinding(match);
+                        candidate.PluginId = spec.PluginId;
+                        candidate.PluginVersion = spec.Version;
+                        candidate.Scope = scope;
+                        candidate.ScopeId = target.Value.currentId;
+                        candidate.RouteUid =
+                            scope == PluginBindingScope.Route ? target.Value.uid : null;
+                        candidate.ClusterUid =
+                            scope == PluginBindingScope.Cluster ? target.Value.uid : null;
+                        candidate.Enabled = spec.Enabled;
+                        candidate.ConfigJson = spec.ConfigJson;
+                        candidate.SchemaVersion = spec.SchemaVersion;
+                        candidate.ConfigVersion = match.ConfigVersion + 1;
+                        candidate.Order = spec.Order;
+                        candidate.UpdatedAt = now;
+                    }
+                    else
+                    {
+                        previousForRollback.Add(null);
+                        candidate = new PluginBindingEntity
+                        {
+                            Id = Guid.NewGuid().ToString("N"),
+                            PluginId = spec.PluginId,
+                            PluginVersion = spec.Version,
+                            Scope = scope,
+                            ScopeId = target.Value.currentId,
+                            RouteUid = scope == PluginBindingScope.Route ? target.Value.uid : null,
+                            ClusterUid =
+                                scope == PluginBindingScope.Cluster ? target.Value.uid : null,
+                            Enabled = spec.Enabled,
+                            ConfigJson = spec.ConfigJson,
+                            SchemaVersion = spec.SchemaVersion,
+                            ConfigVersion = 1,
+                            Order = spec.Order,
+                            CreatedAt = now,
+                            UpdatedAt = now,
+                        };
+                    }
+
+                    toUpsert.Add(candidate);
+                    items.Add(
+                        new BatchItemResult(
+                            scopeId,
+                            true,
+                            match != null
+                                ? $"Binding updated for '{spec.PluginId}' on {scope} '{scopeId}'."
+                                : $"Binding created for '{spec.PluginId}' on {scope} '{scopeId}'."
+                        )
+                    );
+                }
+            }
+
+            if (toUpsert.Count == 0)
+                return Ok(BuildBatchResponse(items, "No bindings to create (all skipped)."));
+
+            var mergedBindings = existing
+                .Where(b => !toUpsert.Any(c => c.Id == b.Id))
+                .Concat(toUpsert)
+                .ToArray();
+
+            var (ok, error) = await CompilePrepareAndApplyAsync(
+                mergedBindings,
+                applyAsync: async () =>
+                {
+                    foreach (var candidate in toUpsert)
+                        await _repository.UpsertBindingAsync(candidate, ct);
+                    return true;
+                },
+                rollbackAsync: async () =>
+                {
+                    for (var i = 0; i < toUpsert.Count; i++)
+                    {
+                        var prev = previousForRollback[i];
+                        if (prev == null)
+                            await _repository.DeleteBindingAsync(
+                                toUpsert[i].Id,
+                                CancellationToken.None
+                            );
+                        else
+                            await _repository.UpsertBindingAsync(prev, CancellationToken.None);
+                    }
+                },
+                ct
+            );
+            if (!ok)
+                return StatusCode(500, new { code = 500, message = error });
+
+            _dynamicConfig.RefreshConfig();
+            return Ok(BuildBatchResponse(items, "Batch create plugin bindings."));
+        }
+        finally
+        {
+            _publishGate.Release();
+        }
+    }
+
+    /// <summary>
     /// Batch-enable or batch-disable existing plugin bindings in one atomic cycle.
     /// </summary>
     [HttpPost("batch-enabled")]
@@ -1020,6 +1268,32 @@ public sealed class BatchCreateBindingsRequest
     /// When true, existing bindings for the same (pluginId, scope, scopeId) are overwritten
     /// with the new ConfigJson/Enabled/Order. Default false: existing bindings are skipped.
     /// </summary>
+    public bool OverwriteExisting { get; set; }
+}
+
+/// <summary>One plugin binding entry inside a multi-plugin batch create request.</summary>
+public sealed class BatchBindingItemRequest
+{
+    public string PluginId { get; set; } = string.Empty;
+    public string ConfigJson { get; set; } = "{}";
+    public bool Enabled { get; set; } = true;
+    public int SchemaVersion { get; set; } = 1;
+    public int Order { get; set; }
+}
+
+/// <summary>Request body for batch-creating bindings for multiple plugins on multiple targets.</summary>
+public sealed class BatchCreateMultipleBindingsRequest
+{
+    /// <summary>"Route" or "Cluster".</summary>
+    public string Scope { get; set; } = string.Empty;
+
+    /// <summary>Route/cluster UIDs (or current ids) to bind the plugins to.</summary>
+    public List<string> ScopeIds { get; set; } = new();
+
+    /// <summary>Plugins with their individual configs.</summary>
+    public List<BatchBindingItemRequest> Bindings { get; set; } = new();
+
+    /// <summary>Overwrite existing bindings for the same plugin+target when true.</summary>
     public bool OverwriteExisting { get; set; }
 }
 

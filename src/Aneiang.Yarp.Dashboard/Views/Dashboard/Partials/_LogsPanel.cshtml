@@ -103,6 +103,15 @@
             <div class="card-body py-2 border-bottom">
                 <div class="row g-2 align-items-center">
                     <div class="col-auto">
+                        <select class="form-select form-select-sm" id="history-window-select" style="width:120px;" title="@(isEn ? "Time window" : "时间范围")">
+                            <option value="1">@(isEn ? "Last 1 hour" : "近 1 小时")</option>
+                            <option value="24" selected>@(isEn ? "Last 24 hours" : "近 24 小时")</option>
+                            <option value="168">@(isEn ? "Last 7 days" : "近 7 天")</option>
+                            <option value="720">@(isEn ? "Last 30 days" : "近 30 天")</option>
+                            <option value="">@(isEn ? "Custom" : "自定义")</option>
+                        </select>
+                    </div>
+                    <div class="col-auto">
                         <input type="datetime-local" class="form-control form-control-sm" id="history-start-time" style="width:170px;" placeholder="@(isEn ? "From" : "开始时间")">
                     </div>
                     <div class="col-auto">
@@ -118,13 +127,6 @@
                             <option value="Debug">Debug</option>
                         </select>
                     </div>
-                    <div class="col-auto">
-                        <select class="form-select form-select-sm" id="history-event-type-select" style="width:110px;">
-                            <option value="">@(isEn ? "All Types" : "全部类型")</option>
-                            <option value="ProxyRequest">@(isEn ? "Request" : "请求")</option>
-                            <option value="ProxyResponse">@(isEn ? "Response" : "响应")</option>
-                        </select>
-                    </div>
                     <div class="col">
                         <input type="text" class="form-control form-control-sm" id="history-keyword-input" placeholder="@(isEn ? "Keyword..." : "关键词...")">
                     </div>
@@ -136,23 +138,33 @@
                 </div>
                 <div class="row g-2 align-items-center mt-1">
                     <div class="col-auto">
-                        <input type="text" class="form-control form-control-sm" id="history-route-id" style="width:140px;" placeholder="@(isEn ? "Route ID" : "路由ID")">
+                        <select class="form-select form-select-sm" id="history-route-id" style="width:160px;" title="@(isEn ? "Filter by route" : "按路由筛选")">
+                            <option value="">@(isEn ? "All routes" : "全部路由")</option>
+                        </select>
                     </div>
                     <div class="col-auto">
-                        <input type="text" class="form-control form-control-sm" id="history-cluster-id" style="width:140px;" placeholder="@(isEn ? "Cluster ID" : "集群ID")">
+                        <select class="form-select form-select-sm" id="history-cluster-id" style="width:160px;" title="@(isEn ? "Filter by cluster" : "按集群筛选")">
+                            <option value="">@(isEn ? "All clusters" : "全部集群")</option>
+                        </select>
+                    </div>
+                    <div class="col-auto">
+                        <select class="form-select form-select-sm" id="history-status-select" style="width:150px;" title="@(isEn ? "Filter by status code" : "按状态码筛选")">
+                            <option value="">@(isEn ? "All statuses" : "全部状态码")</option>
+                        </select>
+                    </div>
+                    <div class="col-auto">
+                        <select class="form-select form-select-sm" id="history-error-type" style="width:150px;" title="@(isEn ? "Filter by error type" : "按错误类型筛选")">
+                            <option value="">@(isEn ? "All results" : "全部结果")</option>
+                            <option value="error">@(isEn ? "All errors" : "全部错误")</option>
+                            <option value="gateway">@(isEn ? "Gateway error (502/504/timeout)" : "网关错误（502/504/超时）")</option>
+                            <option value="downstream">@(isEn ? "Downstream 4xx/5xx" : "下游 4xx/5xx")</option>
+                        </select>
                     </div>
                     <div class="col-auto">
                         <input type="text" class="form-control form-control-sm" id="history-upstream-path" style="width:200px;" placeholder="@(isEn ? "Request path" : "请求地址")">
                     </div>
                     <div class="col-auto">
                         <input type="text" class="form-control form-control-sm" id="history-trace-id" style="width:200px;" placeholder="@(isEn ? "Trace ID" : "追踪ID")" title="@(isEn ? "Exact trace id from a request" : "从请求详情复制的精确追踪ID")">
-                    </div>
-                    <div class="col-auto">
-                        <div class="input-group input-group-sm" style="width:180px;">
-                            <input type="number" class="form-control" id="history-status-min" placeholder="Min" min="100" max="600">
-                            <span class="input-group-text">-</span>
-                            <input type="number" class="form-control" id="history-status-max" placeholder="Max" min="100" max="600">
-                        </div>
                     </div>
                     <div class="col-auto">
                         <div class="form-check form-check-sm">
@@ -171,6 +183,11 @@
                     <div class="col-auto">
                         <button class="btn btn-sm btn-outline-secondary" id="history-export-json-btn" onclick="LogsModule.exportHistory('json')" title="@(isEn ? "Export current filters as JSON" : "按当前筛选条件导出 JSON")">
                             <i class="bi bi-download me-1"></i>JSON
+                        </button>
+                    </div>
+                    <div class="col-auto">
+                        <button class="btn btn-sm btn-outline-primary" id="history-archive-btn" onclick="LogsModule.archiveCurrentFilter()" title="@(isEn ? "Archive this filter scene for troubleshooting" : "按当前筛选条件归档现场，便于后续复查")">
+                            <i class="bi bi-archive me-1"></i>@(isEn ? "Archive scene" : "归档现场")
                         </button>
                     </div>
                 </div>

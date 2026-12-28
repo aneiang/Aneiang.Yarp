@@ -4,14 +4,16 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Cors;
 using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Timeouts;
 using Microsoft.AspNetCore.OutputCaching;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 
 namespace Aneiang.Yarp.Dashboard.Infrastructure.Policies;
 
-/// <summary>The four policy-reference fields a YARP route can carry.</summary>
+/// <summary>The five policy-reference fields a YARP route can carry.</summary>
 public enum GatewayPolicyKind
 {
     /// <summary><c>RouteConfig.AuthorizationPolicy</c></summary>
@@ -25,6 +27,9 @@ public enum GatewayPolicyKind
 
     /// <summary><c>RouteConfig.OutputCachePolicy</c></summary>
     OutputCache,
+
+    /// <summary><c>RouteConfig.TimeoutPolicy</c></summary>
+    Timeout,
 }
 
 /// <summary>Outcome of looking a policy name up.</summary>
@@ -54,9 +59,9 @@ public sealed record PolicyResolution(PolicyResolutionStatus Status, string? Nam
 /// <summary>
 /// Knows which named ASP.NET Core policies exist, so a route's
 /// <c>AuthorizationPolicy</c> / <c>CorsPolicy</c> / <c>RateLimiterPolicy</c> /
-/// <c>OutputCachePolicy</c> can be offered as a dropdown instead of free text.
+/// <c>OutputCachePolicy</c> / <c>TimeoutPolicy</c> can be offered as a dropdown instead of free text.
 ///
-/// This exists because those four fields used to be free-text boxes: typing a name that
+/// This exists because those fields used to be free-text boxes: typing a name that
 /// was never registered saved fine and then blew up at request time (or at proxy startup),
 /// with no hint about what went wrong. That is the worst possible failure mode, so the
 /// catalog is now the authoritative answer to "can I use this name?".
@@ -70,8 +75,8 @@ public interface IGatewayPolicyCatalog
     IReadOnlyList<GatewayPolicyInfo> GetAll();
 
     /// <summary>
-    /// Resolves a name. Authorization and CORS can be probed through their providers;
-    /// rate limiter and output cache cannot be enumerated, so an unknown name there
+    /// Resolves a name. Authorization, CORS and request timeouts can be probed through their
+    /// providers; rate limiter and output cache cannot be enumerated, so an unknown name there
     /// comes back as <see cref="PolicyResolutionStatus.Unverifiable"/> rather than a lie.
     /// </summary>
     Task<PolicyResolution> ResolveAsync(GatewayPolicyKind kind, string? name);
@@ -89,8 +94,17 @@ public sealed class GatewayPolicyCatalog : IGatewayPolicyCatalog
         _builtIns = new List<GatewayPolicyInfo>(GatewayPolicyDefaults.All);
     }
 
-    public IReadOnlyList<GatewayPolicyInfo> GetPolicies(GatewayPolicyKind kind) =>
-        _builtIns.Where(p => p.Kind == kind).ToList();
+    public IReadOnlyList<GatewayPolicyInfo> GetPolicies(GatewayPolicyKind kind)
+    {
+        var policies = _builtIns.Where(p => p.Kind == kind).ToList();
+        if (kind == GatewayPolicyKind.Timeout)
+        {
+            // YARP recognises these two sentinel values without any registration, so they
+            // belong in the picker alongside the named policies.
+            policies.AddRange(GatewayPolicyDefaults.TimeoutSpecialValues);
+        }
+        return policies;
+    }
 
     public IReadOnlyList<GatewayPolicyInfo> GetAll() => _builtIns.ToList();
 
@@ -138,6 +152,34 @@ public sealed class GatewayPolicyCatalog : IGatewayPolicyCatalog
                     : new PolicyResolution(PolicyResolutionStatus.Unknown, trimmed);
             }
 
+            case GatewayPolicyKind.Timeout:
+            {
+                // YARP treats these two values as sentinels rather than registered policy names.
+                if (
+                    string.Equals(
+                        trimmed,
+                        GatewayPolicyDefaults.TimeoutDisable,
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                    || string.Equals(
+                        trimmed,
+                        GatewayPolicyDefaults.TimeoutDefault,
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
+                    return new PolicyResolution(PolicyResolutionStatus.Found, trimmed);
+
+                // RequestTimeoutOptions exposes the registered policies publicly, so a miss
+                // is authoritative once the timeouts services are registered at all.
+                var options = _services.GetService<IOptions<RequestTimeoutOptions>>()?.Value;
+                if (options == null)
+                    return new PolicyResolution(PolicyResolutionStatus.Unverifiable, trimmed);
+
+                return options.Policies.ContainsKey(trimmed)
+                    ? new PolicyResolution(PolicyResolutionStatus.Found, trimmed)
+                    : new PolicyResolution(PolicyResolutionStatus.Unknown, trimmed);
+            }
+
             default:
                 // RateLimiterOptions.PolicyMap and OutputCacheOptions.Policies are internal,
                 // so there is no public enumeration API. Refusing to guess keeps custom
@@ -148,7 +190,7 @@ public sealed class GatewayPolicyCatalog : IGatewayPolicyCatalog
 }
 
 /// <summary>
-/// The policies Aneiang.Yarp ships so the four reference fields are usable out of the box.
+/// The policies Aneiang.Yarp ships so the policy reference fields are usable out of the box.
 /// Without these, the only valid value was "empty" — which is exactly why users typed
 /// plausible-looking names and got silent breakage.
 /// </summary>
@@ -163,6 +205,15 @@ public static class GatewayPolicyDefaults
     public const string Cache30Seconds = "gw-cache-30s";
     public const string Cache5Minutes = "gw-cache-5m";
     public const string Cache1Hour = "gw-cache-1h";
+    public const string Timeout5Seconds = "gw-timeout-5s";
+    public const string Timeout30Seconds = "gw-timeout-30s";
+    public const string Timeout2Minutes = "gw-timeout-2m";
+
+    /// <summary>YARP sentinel that disables timeouts for a route without registering a policy.</summary>
+    public const string TimeoutDisable = "Disable";
+
+    /// <summary>YARP sentinel that falls back to the system default timeout settings.</summary>
+    public const string TimeoutDefault = "Default";
 
     /// <summary>Every built-in policy, in the order the picker shows them.</summary>
     public static IReadOnlyList<GatewayPolicyInfo> All { get; } =
@@ -202,6 +253,45 @@ public static class GatewayPolicyDefaults
             new(Cache30Seconds, GatewayPolicyKind.OutputCache, "缓存响应 30 秒", true),
             new(Cache5Minutes, GatewayPolicyKind.OutputCache, "缓存响应 5 分钟", true),
             new(Cache1Hour, GatewayPolicyKind.OutputCache, "缓存响应 1 小时", true),
+            new(
+                Timeout5Seconds,
+                GatewayPolicyKind.Timeout,
+                "路由超时 5 秒；超时返回 504",
+                true
+            ),
+            new(
+                Timeout30Seconds,
+                GatewayPolicyKind.Timeout,
+                "路由超时 30 秒；超时返回 504",
+                true
+            ),
+            new(
+                Timeout2Minutes,
+                GatewayPolicyKind.Timeout,
+                "路由超时 2 分钟；超时返回 504",
+                true
+            ),
+        };
+
+    /// <summary>
+    /// Sentinel values the picker offers for <c>TimeoutPolicy</c>. They are not registered
+    /// policies and do not follow the <c>gw-</c> prefix, but YARP resolves them directly.
+    /// </summary>
+    public static IReadOnlyList<GatewayPolicyInfo> TimeoutSpecialValues { get; } =
+        new List<GatewayPolicyInfo>
+        {
+            new(
+                TimeoutDisable,
+                GatewayPolicyKind.Timeout,
+                "禁用该路由的超时（不因超时中断请求）",
+                true
+            ),
+            new(
+                TimeoutDefault,
+                GatewayPolicyKind.Timeout,
+                "使用系统默认超时设置（未配置时等同不设置）",
+                true
+            ),
         };
 }
 
@@ -266,6 +356,13 @@ public static class GatewayPolicyServiceCollectionExtensions
             options.AddPolicy(GatewayPolicyDefaults.Cache1Hour, builder =>
                 builder.Expire(TimeSpan.FromHours(1))
             );
+        });
+
+        services.AddRequestTimeouts(options =>
+        {
+            options.AddPolicy(GatewayPolicyDefaults.Timeout5Seconds, TimeSpan.FromSeconds(5));
+            options.AddPolicy(GatewayPolicyDefaults.Timeout30Seconds, TimeSpan.FromSeconds(30));
+            options.AddPolicy(GatewayPolicyDefaults.Timeout2Minutes, TimeSpan.FromMinutes(2));
         });
 
         services.TryAddSingleton<IGatewayPolicyCatalog, GatewayPolicyCatalog>();

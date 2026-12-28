@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using Aneiang.Yarp.Plugin.ProxyLog.Models;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Timeouts;
+using Yarp.ReverseProxy.Forwarder;
 using Yarp.ReverseProxy.Model;
 
 namespace Aneiang.Yarp.Plugin.ProxyLog.Services;
@@ -12,7 +14,7 @@ namespace Aneiang.Yarp.Plugin.ProxyLog.Services;
 public interface IProxyLogCapture
 {
     /// <summary>
-    /// Builds and stores both ProxyRequest and ProxyResponse log entries.
+    /// Builds and stores one ProxyResponse log entry containing the whole transaction.
     /// </summary>
     void CaptureLogEntry(
         HttpContext context,
@@ -63,28 +65,34 @@ public sealed class ProxyLogCapture : IProxyLogCapture
         bool downstreamTruncated
     )
     {
-        var traceId = Activity.Current?.TraceId.ToString() ?? Guid.NewGuid().ToString("N");
+        var traceId =
+            context.Items.TryGetValue(ProxyLogSampleKeys.TraceId, out var storedTraceId)
+            && storedTraceId is string stored
+            && !string.IsNullOrEmpty(stored)
+                ? stored
+                : Activity.Current?.TraceId.ToString() ?? Guid.NewGuid().ToString("N");
 
-        // ProxyRequest entry
-        _store.Add(
-            new LogEntry
+        // Gateway-side failure classification: a forwarder error means the gateway could not
+        // complete the call to a destination, as opposed to a response from downstream.
+        var forwarderError = context.Features.Get<IForwarderErrorFeature>();
+        var gatewayError = forwarderError?.Error.ToString();
+        var timedOut =
+            context.Features.Get<IHttpRequestTimeoutFeature>() is
             {
-                Timestamp = timestamp,
-                EventType = LogEventType.ProxyRequest,
-                Level = "Information",
-                Message = null,
-                TraceId = traceId,
-                Method = context.Request.Method,
-                UpstreamPath = upstreamPath,
-                RequestHeaders = requestHeaders,
-                RequestBody = requestBody,
-                RequestBodyTruncated = requestBodyTruncated,
-            }
-        );
+                RequestTimeoutToken.IsCancellationRequested: true
+            };
+        if (timedOut)
+            gatewayError ??= "RequestTimedOut";
 
-        // ProxyResponse entry. Only this half is persisted (see ProxyLogStore.Add), so it
-        // carries the request-side fields as well — otherwise the history detail view would
-        // lose the incoming body/headers once the ProxyRequest half stops being written.
+        var statusCode = context.Response.StatusCode;
+        // The outer timeout middleware rewrites YARP's 400-on-cancel into a 504; log the
+        // status the caller actually receives.
+        if (timedOut && statusCode == StatusCodes.Status400BadRequest)
+            statusCode = StatusCodes.Status504GatewayTimeout;
+
+        // One entry per proxied request: it carries the request-side fields as well as
+        // the response so the live panel, history list and detail view all describe the
+        // same single transaction (TraceId ties the in-flight summary row to it).
         var downstreamUrl = ProxyLogBodyReader.GetDownstreamUrl(context)
             ?? BuildDownstreamUrl(proxyFeature, context.Request);
         var downstreamMethod = ProxyLogBodyReader.GetDownstreamMethod(context);
@@ -94,7 +102,7 @@ public sealed class ProxyLogCapture : IProxyLogCapture
             {
                 Timestamp = DateTime.Now,
                 EventType = LogEventType.ProxyResponse,
-                Level = ProxyLogBodyReader.GetLogLevel(context.Response.StatusCode),
+                Level = ProxyLogBodyReader.GetLogLevel(statusCode),
                 Message = null,
                 TraceId = traceId,
                 RouteId = routeId,
@@ -102,17 +110,19 @@ public sealed class ProxyLogCapture : IProxyLogCapture
                 Method = context.Request.Method,
                 UpstreamPath = upstreamPath,
                 DownstreamUrl = downstreamUrl,
+                Destination = downstreamUrl,
                 DownstreamMethod = downstreamMethod,
                 DownstreamBody = downstreamText,
                 DownstreamBodyTruncated = downstreamTruncated,
                 RequestBody = requestBody,
                 RequestBodyTruncated = requestBodyTruncated,
                 RequestHeaders = requestHeaders,
-                StatusCode = context.Response.StatusCode,
+                StatusCode = statusCode,
                 ElapsedMs = elapsed.TotalMilliseconds,
                 ResponseHeaders = responseHeaders,
                 ResponseBody = responseBodyText,
                 ResponseBodyTruncated = responseTruncated,
+                GatewayError = gatewayError,
             }
         );
     }

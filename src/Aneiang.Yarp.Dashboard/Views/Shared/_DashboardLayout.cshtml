@@ -5323,7 +5323,8 @@
                 ["menu.clusterMetrics"] = isEn ? "Cluster Metrics" : "集群指标",
                 ["menu.tracing"] = isEn ? "Distributed Tracing" : "链路追踪",
                 ["menu.endpointMonitor"] = isEn ? "Endpoint Monitor" : "接口监控",
-                ["menu.serviceMonitor"] = isEn ? "Service Monitor" : "服务监控"
+                ["menu.serviceMonitor"] = isEn ? "Service Monitor" : "服务监控",
+                ["menu.archives"] = isEn ? "Troubleshooting Archives" : "排障归档"
             };
 
             // Menu helper types
@@ -5367,6 +5368,7 @@
                         ("traffic", isEn ? "Traffic Monitor" : "流量监控", "menu.traffic", "bi-graph-up-arrow", $"/{prefix}/traffic", "", Array.Empty<object>()),
                         ("endpoint-monitor", isEn ? "Endpoint Monitor" : "接口监控", "menu.endpointMonitor", "bi-speedometer2", $"/{prefix}/endpoint-monitor", "", Array.Empty<object>()),
                         ("service-monitor", isEn ? "Service Monitor" : "服务监控", "menu.serviceMonitor", "bi-activity", $"/{prefix}/service-monitor", "", Array.Empty<object>()),
+                        ("archives", isEn ? "Troubleshooting Archives" : "排障归档", "menu.archives", "bi-archive", $"/{prefix}/archives", "", Array.Empty<object>()),
                         ("cluster-metrics", isEn ? "Cluster Metrics" : "集群指标", "menu.clusterMetrics", "bi-diagram-3-fill", $"/{prefix}/cluster-metrics", "", Array.Empty<object>()),
                         ("tracing", isEn ? "Distributed Tracing" : "链路追踪", "menu.tracing", "bi-bezier2", $"/{prefix}/tracing", "", Array.Empty<object>()),
                         ("circuits", isEn ? "Circuit Breaker" : "熔断状态", "menu.circuits", "bi-lightning-charge", $"/{prefix}/circuits", "", Array.Empty<object>()),
@@ -5570,6 +5572,7 @@
                 {"tracing", pgIsEn ? "Distributed Tracing" : "链路追踪"},
                 {"endpoint-monitor", pgIsEn ? "Endpoint Monitor" : "接口监控"},
                 {"service-monitor", pgIsEn ? "Service Monitor" : "服务监控"},
+                {"archives", pgIsEn ? "Troubleshooting Archives" : "排障归档"},
                 {"compression", pgIsEn ? "Response Compression" : "响应压缩"},
                 {"proxy-log", pgIsEn ? "Log Plugin" : "日志插件"}
             };
@@ -5590,7 +5593,8 @@
                 {"history", "bi-clock-history"},
                 {"audit", "bi-shield-check"},
                 {"notifications", "bi-bell"},
-                {"api-docs", "bi-file-earmark-code"}
+                {"api-docs", "bi-file-earmark-code"},
+                {"archives", "bi-archive"}
             };
             var pageTitle = pageTitles.ContainsKey(pgName) ? pageTitles[pgName] : pgName;
             var pageIcon = pageIcons.ContainsKey(pgName) ? pageIcons[pgName] : "bi-app-indicator";

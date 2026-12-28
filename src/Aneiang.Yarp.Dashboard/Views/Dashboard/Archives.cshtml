@@ -1,0 +1,174 @@
+@{
+    var isEn = (ViewBag.Locale as string) == "en-US";
+    ViewData["Title"] = isEn ? "Troubleshooting Archives" : "排障归档";
+    Layout = "~/Views/Shared/_DashboardLayout.cshtml";
+}
+
+<style>
+    .arch-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    .arch-toolbar .arch-grow { flex: 1; min-width: 180px; }
+    .arch-card { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 8px; padding: 12px 14px; margin-bottom: 10px; }
+    .arch-card-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .arch-title { font-weight: 600; font-size: 14px; color: var(--text-primary); cursor: pointer; }
+    .arch-meta { color: var(--text-muted); font-size: 12px; display: flex; gap: 12px; flex-wrap: wrap; margin-top: 6px; }
+    .arch-counts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+    .arch-chip { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--surface-2, rgba(148,163,184,.12)); color: var(--text-secondary); }
+    .arch-chip--danger { color: #b91c1c; background: rgba(239,68,68,.12); }
+    .arch-chip--warning { color: #b45309; background: rgba(245,158,11,.14); }
+    .arch-sev { font-size: 11px; padding: 2px 8px; border-radius: 4px; font-weight: 600; }
+    .arch-sev--high { background: rgba(239,68,68,.14); color: #b91c1c; }
+    .arch-sev--medium { background: rgba(245,158,11,.14); color: #b45309; }
+    .arch-sev--low { background: rgba(100,116,139,.14); color: #475569; }
+    .arch-status { font-size: 11px; padding: 2px 8px; border-radius: 4px; }
+    .arch-status--open { background: rgba(239,68,68,.12); color: #b91c1c; }
+    .arch-status--investigating { background: rgba(59,130,246,.12); color: #1d4ed8; }
+    .arch-status--resolved { background: rgba(34,197,94,.14); color: #15803d; }
+    .arch-actions { margin-left: auto; display: flex; gap: 6px; }
+    .arch-form { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 8px; padding: 14px; margin-bottom: 16px; }
+    .arch-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+    .arch-form-field label { display: block; font-size: 12px; color: var(--text-secondary); margin-bottom: 3px; }
+    .arch-form-wide { grid-column: 1 / -1; }
+    .arch-detail { background: var(--card-bg); border: 2px solid var(--primary-color, #3b82f6); border-radius: 8px; padding: 14px; margin-bottom: 16px; }
+    .arch-detail table { width: 100%; font-size: 12px; border-collapse: collapse; }
+    .arch-detail th, .arch-detail td { padding: 4px 6px; border-bottom: 1px solid var(--border-color); text-align: left; }
+    .arch-detail .num { text-align: right; }
+    .arch-section-title { font-weight: 600; font-size: 13px; margin: 12px 0 6px; color: var(--text-primary); }
+    .arch-empty { text-align: center; color: var(--text-muted); padding: 40px 0; font-size: 13px; }
+    .arch-sample-link { color: var(--primary-color, #3b82f6); cursor: pointer; text-decoration: none; }
+</style>
+
+<div class="container-fluid py-3">
+    <div class="d-flex align-items-center justify-content-between mb-2">
+        <div>
+            <h5 class="mb-0"><i class="bi bi-archive me-2"></i>@(isEn ? "Troubleshooting Archives" : "排障归档")</h5>
+            <div class="small text-muted">@(isEn ? "Keep a filter + server snapshot + notes so a scene stays reviewable after logs expire." : "保存筛选条件、服务端统计快照与排查备注；不受日志过期清理影响，可随时按同一条件复查。")</div>
+        </div>
+    </div>
+
+    <div class="arch-toolbar">
+        <input type="text" class="form-control form-control-sm arch-grow" id="arch-keyword" placeholder="@(isEn ? "Search title / root cause / notes / cluster / path" : "搜索标题 / 根因 / 备注 / 集群 / 路径")">
+        <select class="form-select form-select-sm" id="arch-status-filter" style="width:150px;">
+            <option value="">@(isEn ? "All statuses" : "全部状态")</option>
+            <option value="open">@(isEn ? "Open" : "待处理")</option>
+            <option value="investigating">@(isEn ? "Investigating" : "排查中")</option>
+            <option value="resolved">@(isEn ? "Resolved" : "已解决")</option>
+        </select>
+        <button class="btn btn-sm btn-outline-secondary" id="arch-search-btn"><i class="bi bi-search"></i></button>
+        <button class="btn btn-sm btn-primary" id="arch-new-btn"><i class="bi bi-plus-lg me-1"></i>@(isEn ? "New archive" : "新建归档")</button>
+    </div>
+
+    <!-- Create form, prefilled from deep links -->
+    <div class="arch-form" id="arch-form" style="display:none;">
+        <div class="d-flex align-items-center justify-content-between mb-2">
+            <strong id="arch-form-title">@(isEn ? "New troubleshooting archive" : "新建排障归档")</strong>
+            <button class="btn-close btn-sm" id="arch-form-close" type="button"></button>
+        </div>
+        <div class="arch-form-grid">
+            <div class="arch-form-field arch-form-wide">
+                <label for="arch-title">@(isEn ? "Title" : "标题")</label>
+                <input type="text" class="form-control form-control-sm" id="arch-title" placeholder="@(isEn ? "e.g. Order API 504 spike" : "例如：订单接口 504 突增")">
+            </div>
+            <div class="arch-form-field">
+                <label for="arch-severity">@(isEn ? "Severity" : "级别")</label>
+                <select class="form-select form-select-sm" id="arch-severity">
+                    <option value="high">@(isEn ? "High" : "高")</option>
+                    <option value="medium" selected>@(isEn ? "Medium" : "中")</option>
+                    <option value="low">@(isEn ? "Low" : "低")</option>
+                </select>
+            </div>
+            <div class="arch-form-field">
+                <label for="arch-status">@(isEn ? "Status" : "状态")</label>
+                <select class="form-select form-select-sm" id="arch-status">
+                    <option value="open">@(isEn ? "Open" : "待处理")</option>
+                    <option value="investigating">@(isEn ? "Investigating" : "排查中")</option>
+                    <option value="resolved">@(isEn ? "Resolved" : "已解决")</option>
+                </select>
+            </div>
+            <div class="arch-form-field">
+                <label for="arch-filter-cluster">@(isEn ? "Cluster filter" : "集群筛选")</label>
+                <input type="text" class="form-control form-control-sm" id="arch-filter-cluster" placeholder="@(isEn ? "clusterId" : "集群ID")">
+            </div>
+            <div class="arch-form-field">
+                <label for="arch-filter-route">@(isEn ? "Route filter" : "路由筛选")</label>
+                <input type="text" class="form-control form-control-sm" id="arch-filter-route" placeholder="@(isEn ? "routeId" : "路由ID")">
+            </div>
+            <div class="arch-form-field">
+                <label for="arch-filter-path">@(isEn ? "Path / upstream path" : "接口路径")</label>
+                <input type="text" class="form-control form-control-sm" id="arch-filter-path" placeholder="/api/orders/123">
+            </div>
+            <div class="arch-form-field">
+                <label for="arch-filter-method">@(isEn ? "Method (scope)" : "方法（范围）")</label>
+                <input type="text" class="form-control form-control-sm" id="arch-filter-method" placeholder="GET / POST">
+            </div>
+            <div class="arch-form-field">
+                <label for="arch-filter-error-type">@(isEn ? "Error type" : "错误类型")</label>
+                <select class="form-select form-select-sm" id="arch-filter-error-type">
+                    <option value="">@(isEn ? "All results" : "全部结果")</option>
+                    <option value="error">@(isEn ? "All errors" : "全部错误")</option>
+                    <option value="gateway">@(isEn ? "Gateway error" : "网关错误（502/504/超时）")</option>
+                    <option value="downstream">@(isEn ? "Downstream 4xx/5xx" : "下游 4xx/5xx")</option>
+                </select>
+            </div>
+            <div class="arch-form-field">
+                <label for="arch-filter-status">@(isEn ? "Status code" : "状态码")</label>
+                <input type="text" class="form-control form-control-sm" id="arch-filter-status" placeholder="502">
+            </div>
+            <div class="arch-form-field">
+                <label for="arch-filter-window">@(isEn ? "Time window" : "时间窗")</label>
+                <select class="form-select form-select-sm" id="arch-filter-window">
+                    <option value="1">@(isEn ? "Last 1 hour" : "近 1 小时")</option>
+                    <option value="6">@(isEn ? "Last 6 hours" : "近 6 小时")</option>
+                    <option value="24" selected>@(isEn ? "Last 24 hours" : "近 24 小时")</option>
+                    <option value="168">@(isEn ? "Last 7 days" : "近 7 天")</option>
+                    <option value="720">@(isEn ? "Last 30 days" : "近 30 天")</option>
+                    <option value="">@(isEn ? "Custom range" : "自定义时间")</option>
+                </select>
+            </div>
+            <div class="arch-form-field">
+                <label for="arch-filter-start">@(isEn ? "Start" : "开始时间")</label>
+                <input type="datetime-local" class="form-control form-control-sm" id="arch-filter-start">
+            </div>
+            <div class="arch-form-field">
+                <label for="arch-filter-end">@(isEn ? "End" : "结束时间")</label>
+                <input type="datetime-local" class="form-control form-control-sm" id="arch-filter-end">
+            </div>
+            <div class="arch-form-field">
+                <label for="arch-filter-keyword">@(isEn ? "Keyword" : "关键词")</label>
+                <input type="text" class="form-control form-control-sm" id="arch-filter-keyword" placeholder="@(isEn ? "Path / trace / error text" : "路径 / TraceId / 错误信息")">
+            </div>
+            <div class="arch-form-field">
+                <label for="arch-filter-trace">@(isEn ? "TraceId" : "TraceId")</label>
+                <input type="text" class="form-control form-control-sm" id="arch-filter-trace">
+            </div>
+            <div class="arch-form-field arch-form-wide">
+                <label for="arch-root-cause">@(isEn ? "Root cause (initial judgement)" : "根因判断（初步）")</label>
+                <textarea class="form-control form-control-sm" id="arch-root-cause" rows="2"></textarea>
+            </div>
+            <div class="arch-form-field arch-form-wide">
+                <label for="arch-notes">@(isEn ? "Notes / next steps" : "排查备注 / 待办")</label>
+                <textarea class="form-control form-control-sm" id="arch-notes" rows="2"></textarea>
+            </div>
+        </div>
+        <div class="d-flex justify-content-end gap-2 mt-3">
+            <button class="btn btn-sm btn-outline-secondary" id="arch-form-cancel" type="button">@(isEn ? "Cancel" : "取消")</button>
+            <button class="btn btn-sm btn-primary" id="arch-form-submit" type="button">
+                <i class="bi bi-camera me-1"></i>@(isEn ? "Capture snapshot & archive" : "抓取快照并归档")
+            </button>
+        </div>
+    </div>
+
+    <div id="arch-detail"></div>
+    <div id="arch-list"><div class="arch-empty">@(isEn ? "Loading..." : "加载中...")</div></div>
+</div>
+
+@section Scripts {
+<script src="/_content/Aneiang.Yarp.Dashboard/js/modules/dashboard-archives.js"></script>
+@await Html.PartialAsync("_DashboardPageInit")
+<script>
+    (function () {
+        if (window.DashboardApi) DashboardApi.init();
+        if (window.DashboardI18n) DashboardI18n.init();
+        if (window.ArchiveModule) ArchiveModule.init();
+    })();
+</script>
+}

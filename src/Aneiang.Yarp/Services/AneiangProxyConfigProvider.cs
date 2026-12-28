@@ -96,13 +96,17 @@ public sealed class AneiangProxyConfigProvider : IProxyConfigProvider
         {
             Version = snap.Version,
             LastModified = DateTime.Now,
-            Routes = snap.DynamicRoutes.ToList(),
+            // DynamicRouteConfig / DynamicClusterConfig are mutable DTOs. Do not expose the
+            // instances held by the active snapshot: dashboard callers can otherwise mutate
+            // the configuration YARP is currently serving without publishing a new version.
+            Routes = snap.DynamicRoutes.Select(route => CloneRouteMetadata(route)).ToList(),
             Clusters = snap
                 .DynamicClusters.Select(c =>
                 {
+                    var clone = CloneClusterMetadata(c);
                     if (_heartbeats.TryGetValue(c.Config.ClusterId ?? string.Empty, out var hb))
-                        c.LastHeartbeat = hb;
-                    return c;
+                        clone.LastHeartbeat = hb;
+                    return clone;
                 })
                 .ToList(),
         };
@@ -223,8 +227,7 @@ public sealed class AneiangProxyConfigProvider : IProxyConfigProvider
             var id = r.RouteId ?? string.Empty;
             if (routeMeta.TryGetValue(id, out var meta))
             {
-                meta.Config = normalized;
-                dynRoutes.Add(meta);
+                dynRoutes.Add(CloneRouteMetadata(meta, normalized));
             }
             else
             {
@@ -238,8 +241,7 @@ public sealed class AneiangProxyConfigProvider : IProxyConfigProvider
             var id = c.ClusterId ?? string.Empty;
             if (clusterMeta.TryGetValue(id, out var meta))
             {
-                meta.Config = c;
-                dynClusters.Add(meta);
+                dynClusters.Add(CloneClusterMetadata(meta, c));
             }
             else
             {
@@ -249,4 +251,36 @@ public sealed class AneiangProxyConfigProvider : IProxyConfigProvider
 
         ApplySnapshot(CreateSnapshot(dynRoutes, dynClusters, _current.Version + 1));
     }
+
+    private static DynamicRouteConfig CloneRouteMetadata(
+        DynamicRouteConfig source,
+        RouteConfig? config = null
+    ) =>
+        new()
+        {
+            Config = config ?? source.Config,
+            RouteUid = source.RouteUid,
+            DisplayName = source.DisplayName,
+            ClusterUid = source.ClusterUid,
+            Source = source.Source,
+            CreatedAt = source.CreatedAt,
+            CreatedBy = source.CreatedBy,
+            Enabled = source.Enabled,
+        };
+
+    private static DynamicClusterConfig CloneClusterMetadata(
+        DynamicClusterConfig source,
+        ClusterConfig? config = null
+    ) =>
+        new()
+        {
+            Config = config ?? source.Config,
+            ClusterUid = source.ClusterUid,
+            DisplayName = source.DisplayName,
+            HealthCheck = source.HealthCheck,
+            Source = source.Source,
+            CreatedAt = source.CreatedAt,
+            CreatedBy = source.CreatedBy,
+            LastHeartbeat = source.LastHeartbeat,
+        };
 }
