@@ -47,6 +47,7 @@ public sealed class MetricAlertService : IMetricAlertService
     private readonly TimeProvider _time;
     private readonly MetricAlertOptions _options;
     private readonly ILogger<MetricAlertService> _logger;
+    private readonly AlertNoiseReductionService? _noise;
 
     private readonly SemaphoreSlim _gate = new(1, 1);
 
@@ -70,13 +71,15 @@ public sealed class MetricAlertService : IMetricAlertService
         IGatewayAlertService alerts,
         IOptions<MetricAlertOptions> options,
         ILogger<MetricAlertService> logger,
-        TimeProvider? timeProvider = null
+        TimeProvider? timeProvider = null,
+        AlertNoiseReductionService? noise = null
     )
     {
         _metrics = metrics;
         _circuits = circuits;
         _store = store;
         _alerts = alerts;
+        _noise = noise;
         // Optional so tests can drive the clock and the host does not have to register one.
         _time = timeProvider ?? TimeProvider.System;
         _options = options.Value;
@@ -358,7 +361,7 @@ public sealed class MetricAlertService : IMetricAlertService
 
                 var sample = TakeSample(rule, now);
                 var signal = MetricAlertEvaluator.Evaluate(rule, sample);
-                changed |= Apply(rule, signal, sample, now);
+                changed |= await Apply(rule, signal, sample, now);
             }
 
             if (!changed)
@@ -574,7 +577,7 @@ public sealed class MetricAlertService : IMetricAlertService
     /// Applies one signal to the rule's active incident. Returns true when the incident list changed
     /// in a way worth persisting.
     /// </summary>
-    private bool Apply(
+    private async Task<bool> Apply(
         MetricAlertRule rule,
         AlertSignal signal,
         AlertSample sample,
@@ -584,7 +587,7 @@ public sealed class MetricAlertService : IMetricAlertService
         var index = _incidents.FindIndex(i => i.RuleId == rule.Id && i.IsActive);
 
         if (signal.Kind == AlertSignalKind.Healthy)
-            return index >= 0 && Resolve(rule, index, sample, now, "recovered");
+            return index >= 0 && await Resolve(rule, index, sample, now, "recovered");
 
         if (signal.Kind == AlertSignalKind.InsufficientData)
         {
@@ -610,6 +613,7 @@ public sealed class MetricAlertService : IMetricAlertService
             {
                 Id = "inc_" + Guid.NewGuid().ToString("n")[..12],
                 RuleId = rule.Id,
+                Fingerprint = AlertNoiseReductionService.BuildFingerprint(rule, new MetricAlertIncident { RuleId = rule.Id }),
                 RuleName = rule.Name,
                 Kind = rule.Kind,
                 ScopeKind = rule.ScopeKind,
@@ -636,7 +640,7 @@ public sealed class MetricAlertService : IMetricAlertService
             _incidents.Insert(0, incident);
 
             if (incident.State == AlertIncidentState.Firing)
-                Notify(rule, incident, resolved: false);
+                await Notify(rule, incident, resolved: false);
 
             return true;
         }
@@ -664,7 +668,7 @@ public sealed class MetricAlertService : IMetricAlertService
 
             updated = Promote(updated, now);
             _incidents[index] = updated;
-            Notify(rule, updated, resolved: false);
+            await Notify(rule, updated, resolved: false);
             return true;
         }
 
@@ -672,7 +676,7 @@ public sealed class MetricAlertService : IMetricAlertService
         // so an alert that is still true does not go quiet after the first message.
         _incidents[index] = updated;
         if (ShouldNotifyAgain(rule, updated, now))
-            Notify(rule, updated, resolved: false);
+            await Notify(rule, updated, resolved: false);
 
         return true;
     }
@@ -684,7 +688,7 @@ public sealed class MetricAlertService : IMetricAlertService
             FiringAt = now,
         };
 
-    private bool Resolve(
+    private async Task<bool> Resolve(
         MetricAlertRule rule,
         int index,
         AlertSample sample,
@@ -711,7 +715,7 @@ public sealed class MetricAlertService : IMetricAlertService
         // Only a firing incident owes anyone a "recovered" message. A breach that never lasted
         // long enough to notify would otherwise produce two messages for something nobody saw.
         if (previous.State == AlertIncidentState.Firing && rule.NotifyOnResolve)
-            Notify(rule, resolved, resolved: true);
+            await Notify(rule, resolved, resolved: true);
 
         return true;
     }
@@ -765,12 +769,32 @@ public sealed class MetricAlertService : IMetricAlertService
 
     #region Notification
 
-    private void Notify(MetricAlertRule rule, MetricAlertIncident incident, bool resolved)
+    private async Task Notify(MetricAlertRule rule, MetricAlertIncident incident, bool resolved)
     {
+        var now = _time.GetUtcNow();
         // Muting silences notifications, not measurement: the incident keeps updating so the panel
         // still shows a gateway that is on fire while it is silenced.
-        if (!resolved && incident.IsMutedAt(_time.GetUtcNow()))
+        if (!resolved && incident.IsMutedAt(now))
             return;
+
+        NoiseDecision? noiseDecision = null;
+        if (!resolved && _noise is not null)
+        {
+            var active = _incidents
+                .Where(i => i.State == AlertIncidentState.Firing)
+                .Select(i => (Rule: _rules.TryGetValue(i.RuleId, out var r) ? r : rule, Incident: i))
+                .ToList();
+            noiseDecision = _noise.Evaluate(rule, incident, active, now);
+            if (noiseDecision.Suppressed)
+            {
+                _logger.LogDebug(
+                    "Alert notification suppressed ({Reason}) for rule {RuleId}",
+                    noiseDecision.Reason,
+                    rule.Id
+                );
+                return;
+            }
+        }
 
         var kind = MetricAlertEvaluator.DescribeKind(rule.Kind);
         var current = MetricAlertEvaluator.Format(rule.Kind, incident.LastValue);
@@ -804,11 +828,17 @@ public sealed class MetricAlertService : IMetricAlertService
             );
         }
 
-        var severity = resolved ? "Info" : MapSeverity(rule.Severity);
+        var severity =
+            resolved || noiseDecision?.DowngradedToInfo == true ? "Info" : MapSeverity(rule.Severity);
+
+        if (!resolved && _noise is not null)
+            message = await _noise.EnrichMessageAsync(rule, incident, message);
 
         try
         {
             _alerts.AlertCustom(NotificationEventType, scope, message, severity);
+            if (!resolved && _noise is not null && noiseDecision is not null)
+                _noise.RecordDelivery(noiseDecision.Fingerprint, now);
         }
         catch (Exception ex)
         {

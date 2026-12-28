@@ -57,6 +57,9 @@
             var refresh = document.getElementById('malert-refresh-btn');
             if (refresh) refresh.addEventListener('click', function () { self.load(); });
 
+            var digest = document.getElementById('malert-digest-btn');
+            if (digest) digest.addEventListener('click', function () { self.sendDigest(); });
+
             var create = document.getElementById('malert-new-btn');
             if (create) create.addEventListener('click', function () { self.openEditor(null); });
 
@@ -128,6 +131,7 @@
         render: function () {
             this._renderSummary();
             this._renderDelivery();
+            this._renderNoise();
             this._renderActive();
             this._renderRules();
             this._renderResolved();
@@ -142,7 +146,72 @@
             }).length;
             el.textContent = this.t('summary.rules', { n: rules }) +
                 (firing > 0 ? ' · ' + this.t('summary.firing', { n: firing }) : '');
+            var stats = this._data.noiseStats;
+            if (stats) el.textContent += ' · ' + Number(stats.compressionRatio || 1).toFixed(1) + ':1';
             el.style.color = firing > 0 ? '#ef4444' : '';
+        },
+
+        _renderNoise: function () {
+            var host = document.getElementById('malert-noise');
+            if (!host) return;
+            var stats = this._data.noiseStats || {};
+            var windows = this._data.maintenanceWindows || [];
+            var self = this;
+            var rows = windows.map(function (w) {
+                return '<div class="d-flex align-items-center gap-2 small mb-1">'
+                    + '<span class="badge bg-secondary">' + self.esc(w.scopeKind) + '</span>'
+                    + '<span>' + self.esc(w.scope || 'all') + '</span>'
+                    + '<span class="text-muted">' + self.esc(w.startHour) + ':00–' + self.esc(w.endHour) + ':00</span>'
+                    + '<span class="text-muted">' + self.esc(w.reason || '') + '</span>'
+                    + '<button type="button" class="btn btn-sm btn-outline-danger ms-auto" data-maint-delete="' + self.esc(w.id) + '">×</button>'
+                    + '</div>';
+            }).join('');
+            host.innerHTML = '<div class="border rounded p-2 mb-3 small">'
+                + '<div class="d-flex align-items-center gap-3 flex-wrap mb-2">'
+                + '<strong>告警降噪</strong>'
+                + '<span class="text-muted">压缩 ' + Number(stats.compressionRatio || 1).toFixed(1) + ':1</span>'
+                + '<span class="text-muted">已发送 ' + (stats.delivered || 0) + '</span>'
+                + '<span class="text-muted">依赖抑制 ' + (stats.suppressedByDependency || 0) + '</span>'
+                + '<span class="text-muted">批量合并 ' + (stats.batched || 0) + '</span>'
+                + '<span class="text-muted">维护静默 ' + (stats.suppressedByMaintenance || 0) + '</span>'
+                + '</div>'
+                + '<div class="d-flex align-items-center gap-2 flex-wrap mb-2" id="maint-form">'
+                + '<select class="form-select form-select-sm" id="maint-scope-kind" style="width:120px;">'
+                + '<option value="Cluster">Cluster</option><option value="Route">Route</option><option value="Global">Global</option>'
+                + '</select>'
+                + '<input class="form-control form-control-sm" id="maint-scope" placeholder="cluster/route id" style="width:160px;">'
+                + '<input type="number" class="form-control form-control-sm" id="maint-start" value="1" min="0" max="23" style="width:70px;">'
+                + '<input type="number" class="form-control form-control-sm" id="maint-end" value="5" min="0" max="23" style="width:70px;">'
+                + '<input class="form-control form-control-sm" id="maint-reason" placeholder="维护原因" style="width:160px;">'
+                + '<button type="button" class="btn btn-sm btn-outline-primary" id="maint-save-btn">添加静默窗</button>'
+                + '</div>'
+                + (rows || '<div class="text-muted">暂无维护窗口</div>')
+                + '</div>';
+
+            host.querySelector('#maint-save-btn').addEventListener('click', function () {
+                var val = function (id) { return host.querySelector('#' + id).value.trim(); };
+                window.DashboardApi.post('/api/alerts/maintenance', {
+                    name: val('maint-reason') || 'maintenance',
+                    scopeKind: val('maint-scope-kind'),
+                    scope: val('maint-scope') || null,
+                    startHour: parseInt(val('maint-start'), 10) || 0,
+                    endHour: parseInt(val('maint-end'), 10) || 0,
+                    enabled: true,
+                    reason: val('maint-reason') || null,
+                }).then(function () { self.load(); }).catch(function (e) { window.showError && window.showError(e.message); });
+            });
+            host.querySelectorAll('[data-maint-delete]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    window.DashboardApi.delete('/api/alerts/maintenance/' + encodeURIComponent(btn.getAttribute('data-maint-delete')))
+                        .then(function () { self.load(); }).catch(function (e) { window.showError && window.showError(e.message); });
+                });
+            });
+        },
+
+        sendDigest: function () {
+            window.DashboardApi.post('/api/alerts/digest', {}).then(function () {
+                if (window.showSuccess) window.showSuccess('值班摘要已推送');
+            }).catch(function (e) { window.showError && window.showError(e.message); });
         },
 
         _renderDelivery: function () {

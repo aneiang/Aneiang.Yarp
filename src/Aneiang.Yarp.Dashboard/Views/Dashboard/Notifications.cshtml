@@ -170,6 +170,9 @@
                         <button type="button" class="btn btn-sm btn-primary" id="malert-new-btn" data-requires-write>
                             <i class="bi bi-plus-lg me-1"></i><span data-i18n="malert.new">新建规则</span>
                         </button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" id="malert-digest-btn" data-requires-write>
+                            <i class="bi bi-card-checklist me-1"></i>值班摘要
+                        </button>
                         <button type="button" class="btn btn-sm btn-outline-secondary" id="malert-refresh-btn">
                             <i class="bi bi-arrow-clockwise me-1"></i><span data-i18n="malert.refresh">刷新</span>
                         </button>
@@ -181,6 +184,7 @@
                     <!-- Whether anyone is subscribed to the MetricAlert event. A rule that fires
                          into a channel nobody listens to is indistinguishable from a healthy gateway. -->
                     <div id="malert-delivery"></div>
+                    <div id="malert-noise"></div>
 
                     <!-- Active incidents: the reason this page exists while something is wrong. -->
                     <div id="malert-active"></div>

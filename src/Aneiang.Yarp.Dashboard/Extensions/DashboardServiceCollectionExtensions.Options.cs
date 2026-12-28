@@ -181,6 +181,11 @@ public static partial class DashboardServiceCollectionExtensions
                     options.DefaultLatencyP99Seconds = 1.0;
             });
 
+        services.AddSingleton<Modules.Alerting.Services.AlertNoiseReductionService>();
+        services.AddSingleton<Modules.Alerting.Services.AlertDigestSupervisor>();
+        services.AddHostedService(sp =>
+            sp.GetRequiredService<Modules.Alerting.Services.AlertDigestSupervisor>()
+        );
         services.AddSingleton<Modules.Alerting.Services.MetricAlertStore>();
         services.AddSingleton<
             Modules.Alerting.Services.IMetricAlertService,

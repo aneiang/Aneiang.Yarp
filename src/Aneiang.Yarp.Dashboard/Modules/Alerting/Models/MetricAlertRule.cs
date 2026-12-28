@@ -138,6 +138,9 @@ public sealed record MetricAlertIncident
 
     public string RuleId { get; init; } = string.Empty;
 
+    /// <summary>Root-cause fingerprint used to batch and suppress correlated notifications.</summary>
+    public string? Fingerprint { get; init; }
+
     /// <summary>Snapshot of the rule name, so history survives the rule being renamed or deleted.</summary>
     public string RuleName { get; init; } = string.Empty;
 

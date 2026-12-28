@@ -23,6 +23,8 @@ public sealed class AlertsController : ControllerBase
     private readonly MetricAlertStore _store;
     private readonly MetricAlertOptions _options;
     private readonly IWebhookSettingsRepository _webhookSettings;
+    private readonly AlertNoiseReductionService _noise;
+    private readonly AlertDigestSupervisor _digest;
     private readonly TimeProvider _time;
 
     public AlertsController(
@@ -31,6 +33,8 @@ public sealed class AlertsController : ControllerBase
         MetricAlertStore store,
         IOptions<MetricAlertOptions> options,
         IWebhookSettingsRepository webhookSettings,
+        AlertNoiseReductionService noise,
+        AlertDigestSupervisor digest,
         TimeProvider? timeProvider = null
     )
     {
@@ -39,6 +43,8 @@ public sealed class AlertsController : ControllerBase
         _store = store;
         _options = options.Value;
         _webhookSettings = webhookSettings;
+        _noise = noise;
+        _digest = digest;
         _time = timeProvider ?? TimeProvider.System;
     }
 
@@ -60,6 +66,8 @@ public sealed class AlertsController : ControllerBase
                     eventType = MetricAlertService.NotificationEventType,
                     tickSeconds = _options.TickSeconds,
                     delivery = await DescribeDeliveryAsync(ct),
+                    noiseStats = _noise.GetStats(),
+                    maintenanceWindows = _noise.GetWindows(),
                     kinds = KindCatalog(),
                     scopes = ScopeCatalog(),
                     defaults = new
@@ -73,6 +81,29 @@ public sealed class AlertsController : ControllerBase
                 },
             }
         );
+    }
+
+    /// <summary>Save a maintenance window (planned releases should not page the on-call).</summary>
+    [HttpPost("maintenance")]
+    public IActionResult SaveMaintenanceWindow([FromBody] AlertMaintenanceWindow window)
+    {
+        _noise.SaveWindow(window);
+        return Ok(new { code = 200, data = _noise.GetWindows() });
+    }
+
+    /// <summary>Remove a maintenance window.</summary>
+    [HttpDelete("maintenance/{id}")]
+    public IActionResult DeleteMaintenanceWindow(string id) =>
+        _noise.DeleteWindow(id)
+            ? Ok(new { code = 200, data = _noise.GetWindows() })
+            : NotFound(new { code = 404, message = "Window not found" });
+
+    /// <summary>Send the duty digest immediately (also sent automatically every 6 hours).</summary>
+    [HttpPost("digest")]
+    public async Task<IActionResult> SendDigestAsync(CancellationToken ct)
+    {
+        var message = await _digest.SendDigestAsync(ct);
+        return Ok(new { code = 200, data = new { message, stats = _noise.GetStats() } });
     }
 
     /// <summary>
@@ -233,6 +264,7 @@ public sealed class AlertsController : ControllerBase
         {
             id = incident.Id,
             ruleId = incident.RuleId,
+            fingerprint = incident.Fingerprint,
             ruleName = incident.RuleName,
             kind = incident.Kind.ToString(),
             scopeKind = incident.ScopeKind.ToString(),
