@@ -287,6 +287,9 @@
                     '<td><span style="font-size:11px;padding:1px 7px;border-radius:999px;background:' + stateColor +
                     '18;color:' + stateColor + ';">' + self.esc(stateLabel) + '</span></td>' +
                     '<td class="text-end" style="white-space:nowrap;">' +
+                    '<button type="button" class="btn btn-sm btn-outline-secondary" data-incident-correlation' +
+                    (rule.scopeKind === 'Cluster' && rule.scope ? ' data-incident-cluster="' + self.esc(rule.scope) + '"' : '') +
+                    ' title="事故关联视图 / Incident correlation"><i class="bi bi-activity"></i></button> ' +
                     '<button type="button" class="btn btn-sm btn-outline-secondary malert-test" data-id="' +
                     self.esc(rule.id) + '" title="' + self.esc(self.t('action.test')) + '"><i class="bi bi-send"></i></button> ' +
                     '<button type="button" class="btn btn-sm btn-outline-primary malert-edit" data-rule="' +

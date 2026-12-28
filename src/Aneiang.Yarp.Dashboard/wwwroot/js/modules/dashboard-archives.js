@@ -335,7 +335,8 @@
                         '<td>' + self.escape(x.method) + ' <code>' + self.escape(x.path) + '</code></td>' +
                         '<td class="num">' + (x.elapsedMs != null ? Math.round(x.elapsedMs) + ' ms' : '—') + '</td>' +
                         '<td>' + self.escape(x.gatewayError || '—') + '</td>' +
-                        '<td><a class="arch-sample-link" data-arch-detail-action="open-log" data-trace-id="' + self.escape(x.traceId || '') + '">' + self.escape(x.traceId || '—') + '</a></td>' +
+                        '<td><a class="arch-sample-link" data-arch-detail-action="open-log" data-trace-id="' + self.escape(x.traceId || '') + '">' + self.escape(x.traceId || '—') + '</a>' +
+                        (x.traceId ? ' <button type="button" class="btn btn-sm btn-link p-0 ms-1" data-incident-trace="' + self.escape(x.traceId) + '" title="' + t('事故视图', 'Incident view') + '"><i class="bi bi-activity"></i></button>' : '') + '</td>' +
                     '</tr>';
                 }).join('');
                 return '<div class="arch-section-title">' + title + '</div>' +

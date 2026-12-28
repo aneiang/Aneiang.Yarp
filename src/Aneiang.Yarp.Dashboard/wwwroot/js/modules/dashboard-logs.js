@@ -780,7 +780,7 @@
             dtHtml.push('<div class="log-meta-row">');
             if (detail.routeId) dtHtml.push(`<span><strong>RouteId:</strong> <code>${window.DashboardUtils.escapeHtml(detail.routeId)}</code></span>`);
             if (detail.clusterId) dtHtml.push(`<span><strong>ClusterId:</strong> <code>${window.DashboardUtils.escapeHtml(detail.clusterId)}</code></span>`);
-            if (detail.traceId) dtHtml.push(`<span><strong>TraceId:</strong> <code class="text-muted">${window.DashboardUtils.escapeHtml(detail.traceId)}</code></span>`);
+            if (detail.traceId) dtHtml.push(`<span><strong>TraceId:</strong> <code class="text-muted">${window.DashboardUtils.escapeHtml(detail.traceId)}</code> <button type="button" class="btn btn-sm btn-link p-0" data-incident-trace="${window.DashboardUtils.escapeHtml(detail.traceId)}" title="事故视图 / Incident view"><i class="bi bi-activity"></i></button></span>`);
             dtHtml.push(`<span><strong>ID:</strong> <code>${detail.id}</code></span>`);
             dtHtml.push('</div>');
 
@@ -1467,7 +1467,7 @@
             if (rtId) dtHtml.push(`<span><strong>RouteId:</strong> <code>${window.DashboardUtils.escapeHtml(rtId)}</code></span>`);
             const clId = requestEntry.clusterId || responseEntry.clusterId;
             if (clId) dtHtml.push(`<span><strong>ClusterId:</strong> <code>${window.DashboardUtils.escapeHtml(clId)}</code></span>`);
-            if (requestEntry.traceId) dtHtml.push(`<span><strong>TraceId:</strong> <code class="text-muted">${window.DashboardUtils.escapeHtml(requestEntry.traceId)}</code></span>`);
+            if (requestEntry.traceId) dtHtml.push(`<span><strong>TraceId:</strong> <code class="text-muted">${window.DashboardUtils.escapeHtml(requestEntry.traceId)}</code> <button type="button" class="btn btn-sm btn-link p-0" data-incident-trace="${window.DashboardUtils.escapeHtml(requestEntry.traceId)}" title="事故视图 / Incident view"><i class="bi bi-activity"></i></button></span>`);
             dtHtml.push('</div>');
 
             // Exception

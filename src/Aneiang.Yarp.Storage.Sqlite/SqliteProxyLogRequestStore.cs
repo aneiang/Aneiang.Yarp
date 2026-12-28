@@ -48,15 +48,19 @@ internal sealed class SqliteProxyLogRequestStore
         cmd.CommandText =
             """
             INSERT INTO proxy_logs_requests
-                (StartedAt, TraceId, Method, Path, RouteId, ClusterId, SearchText)
-            VALUES (@st, @tid, @m, @p, @r, @c, @search)
+                (StartedAt, TraceId, Method, Path, RouteId, ClusterId, SearchText,
+                 ConfigVersion, InstanceId, PluginChain)
+            VALUES (@st, @tid, @m, @p, @r, @c, @search, @cv, @iid, @chain)
             ON CONFLICT(TraceId) DO UPDATE SET
                 StartedAt = excluded.StartedAt,
                 Method = COALESCE(excluded.Method, Method),
                 Path = COALESCE(excluded.Path, Path),
                 RouteId = COALESCE(excluded.RouteId, RouteId),
                 ClusterId = COALESCE(excluded.ClusterId, ClusterId),
-                SearchText = excluded.SearchText
+                SearchText = excluded.SearchText,
+                ConfigVersion = COALESCE(excluded.ConfigVersion, ConfigVersion),
+                InstanceId = COALESCE(excluded.InstanceId, InstanceId),
+                PluginChain = COALESCE(excluded.PluginChain, PluginChain)
             """;
         cmd.Parameters.AddWithValue("@st", start.StartedAt.ToString("O"));
         cmd.Parameters.AddWithValue("@tid", start.TraceId);
@@ -65,6 +69,9 @@ internal sealed class SqliteProxyLogRequestStore
         cmd.Parameters.AddWithValue("@r", (object?)start.RouteId ?? DBNull.Value);
         cmd.Parameters.AddWithValue("@c", (object?)start.ClusterId ?? DBNull.Value);
         cmd.Parameters.AddWithValue("@search", search);
+        cmd.Parameters.AddWithValue("@cv", (object?)start.ConfigVersion ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("@iid", (object?)start.InstanceId ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("@chain", (object?)start.PluginChain ?? DBNull.Value);
         await cmd.ExecuteNonQueryAsync(ct);
     }
 
@@ -320,7 +327,8 @@ internal sealed class SqliteProxyLogRequestStore
             $"""
             SELECT r.Id, r.StartedAt, r.TraceId, r.Method, r.Path, r.RouteId, r.ClusterId,
                    r.StatusCode, r.ElapsedMs, r.GatewayError, r.Destination,
-                   r.RequestMetaId, r.ResponseMetaId, r.SearchText
+                   r.RequestMetaId, r.ResponseMetaId, r.SearchText,
+                   r.ConfigVersion, r.InstanceId, r.PluginChain
             FROM proxy_logs_requests r
             WHERE {where}
             ORDER BY r.StartedAt DESC, r.Id DESC
@@ -501,6 +509,9 @@ internal sealed class SqliteProxyLogRequestStore
             RequestMetaId = r.IsDBNull(11) ? null : r.GetInt64(11),
             ResponseMetaId = r.IsDBNull(12) ? null : r.GetInt64(12),
             SearchText = r.IsDBNull(13) ? null : r.GetString(13),
+            ConfigVersion = r.IsDBNull(14) ? null : r.GetInt64(14),
+            InstanceId = r.IsDBNull(15) ? null : r.GetString(15),
+            PluginChain = r.IsDBNull(16) ? null : r.GetString(16),
         };
 
     public static string BuildSearchText(

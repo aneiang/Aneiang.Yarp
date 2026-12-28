@@ -9,6 +9,15 @@ public sealed class ProxyLogRequestStart
     public string? Path { get; set; }
     public string? RouteId { get; set; }
     public string? ClusterId { get; set; }
+
+    /// <summary>Config version that served this request.</summary>
+    public long? ConfigVersion { get; set; }
+
+    /// <summary>Gateway instance identifier for audit correlation.</summary>
+    public string? InstanceId { get; set; }
+
+    /// <summary>Comma-separated plugin IDs bound to the matched route.</summary>
+    public string? PluginChain { get; set; }
 }
 
 /// <summary>

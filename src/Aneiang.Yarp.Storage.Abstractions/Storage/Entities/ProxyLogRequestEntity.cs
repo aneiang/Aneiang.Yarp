@@ -30,4 +30,13 @@ public class ProxyLogRequestEntity
     public long? RequestMetaId { get; set; }
     public long? ResponseMetaId { get; set; }
     public string? SearchText { get; set; }
+
+    /// <summary>Config version that served this request, captured at request start.</summary>
+    public long? ConfigVersion { get; set; }
+
+    /// <summary>Gateway instance identifier, for audit correlation (single-instance by default).</summary>
+    public string? InstanceId { get; set; }
+
+    /// <summary>Comma-separated plugin IDs bound to the matched route at request start.</summary>
+    public string? PluginChain { get; set; }
 }

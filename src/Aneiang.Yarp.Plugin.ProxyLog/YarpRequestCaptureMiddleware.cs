@@ -23,6 +23,8 @@ namespace Aneiang.Yarp.Plugin.ProxyLog;
 /// </summary>
 public sealed class YarpRequestCaptureMiddleware
 {
+    private static readonly string InstanceId = Environment.MachineName;
+
     private readonly RequestDelegate _next;
     private readonly ILogFilter _filter;
     private readonly IProxyLogCapture _capture;
@@ -100,6 +102,7 @@ public sealed class YarpRequestCaptureMiddleware
         var tracked = defaults.PersistenceEnabled;
         if (tracked)
         {
+            var plan = _executionPlans.Current;
             await TryRecordRequestStartedAsync(
                 new ProxyLogRequestStart
                 {
@@ -112,6 +115,9 @@ public sealed class YarpRequestCaptureMiddleware
                         ?.Metadata.GetMetadata<RouteModel>()
                         ?.Config
                         ?.ClusterId,
+                    ConfigVersion = plan.SnapshotVersion,
+                    InstanceId = InstanceId,
+                    PluginChain = BuildPluginChain(plan, routeId),
                 }
             );
         }
@@ -281,6 +287,28 @@ public sealed class YarpRequestCaptureMiddleware
                 traceId
             );
         }
+    }
+
+    private static string? BuildPluginChain(GatewayPluginExecutionPlan plan, string? routeId)
+    {
+        if (string.IsNullOrEmpty(routeId))
+            return null;
+
+        var names = new List<string>(8);
+        void Add(bool present, string name)
+        {
+            if (present)
+                names.Add(name);
+        }
+        Add(plan.WafByRoute.ContainsKey(routeId), "waf");
+        Add(plan.RetryByRoute.ContainsKey(routeId), "retry");
+        Add(plan.RateLimitByRoute.ContainsKey(routeId), "rate-limit");
+        Add(plan.ProxyLogByRoute.ContainsKey(routeId), "proxy-log");
+        Add(plan.ResponseCacheByRoute.ContainsKey(routeId), "cache");
+        Add(plan.TrafficMetricsByRoute.ContainsKey(routeId), "metrics");
+        Add(plan.CompressionByRoute.ContainsKey(routeId), "compression");
+        Add(plan.FaultInjectionByRoute.ContainsKey(routeId), "fault-injection");
+        return names.Count == 0 ? null : string.Join(',', names);
     }
 
     private static string? TruncateText(string? text, int maxLength, out bool truncated)

@@ -58,6 +58,7 @@ public static partial class DashboardServiceCollectionExtensions
         services.AddSingleton<IDashboardRouteQueryService, DashboardRouteQueryService>();
         services.AddSingleton<IDashboardLogQueryService, DashboardLogQueryService>();
         services.AddSingleton<MonitoringService>();
+        services.AddSingleton<IncidentTimelineService>();
 
         return services;
     }

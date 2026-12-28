@@ -332,6 +332,9 @@
                         ? '<button type="button" class="mon-detail-logs" data-detail-logs data-log-error-type="downstream">' +
                           '<i class="bi bi-arrow-down-right-circle"></i>' + t('查看下游错误日志', 'Downstream error logs') + '</button>'
                         : '') +
+                    '<button type="button" class="mon-detail-logs" data-incident-correlation' +
+                        (item.clusterId ? ' data-incident-cluster="' + self.escape(item.clusterId) + '"' : '') + '>' +
+                        '<i class="bi bi-activity"></i>' + t('事故关联视图', 'Incident correlation') + '</button>' +
                     '<button type="button" class="mon-detail-logs" data-detail-archive>' +
                         '<i class="bi bi-archive"></i>' + t('归档此接口现场', 'Archive this endpoint') + '</button>' +
                 '</div>';

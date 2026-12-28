@@ -332,6 +332,11 @@
         resetLogSettings: () => DashboardApi.put('/api/logs/settings/reset', {}),
         getLogRestartRequired: () => DashboardApi.get('/api/logs/settings/restart-required'),
 
+        // One-screen incident view
+        getIncidentTrace: (traceId) => DashboardApi.get('/api/incidents/trace/' + encodeURIComponent(traceId)),
+        getIncidentContext: (routeId, params) => DashboardApi.get('/api/incidents/' + encodeURIComponent(routeId) + '/context', params),
+        getIncidentCorrelation: (params) => DashboardApi.get('/api/incidents/correlation', params),
+
         // Troubleshooting archives
         getArchives: (params) => DashboardApi.get('/api/archives', params),
         getArchive: (id) => DashboardApi.get('/api/archives/' + encodeURIComponent(id)),

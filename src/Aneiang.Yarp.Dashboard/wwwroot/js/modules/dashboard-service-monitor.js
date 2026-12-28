@@ -289,6 +289,9 @@
             var html = '<div class="mon-offline-detail">' +
                 '<div class="mon-offline-detail-title d-flex align-items-center gap-2">' +
                     '<span>' + title + '</span>' +
+                    '<button type="button" class="btn btn-sm btn-outline-secondary" data-incident-correlation data-incident-cluster="' + self.escape(service.clusterId || '') + '" data-incident-error="gateway">' +
+                        '<i class="bi bi-activity me-1"></i>' + t('事故关联视图', 'Incident correlation') +
+                    '</button>' +
                     '<button type="button" class="btn btn-sm btn-outline-secondary" data-archive-service data-service-index="' + index + '">' +
                         '<i class="bi bi-archive me-1"></i>' + t('归档该服务现场', 'Archive this service') +
                     '</button>' +
