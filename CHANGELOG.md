@@ -13,6 +13,10 @@ English | [简体中文](CHANGELOG.zh-CN.md)
 - Route-level `Timeout` / `TimeoutPolicy` support; timeouts now surface as 504 Gateway Timeout instead of 400
 - Dashboard: restored Monaco `vs/` layout to fix worker loading and cluster completion; removed canary UI
 - Under the hood: cloned config snapshot DTOs to prevent mutation of live config; added end-to-end smoke and timeout integration tests
+- One-screen incident view: request rows now capture config version, instance and plugin chain; deterministic local root-cause hints, route baseline and deep links from logs, alerts, archives and monitors
+- Configuration change plan: compile candidates before publishing with impact, 24h traffic share, findings and rollback plan; optimistic-lock apply and accurate rollback audit source
+- Auto-mitigation: local 15s detect -> act -> verify -> restore loop with drain/restore/timeout actions, >=50% capacity, step and cooldown guards, Dry-Run by default
+- Alert noise reduction: root-cause fingerprints, dependency suppression, 30s batch window, maintenance windows, 6-hour duty digest and notifications with incident deep links
 
 ## 2.3.0.42
 
