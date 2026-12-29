@@ -229,7 +229,10 @@ public sealed class ProxyLogStore : IProxyLogStore
     public long GetEstimatedMemoryBytes()
     {
         var bufferedEntries = Math.Min(Volatile.Read(ref _head), _bufferLength);
-        var channelBacklog = _persistenceChannel.Reader.Count + _priorityChannel.Reader.Count;
-        return (bufferedEntries + channelBacklog) * 1024L;
+        return (bufferedEntries + GetPendingChannelCount()) * 1024L;
     }
+
+    /// <inheritdoc />
+    public long GetPendingChannelCount() =>
+        _persistenceChannel.Reader.Count + _priorityChannel.Reader.Count;
 }

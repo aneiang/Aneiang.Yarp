@@ -294,7 +294,26 @@ public sealed class ConfigurationValidator : IConfigurationValidator
 
             if (activeHealth.Timeout is { } probeTimeout && probeTimeout <= TimeSpan.Zero)
                 issues.Add(Error("HealthCheck.Active.Timeout", "探测超时必须大于 0"));
+
+            if (
+                activeHealth.Interval is { } probeInterval
+                && activeHealth.Timeout is { } timeout
+                && timeout >= probeInterval
+            )
+                issues.Add(
+                    Warning(
+                        "HealthCheck.Active.Timeout",
+                        "探测超时不小于探测间隔",
+                        "探测任务可能堆积，建议 Timeout 小于 Interval"
+                    )
+                );
         }
+
+        if (
+            cluster.HttpClient?.MaxConnectionsPerServer is { } maxConnections
+            && maxConnections <= 0
+        )
+            issues.Add(Error("HttpClient.MaxConnectionsPerServer", "每服务器最大连接数必须大于 0"));
 
         if (cluster.HttpClient?.DangerousAcceptAnyServerCertificate == true)
         {

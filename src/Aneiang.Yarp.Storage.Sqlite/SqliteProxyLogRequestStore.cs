@@ -122,7 +122,10 @@ internal sealed class SqliteProxyLogRequestStore
                 RequestMetaId = CASE WHEN @isreq = 1 THEN @mid ELSE RequestMetaId END,
                 ResponseMetaId = CASE WHEN @isreq = 0 THEN @mid ELSE ResponseMetaId END,
                 SearchText = @search,
-                StartedAt = COALESCE(NULLIF(StartedAt, ''), @st)
+                StartedAt = COALESCE(NULLIF(StartedAt, ''), NULLIF(@start, ''), @st),
+                ConfigVersion = COALESCE(@cv, ConfigVersion),
+                InstanceId = COALESCE(@iid, InstanceId),
+                PluginChain = COALESCE(@chain, PluginChain)
             WHERE TraceId = @tid
             """;
 
@@ -132,9 +135,10 @@ internal sealed class SqliteProxyLogRequestStore
             INSERT OR IGNORE INTO proxy_logs_requests
                 (StartedAt, TraceId, Method, Path, RouteId, ClusterId,
                  StatusCode, ElapsedMs, GatewayError, Destination,
-                 RequestMetaId, ResponseMetaId, SearchText)
-            VALUES (@st, @tid, @m, @p, @r, @c, @sc, @el, @ge, @dest,
-                    @reqmid, @respmid, @search)
+                 RequestMetaId, ResponseMetaId, SearchText,
+                 ConfigVersion, InstanceId, PluginChain)
+            VALUES (COALESCE(NULLIF(@start, ''), @st), @tid, @m, @p, @r, @c, @sc, @el, @ge, @dest,
+                    @reqmid, @respmid, @search, @cv, @iid, @chain)
             """;
 
         for (var i = 0; i < count; i++)
@@ -181,6 +185,10 @@ internal sealed class SqliteProxyLogRequestStore
             );
             updateCmd.Parameters.AddWithValue("@search", search);
             updateCmd.Parameters.AddWithValue("@st", meta.Timestamp ?? "");
+            updateCmd.Parameters.AddWithValue("@start", (object?)meta.StartedAt ?? DBNull.Value);
+            updateCmd.Parameters.AddWithValue("@cv", (object?)meta.ConfigVersion ?? DBNull.Value);
+            updateCmd.Parameters.AddWithValue("@iid", (object?)meta.InstanceId ?? DBNull.Value);
+            updateCmd.Parameters.AddWithValue("@chain", (object?)meta.PluginChain ?? DBNull.Value);
             updateCmd.Parameters.AddWithValue("@tid", meta.TraceId);
             var affected = await updateCmd.ExecuteNonQueryAsync(ct);
             if (affected > 0)
@@ -206,6 +214,10 @@ internal sealed class SqliteProxyLogRequestStore
                 isRequestMeta ? DBNull.Value : metaIds[i]
             );
             insertCmd.Parameters.AddWithValue("@search", search);
+            insertCmd.Parameters.AddWithValue("@start", (object?)meta.StartedAt ?? DBNull.Value);
+            insertCmd.Parameters.AddWithValue("@cv", (object?)meta.ConfigVersion ?? DBNull.Value);
+            insertCmd.Parameters.AddWithValue("@iid", (object?)meta.InstanceId ?? DBNull.Value);
+            insertCmd.Parameters.AddWithValue("@chain", (object?)meta.PluginChain ?? DBNull.Value);
             await insertCmd.ExecuteNonQueryAsync(ct);
         }
     }

@@ -55,4 +55,16 @@ public class ProxyLogMetaEntity
 
     /// <summary>Downstream destination for the forwarded request.</summary>
     public string? Destination { get; set; }
+
+    /// <summary>Config snapshot version when the request started.</summary>
+    public long? ConfigVersion { get; set; }
+
+    /// <summary>Gateway instance identifier when the request started.</summary>
+    public string? InstanceId { get; set; }
+
+    /// <summary>Comma-separated active plugin chain when the request started.</summary>
+    public string? PluginChain { get; set; }
+
+    /// <summary>ISO-8601 request start timestamp for the summary row.</summary>
+    public string? StartedAt { get; set; }
 }

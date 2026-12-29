@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Aneiang.Yarp.Dashboard.Extensions;
 using Aneiang.Yarp.Extensions;
+using Aneiang.Yarp.Plugin.ProxyLog.Services;
 using Aneiang.Yarp.Storage.Sqlite;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -37,6 +38,9 @@ public sealed class GatewaySmokeFixture : IAsyncLifetime
     public string BackendAddress { get; private set; } = string.Empty;
     public string GatewayAddress { get; private set; } = string.Empty;
     public string DatabasePath { get; private set; } = string.Empty;
+    public IServiceProvider Services =>
+        _gateway?.Services
+        ?? throw new InvalidOperationException("Smoke fixture was not initialized.");
 
     public HttpClient Client =>
         _client ?? throw new InvalidOperationException("Smoke fixture was not initialized.");
@@ -362,7 +366,8 @@ public sealed class GatewayEndToEndSmokeTests(GatewaySmokeFixture fixture)
         await using var cmd = conn.CreateCommand();
         cmd.CommandText = """
             SELECT StatusCode, ElapsedMs, GatewayError, Destination,
-                   RequestMetaId, ResponseMetaId, SearchText
+                   RequestMetaId, ResponseMetaId, SearchText,
+                   StartedAt, ConfigVersion, InstanceId, PluginChain
             FROM proxy_logs_requests WHERE TraceId = @trace
             """;
         cmd.Parameters.AddWithValue("@trace", traceId!);
@@ -379,7 +384,20 @@ public sealed class GatewayEndToEndSmokeTests(GatewaySmokeFixture fixture)
         // RequestMetaId is populated when backfilling legacy paired meta entries.
         Assert.False(reader.IsDBNull(5), "ResponseMetaId must be linked.");
         Assert.Contains("smoke-ok", reader.GetString(6));
+        // Incident-correlation fields are persisted with the completed batch — no synchronous
+        // in-flight SQLite insert on the proxy hot path.
+        Assert.False(reader.IsDBNull(7), "StartedAt must be recorded.");
+        Assert.False(reader.IsDBNull(8), "ConfigVersion must be recorded.");
+        Assert.False(reader.IsDBNull(9), "InstanceId must be recorded.");
         Assert.False(await reader.ReadAsync(), "Started and completed events must share one row.");
+
+        // Stage timings travel with the in-memory LogEntry so a slow call can be attributed
+        // to gateway-side capture vs downstream forwarding.
+        var store = fixture.Services.GetRequiredService<IProxyLogStore>();
+        var entry = store.GetRecent(200).Entries.First(e => e.TraceId == traceId);
+        Assert.NotNull(entry.CaptureMs);
+        Assert.NotNull(entry.ProxyMs);
+        Assert.True(entry.ProxyMs >= 0);
     }
 
     [Fact]

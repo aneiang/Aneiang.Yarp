@@ -312,7 +312,9 @@ public sealed class AsyncLogPersistenceService : IProxyLogPersistenceService, IP
         {
             try
             {
-                await _writer.WriteBatchAsync(batch, ct);
+                // Bound each flush so a contended SQLite write lock can never wedge the
+                // consumer loop: timeouts fall through to the existing retry / drop path.
+                await _writer.WriteBatchAsync(batch, ct).WaitAsync(TimeSpan.FromSeconds(15), ct);
                 Interlocked.Add(ref _writtenCount, batch.Count);
                 return;
             }

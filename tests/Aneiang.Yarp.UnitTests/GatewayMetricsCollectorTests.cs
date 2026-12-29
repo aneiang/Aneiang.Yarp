@@ -1,5 +1,6 @@
 using System.Text;
 using Aneiang.Yarp.Dashboard.Infrastructure.Observability;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Aneiang.Yarp.UnitTests;
 
@@ -375,5 +376,35 @@ public class GatewayMetricsCollectorTests
         var text = RenderDestinations(collector);
 
         Assert.Contains("gateway_metrics_dropped_destination_series 5", text);
+    }
+
+    [Fact]
+    public void RecentWindow_CountsRequestsAnd5xxWithoutLocking()
+    {
+        var collector = new GatewayMetricsCollector();
+        collector.OnRequestEnd("r1", "c1", 200, 0.01);
+        collector.OnRequestEnd("r1", "c1", 503, 0.01);
+        collector.OnRequestEnd("r1", "c1", 500, 0.01);
+
+        var (requests, failures) = collector.GetRecentWindow(10);
+
+        Assert.Equal(3, requests);
+        Assert.Equal(2, failures);
+    }
+
+    [Fact]
+    public void RecentRenderer_Exposes10sAnd60sSeries()
+    {
+        var collector = new GatewayMetricsCollector();
+        collector.OnRequestEnd("r1", "c1", 502, 0.01);
+
+        var renderer = new GatewayMetricsRenderer(
+            collector,
+            new ServiceCollection().BuildServiceProvider()
+        );
+        var text = renderer.Render();
+
+        Assert.Contains("gateway_recent_5xx_total{window=\"10s\"} 1", text);
+        Assert.Contains("gateway_recent_requests_total{window=\"60s\"} 1", text);
     }
 }

@@ -100,6 +100,48 @@ public sealed class GatewayMetricsCollector
     private double _firstSuccessSeconds = -1; // -1 = no successful proxied request yet
     private readonly long[] _statusClasses = new long[6]; // 1xx..5xx, index 5 = unmapped
 
+    /// <summary>Length of the lock-free recent-activity window, in one-second slots.</summary>
+    public const int RecentWindowSeconds = 60;
+
+    private sealed class SecondBucket
+    {
+        public long Second;
+        public long Requests;
+        public long Failures5xx;
+    }
+
+    private readonly SecondBucket[] _recentSeconds = CreateRecentBuckets();
+
+    private static SecondBucket[] CreateRecentBuckets()
+    {
+        var buckets = new SecondBucket[RecentWindowSeconds];
+        for (var i = 0; i < buckets.Length; i++)
+            buckets[i] = new SecondBucket();
+        return buckets;
+    }
+
+    /// <summary>
+    /// Counts proxied requests and 5xx responses over the trailing <paramref name="seconds"/>
+    /// (1..60), using the in-memory second buckets. No SQLite query or lock is involved.
+    /// </summary>
+    public (long Requests, long Failures5xx) GetRecentWindow(int seconds)
+    {
+        var window = Math.Clamp(seconds, 1, RecentWindowSeconds);
+        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var oldest = now - window + 1;
+        long requests = 0;
+        long failures = 0;
+        for (var i = 0; i < _recentSeconds.Length; i++)
+        {
+            var bucket = Volatile.Read(ref _recentSeconds[i]);
+            if (bucket.Second < oldest || bucket.Second > now)
+                continue;
+            requests += Interlocked.Read(ref bucket.Requests);
+            failures += Interlocked.Read(ref bucket.Failures5xx);
+        }
+        return (requests, failures);
+    }
+
     /// <summary>Called when a proxied request starts.</summary>
     public void OnRequestStart() => Interlocked.Increment(ref _inFlight);
 
@@ -124,6 +166,20 @@ public sealed class GatewayMetricsCollector
             _ => 5,
         };
         Interlocked.Increment(ref _statusClasses[classIndex]);
+
+        // Lock-free one-second bucket for second-level 5xx detection and self-health metrics.
+        var nowSecond = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var slot = (int)(nowSecond % RecentWindowSeconds);
+        var bucket = Volatile.Read(ref _recentSeconds[slot]);
+        if (bucket.Second != nowSecond)
+        {
+            var fresh = new SecondBucket { Second = nowSecond };
+            var previous = Interlocked.CompareExchange(ref _recentSeconds[slot], fresh, bucket);
+            bucket = ReferenceEquals(previous, bucket) ? fresh : previous;
+        }
+        Interlocked.Increment(ref bucket.Requests);
+        if (classIndex == 4)
+            Interlocked.Increment(ref bucket.Failures5xx);
 
         var key = BuildKey(routeId, clusterId);
         if (!_series.TryGetValue(key, out var series))

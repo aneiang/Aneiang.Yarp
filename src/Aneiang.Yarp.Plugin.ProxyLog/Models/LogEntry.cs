@@ -100,6 +100,24 @@ public class LogEntry
 
     /// <summary>Resolved downstream destination (address + path) for the request.</summary>
     public string? Destination { get; set; }
+
+    /// <summary>Config snapshot version at request start (for incident correlation).</summary>
+    public long? ConfigVersion { get; init; }
+
+    /// <summary>Gateway instance identifier at request start.</summary>
+    public string? InstanceId { get; init; }
+
+    /// <summary>Comma-separated plugin chain active at request start.</summary>
+    public string? PluginChain { get; init; }
+
+    /// <summary>ISO-8601 request start timestamp (independent of completion Timestamp).</summary>
+    public string? StartedAt { get; init; }
+
+    /// <summary>Gateway-side time spent capturing/validating before forwarding, in ms.</summary>
+    public double? CaptureMs { get; init; }
+
+    /// <summary>Time spent inside the YARP forwarder pipeline, in ms.</summary>
+    public double? ProxyMs { get; init; }
 }
 
 /// <summary>

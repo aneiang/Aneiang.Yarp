@@ -65,12 +65,15 @@ public sealed class ProxyLogCapture : IProxyLogCapture
         bool downstreamTruncated
     )
     {
-        var traceId =
-            context.Items.TryGetValue(ProxyLogSampleKeys.TraceId, out var storedTraceId)
-            && storedTraceId is string stored
-            && !string.IsNullOrEmpty(stored)
-                ? stored
-                : Activity.Current?.TraceId.ToString() ?? Guid.NewGuid().ToString("N");
+        var requestContext = context.Items.TryGetValue(
+            ProxyLogSampleKeys.RequestContext,
+            out var storedContext
+        )
+            ? storedContext as ProxyLogRequestContext
+            : null;
+        var traceId = requestContext?.TraceId
+            ?? Activity.Current?.TraceId.ToString()
+            ?? Guid.NewGuid().ToString("N");
 
         // Gateway-side failure classification: a forwarder error means the gateway could not
         // complete the call to a destination, as opposed to a response from downstream.
@@ -94,6 +97,19 @@ public sealed class ProxyLogCapture : IProxyLogCapture
         var downstreamUrl = ProxyLogBodyReader.GetDownstreamUrl(context)
             ?? BuildDownstreamUrl(proxyFeature, context.Request);
         var downstreamMethod = ProxyLogBodyReader.GetDownstreamMethod(context);
+
+        double? captureMs = null;
+        double? proxyMs = null;
+        if (requestContext is { CaptureEndTimestamp: > 0 } ctx)
+        {
+            captureMs = Stopwatch
+                .GetElapsedTime(ctx.StartTimestamp, ctx.CaptureEndTimestamp)
+                .TotalMilliseconds;
+            if (ctx.ProxyEndTimestamp > 0)
+                proxyMs = Stopwatch
+                    .GetElapsedTime(ctx.CaptureEndTimestamp, ctx.ProxyEndTimestamp)
+                    .TotalMilliseconds;
+        }
 
         _store.Add(
             new LogEntry
@@ -121,6 +137,12 @@ public sealed class ProxyLogCapture : IProxyLogCapture
                 ResponseBody = responseBodyText,
                 ResponseBodyTruncated = responseTruncated,
                 GatewayError = gatewayError,
+                ConfigVersion = requestContext?.ConfigVersion,
+                InstanceId = requestContext?.InstanceId,
+                PluginChain = requestContext?.PluginChain,
+                StartedAt = requestContext?.StartedAt.ToString("O"),
+                CaptureMs = captureMs,
+                ProxyMs = proxyMs,
             }
         );
     }

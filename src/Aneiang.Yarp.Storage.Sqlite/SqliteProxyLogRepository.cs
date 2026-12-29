@@ -183,12 +183,15 @@ public sealed class SqliteProxyLogRepository : IProxyLogRepository
         while (true)
         {
             await using var cmd = conn.CreateCommand();
-            cmd.CommandTimeout = 30;
+            cmd.CommandTimeout = 10;
             cmd.CommandText = sql;
             cmd.Parameters.AddWithValue("@days", $"-{retentionDays}");
             var deleted = await cmd.ExecuteNonQueryAsync(ct);
             if (deleted < 1000)
                 break;
+
+            // Yield the SQLite write lock between chunks so concurrent log batches can commit.
+            await Task.Delay(50, ct);
         }
     }
 
@@ -197,7 +200,9 @@ public sealed class SqliteProxyLogRepository : IProxyLogRepository
         await using var conn = _connections.CreateConnection();
         await conn.OpenAsync(ct);
         await using var cmd = conn.CreateCommand();
-        cmd.CommandText = "PRAGMA wal_checkpoint(TRUNCATE)";
+        // PASSIVE never waits for active readers or writers: a busy checkpoint is skipped and
+        // retried on the next retention cycle instead of stalling the proxy's SQLite writes.
+        cmd.CommandText = "PRAGMA wal_checkpoint(PASSIVE)";
         await cmd.ExecuteNonQueryAsync(ct);
     }
 

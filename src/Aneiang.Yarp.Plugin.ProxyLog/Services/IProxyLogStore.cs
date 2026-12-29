@@ -38,4 +38,10 @@ public interface IProxyLogStore
     /// Returns an approximate memory footprint in bytes for the buffered log entries.
     /// </summary>
     long GetEstimatedMemoryBytes();
+
+    /// <summary>
+    /// Number of log entries queued in the persistence channels waiting to be written to SQLite.
+    /// A rising backlog means the background writer cannot keep up with the proxy rate.
+    /// </summary>
+    long GetPendingChannelCount() => 0;
 }

@@ -39,8 +39,38 @@ public sealed class GatewayMetricsRenderer
         WriteCircuitGauges(sb);
         WriteConnectionPoolGauges(sb);
         WriteLogPipelineGauges(sb);
+        WriteRecentWindowMetrics(sb);
 
         return sb.ToString();
+    }
+
+    /// <summary>
+    /// Second-level health signals straight from the in-memory collector: useful to tell an
+    /// active outage from stale historical counters without querying SQLite.
+    /// </summary>
+    private void WriteRecentWindowMetrics(StringBuilder sb)
+    {
+        sb.AppendLine(
+            "# HELP gateway_recent_requests_total Proxied requests in the trailing window."
+        );
+        sb.AppendLine("# TYPE gateway_recent_requests_total gauge");
+        sb.AppendLine("# HELP gateway_recent_5xx_total 5xx responses in the trailing window.");
+        sb.AppendLine("# TYPE gateway_recent_5xx_total gauge");
+        foreach (var window in new[] { 10, 60 })
+        {
+            var (requests, failures) = _collector.GetRecentWindow(window);
+            var label = $"window=\"{window}s\"";
+            sb.Append("gateway_recent_requests_total{")
+                .Append(label)
+                .Append("} ")
+                .Append(requests)
+                .AppendLine();
+            sb.Append("gateway_recent_5xx_total{")
+                .Append(label)
+                .Append("} ")
+                .Append(failures)
+                .AppendLine();
+        }
     }
 
     private void WriteLogPipelineGauges(StringBuilder sb)
@@ -78,6 +108,14 @@ public sealed class GatewayMetricsRenderer
         );
         sb.AppendLine("# TYPE gateway_log_buffer_bytes gauge");
         sb.Append("gateway_log_buffer_bytes ").Append(store.GetEstimatedMemoryBytes()).AppendLine();
+
+        sb.AppendLine(
+            "# HELP gateway_log_channel_backlog Entries queued for async SQLite persistence."
+        );
+        sb.AppendLine("# TYPE gateway_log_channel_backlog gauge");
+        sb.Append("gateway_log_channel_backlog ")
+            .Append(store.GetPendingChannelCount())
+            .AppendLine();
     }
 
     private void WriteConnectionPoolGauges(StringBuilder sb)

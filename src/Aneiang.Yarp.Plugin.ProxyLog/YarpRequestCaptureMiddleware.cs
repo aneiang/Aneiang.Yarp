@@ -1,13 +1,12 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using Aneiang.Yarp.Infrastructure.Performance;
 using Aneiang.Yarp.Plugin.ProxyLog.Models;
 using Aneiang.Yarp.Plugin.ProxyLog.Services;
 using Aneiang.Yarp.Plugins;
 using Aneiang.Yarp.Services;
-using Aneiang.Yarp.Storage;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using Microsoft.IO;
 using Yarp.ReverseProxy.Model;
 
@@ -33,8 +32,13 @@ public sealed class YarpRequestCaptureMiddleware
     private readonly LockFreeStatistics _statistics;
     private readonly ProxyLogRuntimeSettings _runtimeSettings;
     private readonly GatewayPluginExecutionPlanProvider _executionPlans;
-    private readonly IProxyLogRepository _repository;
-    private readonly ILogger<YarpRequestCaptureMiddleware> _logger;
+
+    // Per-route plugin chain strings are immutable for a given config snapshot version.
+    // Caching them avoids allocating a List<string> and joining names on every proxied request.
+    private readonly ConcurrentDictionary<string, string?> _pluginChains = new(
+        StringComparer.Ordinal
+    );
+    private long _pluginChainSnapshotVersion = -1;
 
     public YarpRequestCaptureMiddleware(
         RequestDelegate next,
@@ -44,9 +48,7 @@ public sealed class YarpRequestCaptureMiddleware
         RecyclableMemoryStreamManager memoryStreamManager,
         LockFreeStatistics statistics,
         ProxyLogRuntimeSettings runtimeSettings,
-        GatewayPluginExecutionPlanProvider executionPlans,
-        IProxyLogRepository repository,
-        ILogger<YarpRequestCaptureMiddleware> logger
+        GatewayPluginExecutionPlanProvider executionPlans
     )
     {
         _next = next;
@@ -57,8 +59,6 @@ public sealed class YarpRequestCaptureMiddleware
         _statistics = statistics;
         _runtimeSettings = runtimeSettings;
         _executionPlans = executionPlans;
-        _repository = repository;
-        _logger = logger;
     }
 
     /// <summary>
@@ -68,7 +68,8 @@ public sealed class YarpRequestCaptureMiddleware
     public async Task InvokeAsync(HttpContext context)
     {
         // RouteModel endpoint metadata is populated by endpoint routing before the YARP proxy pipeline runs.
-        var routeId = context.GetEndpoint()?.Metadata.GetMetadata<RouteModel>()?.Config.RouteId;
+        var routeModel = context.GetEndpoint()?.Metadata.GetMetadata<RouteModel>();
+        var routeId = routeModel?.Config.RouteId;
         var defaults = _runtimeSettings.Current;
         if (
             !RouteProxyLogSettingsResolver.TryResolve(
@@ -95,32 +96,20 @@ public sealed class YarpRequestCaptureMiddleware
         var startTimestamp = Stopwatch.GetTimestamp();
         var upstreamPath = context.Request.Path + context.Request.QueryString.Value;
 
-        // Decide the trace id once so the in-flight summary row and the completed log
-        // entry (written after YARP has run) refer to the same request.
+        // Decide the trace id once and carry incident-correlation fields in HttpContext.Items.
+        // No SQLite write happens on the proxy hot path: the completed log entry carries these
+        // fields and the async persistence batch writes the summary row in one transaction.
         var traceId = Activity.Current?.TraceId.ToString() ?? Guid.NewGuid().ToString("N");
-        context.Items[ProxyLogSampleKeys.TraceId] = traceId;
-        var tracked = defaults.PersistenceEnabled;
-        if (tracked)
-        {
-            var plan = _executionPlans.Current;
-            await TryRecordRequestStartedAsync(
-                new ProxyLogRequestStart
-                {
-                    StartedAt = timestamp,
-                    TraceId = traceId,
-                    Method = context.Request.Method,
-                    Path = upstreamPath,
-                    RouteId = routeId,
-                    ClusterId = context
-                        .GetEndpoint()
-                        ?.Metadata.GetMetadata<RouteModel>()
-                        ?.Config?.ClusterId,
-                    ConfigVersion = plan.SnapshotVersion,
-                    InstanceId = InstanceId,
-                    PluginChain = BuildPluginChain(plan, routeId),
-                }
-            );
-        }
+        var plan = _executionPlans.Current;
+        var requestContext = new ProxyLogRequestContext(
+            traceId,
+            timestamp,
+            plan.SnapshotVersion,
+            InstanceId,
+            GetPluginChain(plan, routeId),
+            startTimestamp
+        );
+        context.Items[ProxyLogSampleKeys.RequestContext] = requestContext;
 
         var captureRequestBody =
             sampled
@@ -133,15 +122,21 @@ public sealed class YarpRequestCaptureMiddleware
             )
             : string.Empty;
 
-        var sanitizedRequestBody = _sanitizer.SanitizeBody(
-            requestBody,
-            context.Request.ContentType
-        );
-        var requestText = TruncateText(
-            sanitizedRequestBody,
-            settings.MaxBodyLength,
-            out var requestTruncated
-        );
+        string? requestText = null;
+        var requestTruncated = false;
+        if (sampled)
+        {
+            // Unsampled requests skip sanitization and truncation completely.
+            var sanitizedRequestBody = _sanitizer.SanitizeBody(
+                requestBody,
+                context.Request.ContentType
+            );
+            requestText = TruncateText(
+                sanitizedRequestBody,
+                settings.MaxBodyLength,
+                out requestTruncated
+            );
+        }
 
         // ── Phase 2: Set up response body capture ──
         TeeResponseCaptureStream? responseBodyStream = null;
@@ -159,10 +154,12 @@ public sealed class YarpRequestCaptureMiddleware
             );
         }
 
+        requestContext.CaptureEndTimestamp = Stopwatch.GetTimestamp();
         try
         {
             // ── Phase 3: Process request through YARP pipeline ──
             await _next(context);
+            requestContext.ProxyEndTimestamp = Stopwatch.GetTimestamp();
             var elapsed = Stopwatch.GetElapsedTime(startTimestamp);
 
             // ── Phase 4: ShouldLog check ──
@@ -181,13 +178,7 @@ public sealed class YarpRequestCaptureMiddleware
 
             var elapsedMs = elapsed.TotalMilliseconds;
             if (!_filter.ShouldLog(context, routeId, elapsedMs))
-            {
-                // Sampling decided not to keep this request: drop the in-flight summary row
-                // so it cannot linger forever as "request in progress".
-                if (tracked)
-                    await TryDiscardRequestStartedAsync(traceId);
                 return;
-            }
 
             // ── Phase 5: Process response data ──
             var responseBodyText =
@@ -255,45 +246,22 @@ public sealed class YarpRequestCaptureMiddleware
         }
     }
 
-    private async Task TryRecordRequestStartedAsync(ProxyLogRequestStart start)
-    {
-        try
-        {
-            await _repository.RecordRequestStartedAsync(start, CancellationToken.None);
-        }
-        catch (Exception ex)
-        {
-            // Logging must never break proxying; the completion write still inserts the
-            // summary row when no in-flight row exists.
-            _logger.LogDebug(
-                ex,
-                "Failed to record in-flight request row for trace {TraceId}",
-                start.TraceId
-            );
-        }
-    }
-
-    private async Task TryDiscardRequestStartedAsync(string traceId)
-    {
-        try
-        {
-            await _repository.DiscardRequestStartedAsync(traceId, CancellationToken.None);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogDebug(
-                ex,
-                "Failed to discard in-flight request row for trace {TraceId}",
-                traceId
-            );
-        }
-    }
-
-    private static string? BuildPluginChain(GatewayPluginExecutionPlan plan, string? routeId)
+    private string? GetPluginChain(GatewayPluginExecutionPlan plan, string? routeId)
     {
         if (string.IsNullOrEmpty(routeId))
             return null;
 
+        if (Volatile.Read(ref _pluginChainSnapshotVersion) != plan.SnapshotVersion)
+        {
+            _pluginChains.Clear();
+            Volatile.Write(ref _pluginChainSnapshotVersion, plan.SnapshotVersion);
+        }
+
+        return _pluginChains.GetOrAdd(routeId, static (id, p) => BuildPluginChain(p, id), plan);
+    }
+
+    private static string? BuildPluginChain(GatewayPluginExecutionPlan plan, string routeId)
+    {
         var names = new List<string>(8);
         void Add(bool present, string name)
         {
