@@ -1,5 +1,9 @@
+using System.Collections.Immutable;
+using Aneiang.Yarp.Dashboard.Modules.Alerting.Models;
 using Aneiang.Yarp.Dashboard.Modules.Monitoring.Models;
 using Aneiang.Yarp.Dashboard.Modules.Monitoring.Services;
+using Aneiang.Yarp.Models;
+using Aneiang.Yarp.Services;
 using Aneiang.Yarp.Storage;
 using Aneiang.Yarp.Storage.Entities;
 using Aneiang.Yarp.Storage.Sqlite;
@@ -126,6 +130,81 @@ public class AutoMitigationTests
             },
         };
         Assert.False(AutoMitigationEvaluator.CanDrain(drained, "b", 50));
+    }
+
+    [Fact]
+    public void CanDrain_EnforcesMaxStepPercent()
+    {
+        var four = new ClusterConfig
+        {
+            ClusterId = "c1",
+            Destinations = new Dictionary<string, DestinationConfig>
+            {
+                ["a"] = new()
+                {
+                    Address = "http://a",
+                    Metadata = new Dictionary<string, string> { ["weight"] = "0" },
+                },
+                ["b"] = new() { Address = "http://b" },
+                ["c"] = new() { Address = "http://c" },
+                ["d"] = new() { Address = "http://d" },
+            },
+        };
+        // 4 nodes, 25% -> maxStep=1; one node already drained -> refuse another.
+        Assert.False(AutoMitigationEvaluator.CanDrain(four, "b", 25));
+        // 50% -> maxStep=2; capacity stays >= 50% -> allowed.
+        Assert.True(AutoMitigationEvaluator.CanDrain(four, "b", 50));
+    }
+
+    [Fact]
+    public async Task MeasureAsync_PaginatesAndFlagsTruncation()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var logs = new FakeRequestLogRepository();
+        var service = new AutoMitigationService(new FakeMitigationRepo(), logs);
+        var policy = Policy();
+
+        logs.Rows = Rows(now, failing: true);
+        var single = await service.MeasureAsync(policy, now);
+        Assert.Equal(30, single.Samples);
+        Assert.False(single.Truncated);
+        Assert.True(AutoMitigationEvaluator.IsBreaching(policy, single));
+
+        // More than one 200-row page must be read in full rather than silently truncated.
+        logs.Rows = Enumerable
+            .Range(0, 250)
+            .Select(i => new ProxyLogRequestEntity
+            {
+                TraceId = "t" + i,
+                StartedAt = now.ToString("O"),
+                RouteId = "r1",
+                StatusCode = 502,
+                GatewayError = "connection refused",
+                Destination = "http://a/api",
+            })
+            .ToList();
+        var paged = await service.MeasureAsync(policy, now);
+        Assert.Equal(250, paged.Samples);
+        Assert.False(paged.Truncated);
+        Assert.True(AutoMitigationEvaluator.IsBreaching(policy, paged));
+
+        // Beyond 5000 rows in the window: flag truncation and refuse to act on the sample.
+        logs.Rows = Enumerable
+            .Range(0, 5001)
+            .Select(i => new ProxyLogRequestEntity
+            {
+                TraceId = "t" + i,
+                StartedAt = now.ToString("O"),
+                RouteId = "r1",
+                StatusCode = 502,
+                GatewayError = "connection refused",
+                Destination = "http://a/api",
+            })
+            .ToList();
+        var truncated = await service.MeasureAsync(policy, now);
+        Assert.Equal(5000, truncated.Samples);
+        Assert.True(truncated.Truncated);
+        Assert.False(AutoMitigationEvaluator.IsBreaching(policy, truncated));
     }
 
     [Fact]
@@ -272,5 +351,138 @@ public class AutoMitigationTests
             if (System.IO.File.Exists(path))
                 System.IO.File.Delete(path);
         }
+    }
+
+    [Fact]
+    public async Task VerificationFailure_StillAutoRestoresAfterHealth()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var config = new FakeDynamicConfig { AllowReplaceAll = true };
+        config.Routes.Add(Route());
+        config.Clusters.Add(Cluster(("a", "http://a"), ("b", "http://b"), ("c", "http://c")));
+        var plans = new GatewayPluginExecutionPlanProvider(
+            new FakeSnapshotPublisher(),
+            NullLogger<GatewayPluginExecutionPlanProvider>.Instance
+        );
+        var repo = new FakeMitigationRepo();
+        var logs = new FakeRequestLogRepository { Rows = Rows(now, failing: true) };
+        var service = new AutoMitigationService(repo, logs);
+        await service.SavePolicyAsync(Policy(dryRun: false));
+        var executor = new MitigationExecutor(
+            config,
+            plans,
+            repo,
+            NullLogger<MitigationExecutor>.Instance
+        );
+        var supervisor = new AutoMitigationSupervisor(
+            service,
+            executor,
+            config,
+            Options.Create(new MetricAlertOptions()),
+            NullLogger<AutoMitigationSupervisor>.Instance
+        );
+
+        // Breach sustained long enough -> drain a destination (real, non-dry-run).
+        await supervisor.EvaluateOnceAsync(now);
+        var drainedAt = now.AddSeconds(70);
+        await supervisor.EvaluateOnceAsync(drainedAt);
+        Assert.Contains(repo.Actions, a =>
+            a.Mode == "execute" && a.Action == "DrainDestination" && a.Success
+        );
+
+        // Verification still sees the breach -> escalate, but the drain must stay tracked.
+        await supervisor.EvaluateOnceAsync(drainedAt.AddSeconds(70));
+        Assert.Contains(repo.Actions, a => a.Mode == "escalate");
+
+        logs.Rows = Rows(now, failing: false);
+        await supervisor.EvaluateOnceAsync(drainedAt.AddSeconds(80));
+        Assert.DoesNotContain(repo.Actions, a => a.Action == "RestoreDestination" && a.Success);
+
+        // Metric stayed healthy for 10 minutes -> automatic restoration.
+        await supervisor.EvaluateOnceAsync(drainedAt.AddSeconds(610));
+        Assert.Contains(repo.Actions, a =>
+            a.Mode == "execute" && a.Action == "RestoreDestination" && a.Success
+        );
+    }
+
+    private static List<ProxyLogRequestEntity> Rows(DateTimeOffset now, bool failing) =>
+        Enumerable
+            .Range(0, 30)
+            .Select(i => new ProxyLogRequestEntity
+            {
+                TraceId = "t" + i,
+                StartedAt = now.ToString("O"),
+                RouteId = "r1",
+                ClusterId = "c1",
+                StatusCode = failing ? 502 : 200,
+                GatewayError = failing ? "connection refused" : null,
+                Destination = "http://a/api",
+                ElapsedMs = failing ? 120 : 10,
+            })
+            .ToList();
+
+    private sealed class FakeMitigationRepo : IAutoMitigationRepository
+    {
+        public List<AutoMitigationPolicyEntity> Policies { get; } = new();
+        public List<AutoMitigationActionEntity> Actions { get; } = new();
+
+        public Task<List<AutoMitigationPolicyEntity>> ListPoliciesAsync(
+            CancellationToken ct = default
+        ) => Task.FromResult(Policies.ToList());
+
+        public Task<AutoMitigationPolicyEntity?> GetPolicyAsync(
+            string id,
+            CancellationToken ct = default
+        ) => Task.FromResult(Policies.FirstOrDefault(p => p.Id == id));
+
+        public Task SavePolicyAsync(
+            AutoMitigationPolicyEntity policy,
+            CancellationToken ct = default
+        )
+        {
+            Policies.RemoveAll(p => p.Id == policy.Id);
+            Policies.Add(policy);
+            return Task.CompletedTask;
+        }
+
+        public Task<bool> DeletePolicyAsync(string id, CancellationToken ct = default) =>
+            Task.FromResult(Policies.RemoveAll(p => p.Id == id) > 0);
+
+        public Task<long> AppendActionAsync(
+            AutoMitigationActionEntity action,
+            CancellationToken ct = default
+        )
+        {
+            Actions.Add(action);
+            return Task.FromResult((long)Actions.Count);
+        }
+
+        public Task<List<AutoMitigationActionEntity>> ListActionsAsync(
+            string? policyId = null,
+            int limit = 100,
+            CancellationToken ct = default
+        ) =>
+            Task.FromResult(
+                Actions.Where(a => policyId is null || a.PolicyId == policyId).Take(limit).ToList()
+            );
+    }
+
+    private sealed class FakeSnapshotPublisher : IGatewaySnapshotPublisher
+    {
+        public long Version = 1;
+
+        public GatewaySnapshot Current =>
+            new(
+                Version,
+                DateTimeOffset.UtcNow,
+                [],
+                [],
+                ImmutableDictionary<string, ImmutableArray<PluginBindingSnapshot>>.Empty,
+                ImmutableDictionary<string, ImmutableArray<PluginBindingSnapshot>>.Empty,
+                ImmutableDictionary<string, RouteExecutionPlan>.Empty,
+                ImmutableDictionary<string, ClusterExecutionPlan>.Empty
+            );
+
+        public GatewaySnapshot Publish(GatewaySnapshot snapshot) => snapshot;
     }
 }

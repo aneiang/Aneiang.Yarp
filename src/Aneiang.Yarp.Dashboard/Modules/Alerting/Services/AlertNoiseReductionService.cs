@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Aneiang.Yarp.Dashboard.Modules.Alerting.Models;
+using Aneiang.Yarp.Dashboard.Modules.Dashboard.Controllers;
 using Aneiang.Yarp.Services;
 using Aneiang.Yarp.Storage;
 using Microsoft.Extensions.Logging;
@@ -126,7 +127,11 @@ public sealed class AlertNoiseReductionService
         }
     }
 
-    /// <summary>Stable root-cause fingerprint for one rule/incident.</summary>
+    /// <summary>
+    /// Stable root-cause fingerprint for one rule/incident. Kept to scope + kind rather than
+    /// individual log samples so a transient change in the top failing destination cannot
+    /// split one incident into repeated notifications; sample-level cause is added to the body.
+    /// </summary>
     public static string BuildFingerprint(MetricAlertRule rule, MetricAlertIncident incident)
     {
         var scope = string.IsNullOrWhiteSpace(rule.Scope) ? "all" : rule.Scope.Trim();
@@ -153,6 +158,16 @@ public sealed class AlertNoiseReductionService
 
         if (IsInMaintenance(rule, now))
         {
+            // A maintenance window must never hide a Critical incident; it only quiets
+            // Warning/Info noise so an operator cannot accidentally silence every alert.
+            if (rule.Severity == AlertSeverity.Critical)
+                return new NoiseDecision(
+                    false,
+                    "critical bypasses maintenance window",
+                    fingerprint,
+                    false,
+                    0
+                );
             Interlocked.Increment(ref _suppressedMaintenance);
             return new NoiseDecision(true, "maintenance window", fingerprint, false, 0);
         }
@@ -250,6 +265,7 @@ public sealed class AlertNoiseReductionService
     {
         var affectedRoutes = 0;
         string? sampleTrace = null;
+        string? sampleCause = null;
         try
         {
             if (_config is not null)
@@ -286,6 +302,13 @@ public sealed class AlertNoiseReductionService
                 sampleTrace = rows.FirstOrDefault(r =>
                     !string.IsNullOrWhiteSpace(r.TraceId)
                 )?.TraceId;
+                var failed = rows.FirstOrDefault(r =>
+                    !string.IsNullOrWhiteSpace(r.GatewayError) || (r.StatusCode ?? 0) >= 500
+                );
+                if (failed is not null)
+                    sampleCause = !string.IsNullOrWhiteSpace(failed.GatewayError)
+                        ? failed.GatewayError.Trim()
+                        : failed.Destination;
             }
         }
         catch
@@ -293,14 +316,20 @@ public sealed class AlertNoiseReductionService
             // Enrichment is best-effort; the core alert text must still be delivered.
         }
 
-        var links = new List<string> { "Incident: /apigateway/logs" };
+        var prefix = DashboardPagesController.RoutePrefix;
+        var links = new List<string> { $"Incident: /{prefix}/logs" };
         if (!string.IsNullOrWhiteSpace(sampleTrace))
             links[0] += "?incidentTraceId=" + Uri.EscapeDataString(sampleTrace!);
-        links.Add("Archive: /apigateway/archives");
-        links.Add("Mitigate: /apigateway/auto-mitigation");
+        links.Add($"Archive: /{prefix}/archives");
+        links.Add($"Mitigate: /{prefix}/auto-mitigation");
+
+        var causeText = string.IsNullOrWhiteSpace(sampleCause)
+            ? string.Empty
+            : $" Recent failure: {sampleCause}.";
 
         return $"{baseMessage} Fingerprint: {BuildFingerprint(rule, incident)}."
             + $" Affected routes: {affectedRoutes}."
+            + causeText
             + " "
             + string.Join(" | ", links);
     }

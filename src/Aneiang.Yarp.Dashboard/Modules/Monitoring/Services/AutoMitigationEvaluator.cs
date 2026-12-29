@@ -12,6 +12,9 @@ public static class AutoMitigationEvaluator
     /// <summary>Whether a measurement crosses the policy's threshold with enough evidence.</summary>
     public static bool IsBreaching(AutoMitigationPolicy policy, MitigationMeasurement measurement)
     {
+        // A truncated sample set cannot represent the true error rate / p99; never act on it.
+        if (measurement.Truncated)
+            return false;
         if (measurement.Samples < policy.MinSamples)
             return false;
         if (measurement.ObservedSeconds < policy.WindowSeconds * 0.8)
@@ -221,27 +224,15 @@ public static class AutoMitigationEvaluator
             1,
             (int)Math.Ceiling(dests.Count * Math.Clamp(maxStepPercent, 1, 50) / 100.0)
         );
-        return 1 <= maxStep;
+        return alreadyDrained < maxStep;
     }
 
     /// <summary>Counts destinations whose weight metadata is explicitly 0.</summary>
     public static int CountDrained(IReadOnlyDictionary<string, DestinationConfig> dests) =>
         dests.Count(d => IsZeroWeight(d.Value?.Metadata));
 
-    public static bool IsZeroWeight(IReadOnlyDictionary<string, string>? metadata)
-    {
-        if (metadata is null)
-            return false;
-        foreach (var (key, value) in metadata)
-        {
-            if (
-                key.Equals("weight", StringComparison.OrdinalIgnoreCase)
-                && int.TryParse(value, out var weight)
-            )
-                return weight == 0;
-        }
-        return false;
-    }
+    public static bool IsZeroWeight(IReadOnlyDictionary<string, string>? metadata) =>
+        MitigationDestinationHelper.IsZeroWeight(metadata);
 
     /// <summary>
     /// Maps a log destination origin (or an exact destination key) to the cluster's destination key.
@@ -268,14 +259,8 @@ public static class AutoMitigationEvaluator
         return null;
     }
 
-    private static string? NormalizeOrigin(string? url)
-    {
-        if (string.IsNullOrWhiteSpace(url))
-            return null;
-        return Uri.TryCreate(url, UriKind.Absolute, out var uri)
-            ? uri.GetLeftPart(UriPartial.Authority)
-            : url.TrimEnd('/');
-    }
+    private static string? NormalizeOrigin(string? url) =>
+        MitigationDestinationHelper.NormalizeOrigin(url);
 
     private static ClusterConfig? ResolveCluster(
         AutoMitigationPolicy policy,

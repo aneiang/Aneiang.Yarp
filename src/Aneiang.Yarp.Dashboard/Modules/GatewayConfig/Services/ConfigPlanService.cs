@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
 using Aneiang.Yarp.Dashboard.Modules.GatewayConfig.Models;
+using Aneiang.Yarp.Dashboard.Modules.Monitoring.Services;
 using Aneiang.Yarp.Serialization;
 using Aneiang.Yarp.Services;
 using Aneiang.Yarp.Storage;
@@ -241,12 +242,28 @@ public sealed class ConfigPlanService
                 false
             );
 
-        await _dynamicConfig.ReplaceAllConfig(
+        // Atomic compare-and-swap under the config write gate: the version check above is
+        // only a fast path; this guard closes the race with concurrent publishers.
+        var applied = await _dynamicConfig.ReplaceAllConfigIfVersionAsync(
+            guard,
             cached.CandidateRoutes,
             cached.CandidateClusters,
             "config-plan",
             "dashboard-user"
         );
+        if (!applied)
+        {
+            var latest = _executionPlans.Current.SnapshotVersion;
+            return (
+                new ConfigPlanApplyResult
+                {
+                    Success = false,
+                    Message = $"配置版本已变更：预演基于 v{guard}，当前 v{latest}，请重新预演",
+                    AppliedVersion = latest,
+                },
+                true
+            );
+        }
         _plans.TryRemove(planId, out _);
 
         return (
@@ -678,20 +695,8 @@ public sealed class ConfigPlanService
         }
     }
 
-    private static bool IsZeroWeight(IReadOnlyDictionary<string, string>? metadata)
-    {
-        if (metadata is null)
-            return false;
-        foreach (var (key, value) in metadata)
-        {
-            if (
-                key.Equals("weight", StringComparison.OrdinalIgnoreCase)
-                && int.TryParse(value, out var weight)
-            )
-                return weight == 0;
-        }
-        return false;
-    }
+    private static bool IsZeroWeight(IReadOnlyDictionary<string, string>? metadata) =>
+        MitigationDestinationHelper.IsZeroWeight(metadata);
 
     private async Task<ConfigPlanTrafficEstimate> BuildTrafficEstimateAsync(
         ConfigPlanImpact impact,

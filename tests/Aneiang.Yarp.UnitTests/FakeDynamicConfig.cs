@@ -19,8 +19,14 @@ internal sealed class FakeDynamicConfig : IDynamicYarpConfigService
     /// <summary>Cluster ids written through <see cref="TryAddClusterConfig"/>, in order.</summary>
     public List<string> WrittenClusters { get; } = new();
 
+    /// <summary>Authoritative config version used by the CAS replacement path.</summary>
+    public long Version = 1;
+
     /// <summary>When false, <see cref="TryAddClusterConfig"/> fails without touching state.</summary>
     public bool AllowClusterWrites { get; set; } = true;
+
+    /// <summary>When true, <see cref="ReplaceAllConfig"/> replaces the in-memory lists.</summary>
+    public bool AllowReplaceAll { get; set; }
 
     public ClusterConfig? GetCluster(string clusterId) =>
         Clusters.FirstOrDefault(c =>
@@ -118,7 +124,37 @@ internal sealed class FakeDynamicConfig : IDynamicYarpConfigService
         IReadOnlyList<ClusterConfig> newClusters,
         string source = "rollback",
         string? createdBy = "dashboard-user"
-    ) => throw new NotSupportedException();
+    )
+    {
+        if (!AllowReplaceAll)
+            throw new NotSupportedException();
+        Routes.Clear();
+        Routes.AddRange(newRoutes);
+        Clusters.Clear();
+        Clusters.AddRange(newClusters);
+        Version++;
+        return Task.CompletedTask;
+    }
+
+    public Task<bool> ReplaceAllConfigIfVersionAsync(
+        long expectedVersion,
+        IReadOnlyList<RouteConfig> newRoutes,
+        IReadOnlyList<ClusterConfig> newClusters,
+        string source = "config-plan",
+        string? createdBy = "dashboard-user"
+    )
+    {
+        if (!AllowReplaceAll)
+            throw new NotSupportedException();
+        if (Version != expectedVersion)
+            return Task.FromResult(false);
+        Routes.Clear();
+        Routes.AddRange(newRoutes);
+        Clusters.Clear();
+        Clusters.AddRange(newClusters);
+        Version++;
+        return Task.FromResult(true);
+    }
 
     public Task<RouteOperationResult> ImportBatchAsync(
         IReadOnlyList<ClusterConfig> clusters,

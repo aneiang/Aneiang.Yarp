@@ -59,4 +59,16 @@ internal interface IBatchConfigService
         string source = "rollback",
         string? createdBy = "dashboard-user"
     );
+
+    /// <summary>
+    /// Atomically replaces all routes and clusters only when the config version still equals
+    /// <paramref name="expectedVersion"/>. Returns false when another writer published first.
+    /// </summary>
+    Task<bool> ReplaceAllConfigIfVersionAsync(
+        long expectedVersion,
+        IReadOnlyList<RouteConfig> newRoutes,
+        IReadOnlyList<ClusterConfig> newClusters,
+        string source = "config-plan",
+        string? createdBy = "dashboard-user"
+    ) => Task.FromResult(false);
 }

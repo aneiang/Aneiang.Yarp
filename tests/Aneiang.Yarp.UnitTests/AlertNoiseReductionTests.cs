@@ -1,5 +1,6 @@
 using Aneiang.Yarp.Dashboard.Modules.Alerting.Models;
 using Aneiang.Yarp.Dashboard.Modules.Alerting.Services;
+using Aneiang.Yarp.Dashboard.Modules.Dashboard.Controllers;
 using Aneiang.Yarp.Storage;
 using Microsoft.Extensions.Options;
 
@@ -9,9 +10,16 @@ namespace Aneiang.Yarp.UnitTests;
 /// Covers S4 local alert convergence: fingerprints, dependency suppression, 30s batch window
 /// and maintenance windows. No external notification channel is required.
 /// </summary>
+[Collection("AlertNoiseReduction")]
 public class AlertNoiseReductionTests
 {
-    private static AlertNoiseReductionService Build() => new(Options.Create(new StorageOptions()));
+    private static AlertNoiseReductionService Build(IProxyLogRepository? logs = null)
+    {
+        var path = System.IO.Path.Combine(AppContext.BaseDirectory, "alert-noise-reduction.json");
+        if (System.IO.File.Exists(path))
+            System.IO.File.Delete(path);
+        return new(Options.Create(new StorageOptions()), logs: logs);
+    }
 
     private static (MetricAlertRule Rule, MetricAlertIncident Incident) Pair(
         AlertScopeKind scopeKind,
@@ -144,5 +152,75 @@ public class AlertNoiseReductionTests
 
         Assert.True(noise.DeleteWindow(noise.GetWindows()[0].Id));
         Assert.Empty(noise.GetWindows());
+    }
+
+    [Fact]
+    public async Task EnrichMessage_UsesConfiguredRoutePrefix()
+    {
+        var original = DashboardPagesController.RoutePrefix;
+        try
+        {
+            DashboardPagesController.RoutePrefix = "ops-gw";
+            var noise = Build();
+            var (rule, incident) = Pair(AlertScopeKind.Cluster, "c1");
+            var message = await noise.EnrichMessageAsync(rule, incident, "alert");
+            Assert.Contains("/ops-gw/logs", message);
+            Assert.Contains("/ops-gw/archives", message);
+            Assert.Contains("/ops-gw/auto-mitigation", message);
+            Assert.DoesNotContain("/apigateway/", message);
+        }
+        finally
+        {
+            DashboardPagesController.RoutePrefix = original;
+        }
+    }
+
+    [Fact]
+    public void Evaluate_CriticalBypassesMaintenanceWindow()
+    {
+        var noise = Build();
+        var local = DateTimeOffset.Now;
+        noise.SaveWindow(
+            new AlertMaintenanceWindow
+            {
+                Name = "global-silence",
+                ScopeKind = AlertScopeKind.Global,
+                StartHour = local.Hour,
+                EndHour = (local.Hour + 1) % 24,
+                Enabled = true,
+            }
+        );
+
+        var (warningRule, warningIncident) = Pair(AlertScopeKind.Cluster, "c1");
+        Assert.True(noise.Evaluate(warningRule, warningIncident, [], local).Suppressed);
+
+        var critical = warningRule with { Severity = AlertSeverity.Critical };
+        var decision = noise.Evaluate(critical, warningIncident, [], local);
+        Assert.False(decision.Suppressed);
+        Assert.Contains("critical", decision.Reason, StringComparison.OrdinalIgnoreCase);
+        Assert.True(noise.DeleteWindow(noise.GetWindows()[0].Id));
+    }
+
+    [Fact]
+    public async Task EnrichMessage_IncludesRecentFailureCause()
+    {
+        var logs = new FakeRequestLogRepository
+        {
+            Rows =
+            [
+                new Aneiang.Yarp.Storage.Entities.ProxyLogRequestEntity
+                {
+                    TraceId = "trace-1",
+                    StatusCode = 502,
+                    GatewayError = "ConnectFailure",
+                    Destination = "http://back-a/api",
+                },
+            ],
+        };
+        var noise = Build(logs);
+        var (rule, incident) = Pair(AlertScopeKind.Cluster, "c1");
+        var message = await noise.EnrichMessageAsync(rule, incident, "alert");
+        Assert.Contains("ConnectFailure", message);
+        Assert.Contains("trace-1", message);
     }
 }

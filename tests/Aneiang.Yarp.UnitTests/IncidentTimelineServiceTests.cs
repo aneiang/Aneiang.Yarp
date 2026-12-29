@@ -23,6 +23,7 @@ public class IncidentTimelineServiceTests
     private static (
         IncidentTimelineService Service,
         SqliteProxyLogRepository Repo,
+        FakeConfigPersistence Config,
         string Path
     ) BuildService()
     {
@@ -48,13 +49,9 @@ public class IncidentTimelineServiceTests
             new FakePublisher(),
             NullLogger<GatewayPluginExecutionPlanProvider>.Instance
         );
-        var service = new IncidentTimelineService(
-            repo,
-            new FakeLogQuery(),
-            new FakeConfigPersistence(),
-            plans
-        );
-        return (service, repo, path);
+        var config = new FakeConfigPersistence();
+        var service = new IncidentTimelineService(repo, new FakeLogQuery(), config, plans);
+        return (service, repo, config, path);
     }
 
     private static ProxyLogRequestStart Start(
@@ -102,7 +99,7 @@ public class IncidentTimelineServiceTests
     [Fact]
     public async Task Trace_ReturnsCapturedContext_AndGatewayRootCause()
     {
-        var (service, repo, path) = BuildService();
+        var (service, repo, _, path) = BuildService();
         try
         {
             var now = DateTime.Now;
@@ -132,7 +129,7 @@ public class IncidentTimelineServiceTests
     [Fact]
     public async Task SingleDestinationFailure_IsIdentified_FromBaseline()
     {
-        var (service, repo, path) = BuildService();
+        var (service, repo, _, path) = BuildService();
         try
         {
             var now = DateTime.Now;
@@ -184,7 +181,7 @@ public class IncidentTimelineServiceTests
     [Fact]
     public async Task DownstreamError_IsClassified_WithoutGatewayError()
     {
-        var (service, repo, path) = BuildService();
+        var (service, repo, _, path) = BuildService();
         try
         {
             var now = DateTime.Now;
@@ -209,7 +206,7 @@ public class IncidentTimelineServiceTests
     [Fact]
     public async Task Correlation_GroupsFailuresByGatewayError()
     {
-        var (service, repo, path) = BuildService();
+        var (service, repo, _, path) = BuildService();
         try
         {
             var now = DateTime.Now;
@@ -239,7 +236,7 @@ public class IncidentTimelineServiceTests
     [Fact]
     public async Task LegacyRow_WithoutIncidentContext_DegradesGracefully()
     {
-        var (service, repo, path) = BuildService();
+        var (service, repo, _, path) = BuildService();
         try
         {
             var now = DateTime.Now;
@@ -258,6 +255,47 @@ public class IncidentTimelineServiceTests
             Assert.Null(result!.ConfigVersion);
             Assert.Null(result.PluginChain);
             Assert.Equal("healthy", result.RootCause.Code);
+        }
+        finally
+        {
+            if (File.Exists(path))
+                File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task Trace_ConfigChanges_ExcludePostIncidentRollback()
+    {
+        var (service, repo, config, path) = BuildService();
+        try
+        {
+            var now = DateTime.Now;
+            await repo.RecordRequestStartedAsync(Start("trace-changes", now));
+            await repo.WriteBatchAsync(
+                new[] { Completion("trace-changes", now, 504, "RequestCanceled") },
+                new ProxyLogBodyEntity?[] { null }
+            );
+            config.History.Add(
+                new ConfigSnapshot
+                {
+                    VersionId = "v-before",
+                    Timestamp = now.AddMinutes(-2),
+                    Description = "deploy-before",
+                }
+            );
+            config.History.Add(
+                new ConfigSnapshot
+                {
+                    VersionId = "v-after",
+                    Timestamp = now.AddSeconds(2),
+                    Description = "rollback-after",
+                }
+            );
+
+            var result = await service.GetTraceAsync("trace-changes");
+            Assert.NotNull(result);
+            Assert.Single(result!.ConfigChanges);
+            Assert.Equal("v-before", result.ConfigChanges[0].VersionId);
         }
         finally
         {
@@ -298,6 +336,8 @@ public class IncidentTimelineServiceTests
 
     private sealed class FakeConfigPersistence : IConfigPersistenceService
     {
+        public List<ConfigSnapshot> History { get; } = new();
+
         public Task<JsonElement> ExportFullConfigAsync() =>
             Task.FromResult(JsonDocument.Parse("{}").RootElement.Clone());
 
@@ -312,9 +352,9 @@ public class IncidentTimelineServiceTests
         ) => Task.FromResult(new ConfigSnapshot());
 
         public Task<IReadOnlyList<ConfigSnapshot>> GetHistoryAsync() =>
-            Task.FromResult<IReadOnlyList<ConfigSnapshot>>(Array.Empty<ConfigSnapshot>());
+            Task.FromResult<IReadOnlyList<ConfigSnapshot>>(History);
 
-        public IReadOnlyList<ConfigSnapshot> GetHistory() => Array.Empty<ConfigSnapshot>();
+        public IReadOnlyList<ConfigSnapshot> GetHistory() => History;
 
         public Task<bool> RollbackAsync(string versionId, string? clientIp = null) =>
             Task.FromResult(false);

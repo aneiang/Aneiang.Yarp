@@ -13,6 +13,7 @@ namespace Aneiang.Yarp.Dashboard.Modules.Monitoring.Services;
 public sealed class AutoMitigationService
 {
     private const int MaxRowsPerWindow = 5000;
+    private const int PageSize = 200;
 
     private readonly IAutoMitigationRepository _repository;
     private readonly IProxyLogRepository _logs;
@@ -88,26 +89,47 @@ public sealed class AutoMitigationService
         var end = now.UtcDateTime;
         try
         {
-            var (rows, _) = await _logs.SearchRequestsAsync(
-                new ProxyLogRequestQuery
-                {
-                    RouteId = policy.ScopeKind == MitigationScopeKind.Route ? policy.Scope : null,
-                    ClusterId =
-                        policy.ScopeKind == MitigationScopeKind.Cluster ? policy.Scope : null,
-                    StartTime = start,
-                    EndTime = end,
-                    Page = 1,
-                    PageSize = MaxRowsPerWindow,
-                    BypassCountCache = true,
-                    DefaultWindowHours = 1,
-                },
-                ct
-            );
+            // The request store caps a single page at 200 rows, so walk pages up to
+            // MaxRowsPerWindow. If the window still exceeds that cap, mark the measurement
+            // truncated so the evaluator refuses to act on an unrepresentative sample.
+            var rows = new List<ProxyLogRequestEntity>();
+            var page = 1;
+            int totalCount;
+            do
+            {
+                var (batch, pageTotal) = await _logs.SearchRequestsAsync(
+                    new ProxyLogRequestQuery
+                    {
+                        RouteId =
+                            policy.ScopeKind == MitigationScopeKind.Route ? policy.Scope : null,
+                        ClusterId =
+                            policy.ScopeKind == MitigationScopeKind.Cluster ? policy.Scope : null,
+                        StartTime = start,
+                        EndTime = end,
+                        Page = page,
+                        PageSize = PageSize,
+                        BypassCountCache = true,
+                        DefaultWindowHours = 1,
+                    },
+                    ct
+                );
+                totalCount = pageTotal;
+                rows.AddRange(batch);
+                if (batch.Count < PageSize)
+                    break;
+                page++;
+            } while (rows.Count < MaxRowsPerWindow && rows.Count < totalCount);
 
+            var truncated = totalCount > rows.Count;
             var completed = rows.Where(r => r.StatusCode.HasValue).ToList();
             var total = completed.Count;
             if (total == 0)
-                return new MitigationMeasurement(0, 0, (int)(end - start).TotalSeconds);
+                return new MitigationMeasurement(
+                    0,
+                    0,
+                    (int)(end - start).TotalSeconds,
+                    Truncated: truncated
+                );
 
             var value = policy.Trigger switch
             {
@@ -151,7 +173,8 @@ public sealed class AutoMitigationService
                 total,
                 (int)(end - start).TotalSeconds,
                 topDestination,
-                topShare
+                topShare,
+                truncated
             );
         }
         catch
@@ -212,10 +235,7 @@ public sealed class AutoMitigationService
         };
 
     /// <summary>Normalizes a downstream URL to its authority (scheme://host[:port]).</summary>
-    public static string? OriginOf(string? url) =>
-        Uri.TryCreate(url, UriKind.Absolute, out var uri)
-            ? uri.GetLeftPart(UriPartial.Authority)
-            : null;
+    public static string? OriginOf(string? url) => MitigationDestinationHelper.OriginOf(url);
 
     private static double Percentile(List<double> values, double p)
     {

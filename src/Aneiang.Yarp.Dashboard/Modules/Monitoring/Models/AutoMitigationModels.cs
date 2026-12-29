@@ -93,7 +93,8 @@ public sealed record MitigationMeasurement(
     long Samples,
     int ObservedSeconds,
     string? TopDestination = null,
-    double TopDestinationShare = 0
+    double TopDestinationShare = 0,
+    bool Truncated = false
 );
 
 /// <summary>Decision produced by the local deterministic evaluator.</summary>

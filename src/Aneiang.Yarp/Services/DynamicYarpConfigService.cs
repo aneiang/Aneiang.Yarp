@@ -298,6 +298,22 @@ public class DynamicYarpConfigService : IDynamicYarpConfigService, IHostedServic
         string? createdBy = "dashboard-user"
     ) => _batchService.ReplaceAllConfig(newRoutes, newClusters, source, createdBy);
 
+    /// <inheritdoc />
+    public Task<bool> ReplaceAllConfigIfVersionAsync(
+        long expectedVersion,
+        IReadOnlyList<RouteConfig> newRoutes,
+        IReadOnlyList<ClusterConfig> newClusters,
+        string source = "config-plan",
+        string? createdBy = "dashboard-user"
+    ) =>
+        _batchService.ReplaceAllConfigIfVersionAsync(
+            expectedVersion,
+            newRoutes,
+            newClusters,
+            source,
+            createdBy
+        );
+
     #endregion
 
 

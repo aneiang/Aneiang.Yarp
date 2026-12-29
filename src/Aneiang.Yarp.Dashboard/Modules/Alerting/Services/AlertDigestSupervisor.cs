@@ -1,6 +1,7 @@
 using System.Globalization;
 using Aneiang.Yarp.Dashboard.Infrastructure.Notifications;
 using Aneiang.Yarp.Dashboard.Modules.Alerting.Models;
+using Aneiang.Yarp.Dashboard.Modules.Dashboard.Controllers;
 using Aneiang.Yarp.Storage;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -106,7 +107,8 @@ public sealed class AlertDigestSupervisor : BackgroundService
                     )
             );
         }
-        lines.Add("Dashboard: /apigateway/overview | /apigateway/auto-mitigation");
+        var prefix = DashboardPagesController.RoutePrefix;
+        lines.Add($"Dashboard: /{prefix}/overview | /{prefix}/auto-mitigation");
 
         var message = string.Join("\n", lines);
         _dispatcher.EnqueueAlert(

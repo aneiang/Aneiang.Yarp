@@ -242,6 +242,34 @@ public class ConfigPlanServiceTests
         Assert.Equal("/api/v2", config.Replacements.Single().Routes[0].Match?.Path);
     }
 
+    [Fact]
+    public async Task ApplyPlan_AtomicCas_RejectsConcurrentWriter()
+    {
+        var (service, config, _, _) = Build(
+            [Route("r1", "c1", "/api")],
+            [Cluster("c1", ("a", "http://a"))]
+        );
+        var candidate = FullConfig(
+            "\"r1\":{\"ClusterId\":\"c1\",\"Match\":{\"Path\":\"/api/v2\"}}",
+            "\"c1\":{\"Destinations\":{\"a\":{\"Address\":\"http://a\"}}}"
+        );
+        var report = await service.CreatePlanAsync(
+            new ConfigPlanRequest { Kind = "full", Config = candidate }
+        );
+        Assert.True(report.CanApply);
+
+        // Another writer advances the authoritative config gate after the fast-path check.
+        config.Version = report.ExpectedVersion + 1;
+        var (result, conflict) = await service.ApplyPlanAsync(
+            report.PlanId,
+            report.ExpectedVersion
+        );
+
+        Assert.True(conflict);
+        Assert.False(result!.Success);
+        Assert.Empty(config.Replacements);
+    }
+
     // ── Test doubles ──
 
     private sealed class FakeDynamicConfig : IDynamicYarpConfigService
@@ -269,6 +297,8 @@ public class ConfigPlanServiceTests
                 string.Equals(c.ClusterId, clusterId, StringComparison.OrdinalIgnoreCase)
             );
 
+        public long Version = 1;
+
         public Task ReplaceAllConfig(
             IReadOnlyList<RouteConfig> newRoutes,
             IReadOnlyList<ClusterConfig> newClusters,
@@ -280,8 +310,28 @@ public class ConfigPlanServiceTests
             _routes.AddRange(newRoutes);
             _clusters.Clear();
             _clusters.AddRange(newClusters);
+            Version++;
             Replacements.Add((newRoutes, newClusters, source));
             return Task.CompletedTask;
+        }
+
+        public Task<bool> ReplaceAllConfigIfVersionAsync(
+            long expectedVersion,
+            IReadOnlyList<RouteConfig> newRoutes,
+            IReadOnlyList<ClusterConfig> newClusters,
+            string source = "config-plan",
+            string? createdBy = "dashboard-user"
+        )
+        {
+            if (Version != expectedVersion)
+                return Task.FromResult(false);
+            _routes.Clear();
+            _routes.AddRange(newRoutes);
+            _clusters.Clear();
+            _clusters.AddRange(newClusters);
+            Version++;
+            Replacements.Add((newRoutes, newClusters, source));
+            return Task.FromResult(true);
         }
 
         public GatewayDynamicConfig? GetDynamicConfig() => null;

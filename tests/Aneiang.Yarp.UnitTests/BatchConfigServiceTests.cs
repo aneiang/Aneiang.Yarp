@@ -280,6 +280,33 @@ public class BatchConfigServiceTests
         Assert.Equal(clusterUid, state.Config.Clusters[0].ClusterUid);
     }
 
+    [Fact]
+    public async Task ReplaceAllIfVersion_RejectsStaleVersion_WithoutPublish()
+    {
+        var (svc, state, persister, pub) = Build();
+
+        Assert.False(
+            await svc.ReplaceAllConfigIfVersionAsync(99, [Route("r1", "c1")], [Cluster("c1")])
+        );
+        Assert.Empty(state.Config.Routes);
+        Assert.Equal(0, state.Version);
+        Assert.Equal(0, pub.PublishCount);
+        Assert.Equal(0, persister.SaveCount);
+
+        Assert.True(
+            await svc.ReplaceAllConfigIfVersionAsync(0, [Route("r1", "c1")], [Cluster("c1")])
+        );
+        Assert.Equal(1, state.Version);
+        Assert.Equal(1, pub.PublishCount);
+        Assert.Equal(1, persister.SaveCount);
+
+        Assert.False(
+            await svc.ReplaceAllConfigIfVersionAsync(0, [Route("r2", "c2")], [Cluster("c2")])
+        );
+        Assert.Equal(1, state.Version);
+        Assert.Equal(1, pub.PublishCount);
+    }
+
     // ---------- fakes ----------
 
     private sealed class FakePersister : IDynamicConfigPersister

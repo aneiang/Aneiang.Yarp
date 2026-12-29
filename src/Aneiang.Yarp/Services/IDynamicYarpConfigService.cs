@@ -105,6 +105,19 @@ public interface IDynamicYarpConfigService
     );
 
     /// <summary>
+    /// Compare-and-swap variant of <see cref="ReplaceAllConfig"/>: publishes only if the
+    /// authoritative config version still matches <paramref name="expectedVersion"/>.
+    /// Returns false on a version conflict so callers can re-validate before retrying.
+    /// </summary>
+    Task<bool> ReplaceAllConfigIfVersionAsync(
+        long expectedVersion,
+        IReadOnlyList<RouteConfig> newRoutes,
+        IReadOnlyList<ClusterConfig> newClusters,
+        string source = "config-plan",
+        string? createdBy = "dashboard-user"
+    ) => Task.FromResult(false);
+
+    /// <summary>
     /// Batch add-or-update clusters and routes in a single lock/persist/publish cycle.
     /// Used by config import so N items cost one full save + one publish instead of N.
     /// </summary>

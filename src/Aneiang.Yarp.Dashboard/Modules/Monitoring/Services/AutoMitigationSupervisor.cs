@@ -95,6 +95,12 @@ public sealed class AutoMitigationSupervisor : BackgroundService
     public async Task EvaluateOnceAsync(DateTimeOffset now, CancellationToken ct = default)
     {
         var policies = await _service.ListPoliciesAsync(ct);
+        var activeIds = new HashSet<string>(policies.Select(p => p.Id), StringComparer.Ordinal);
+        Trim(_breachSince, activeIds);
+        Trim(_lastExecuted, activeIds);
+        Trim(_pendingVerification, activeIds);
+        Trim(_drainedAt, activeIds);
+
         var routes = _config.GetRoutes();
         var clusters = _config.GetClusters();
 
@@ -149,8 +155,6 @@ public sealed class AutoMitigationSupervisor : BackgroundService
                         $"Post-action verification passed: metric recovered to {measurement.Value:G4}",
                         ct
                     );
-                    if (!policy.DryRun)
-                        _drainedAt[policy.Id] = now;
                 }
                 continue;
             }
@@ -199,7 +203,23 @@ public sealed class AutoMitigationSupervisor : BackgroundService
                 && !result.DryRun
                 && chosen.Action == MitigationActionKind.DrainDestination
             )
+            {
+                // Record the drain time immediately: even if verification later fails and
+                // escalates to the operator, the node must still be eligible for auto-restore
+                // once the metric stays healthy for RestoreAfterHealthySeconds.
+                _drainedAt[policy.Id] = now;
                 _pendingVerification[policy.Id] = now.AddSeconds(VerificationDelaySeconds);
+            }
         }
+    }
+
+    private static void Trim(
+        ConcurrentDictionary<string, DateTimeOffset> map,
+        HashSet<string> activeIds
+    )
+    {
+        foreach (var key in map.Keys)
+            if (!activeIds.Contains(key))
+                map.TryRemove(key, out _);
     }
 }

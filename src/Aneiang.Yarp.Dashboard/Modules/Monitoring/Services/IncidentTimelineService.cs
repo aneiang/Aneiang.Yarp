@@ -133,7 +133,6 @@ public sealed class IncidentTimelineService
                     string.Equals(r.GatewayError, gatewayError, StringComparison.OrdinalIgnoreCase)
                 )
                 .ToList();
-        var groupByDestination = !string.IsNullOrWhiteSpace(gatewayError);
         var groups = filtered
             .GroupBy(r =>
                 string.IsNullOrWhiteSpace(gatewayError)
@@ -241,10 +240,11 @@ public sealed class IncidentTimelineService
         try
         {
             var history = await _configPersistence.GetHistoryAsync();
+            // Only changes preceding the incident are suspect evidence; a later rollback
+            // must not be reported as a possible root cause.
             var from = center.AddMinutes(-windowMinutes);
-            var to = center.AddMinutes(windowMinutes);
             return history
-                .Where(s => s.Timestamp >= from && s.Timestamp <= to)
+                .Where(s => s.Timestamp >= from && s.Timestamp <= center)
                 .OrderByDescending(s => s.Timestamp)
                 .Take(10)
                 .Select(s => new IncidentConfigChange

@@ -420,17 +420,35 @@ internal sealed class BatchConfigService : IBatchConfigService
         }
     }
 
-    public async Task ReplaceAllConfig(
+    public Task ReplaceAllConfig(
         IReadOnlyList<RouteConfig> newRoutes,
         IReadOnlyList<ClusterConfig> newClusters,
         string source = "rollback",
         string? createdBy = "dashboard-user"
+    ) => ReplaceAllConfigCoreAsync(null, newRoutes, newClusters, source, createdBy);
+
+    public Task<bool> ReplaceAllConfigIfVersionAsync(
+        long expectedVersion,
+        IReadOnlyList<RouteConfig> newRoutes,
+        IReadOnlyList<ClusterConfig> newClusters,
+        string source = "config-plan",
+        string? createdBy = "dashboard-user"
+    ) => ReplaceAllConfigCoreAsync(expectedVersion, newRoutes, newClusters, source, createdBy);
+
+    private async Task<bool> ReplaceAllConfigCoreAsync(
+        long? expectedVersion,
+        IReadOnlyList<RouteConfig> newRoutes,
+        IReadOnlyList<ClusterConfig> newClusters,
+        string source,
+        string? createdBy
     )
     {
         await _semaphore.WaitAsync();
         try
         {
             _state.EnsureInitialized();
+            if (expectedVersion.HasValue && _state.Version != expectedVersion.Value)
+                return false;
             var existingClusters = _state.Config.Clusters.ToDictionary(
                 c => c.Config.ClusterId ?? string.Empty,
                 c => c,
@@ -500,6 +518,7 @@ internal sealed class BatchConfigService : IBatchConfigService
             _state.IncrementVersion();
             _publisher.Publish(_state.Config, _state.Version);
             await _persister.SaveAsync(_state.Config, "ReplaceAllConfig", "full config");
+            return true;
         }
         finally
         {
