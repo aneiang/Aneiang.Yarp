@@ -26,6 +26,20 @@ public class DashboardAuthOptions
     /// </summary>
     public string? JwtSecret { get; set; }
 
+    /// <summary>Default name of the HttpOnly cookie holding the dashboard session token.</summary>
+    public const string DefaultCookieName = "dashboard_token";
+
+    /// <summary>
+    /// Name of the HttpOnly cookie holding the dashboard session token.
+    /// Browsers scope cookies by host, not port, so deployments that share a host across
+    /// independent gateways should give each one a distinct cookie name.
+    /// </summary>
+    public string CookieName { get; set; } = DefaultCookieName;
+
+    /// <summary>Effective cookie name, falling back to <see cref="DefaultCookieName"/> when blank.</summary>
+    public string EffectiveCookieName =>
+        string.IsNullOrWhiteSpace(CookieName) ? DefaultCookieName : CookieName.Trim();
+
     /// <summary>Username for CustomJwt mode.</summary>
     public string? JwtUsername { get; set; }
 

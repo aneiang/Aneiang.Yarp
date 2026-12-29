@@ -17,6 +17,7 @@ English | [简体中文](CHANGELOG.zh-CN.md)
 - Configuration change plan: compile candidates before publishing with impact, 24h traffic share, findings and rollback plan; optimistic-lock apply and accurate rollback audit source
 - Auto-mitigation: local 15s detect -> act -> verify -> restore loop with drain/restore/timeout actions, >=50% capacity, step and cooldown guards, Dry-Run by default
 - Alert noise reduction: root-cause fingerprints, dependency suppression, 30s batch window, maintenance windows, 6-hour duty digest and notifications with incident deep links
+- Configurable dashboard session cookie name (`Gateway:Dashboard:Auth:CookieName`) so multiple gateways on the same host keep independent logins
 
 ## 2.3.0.42
 

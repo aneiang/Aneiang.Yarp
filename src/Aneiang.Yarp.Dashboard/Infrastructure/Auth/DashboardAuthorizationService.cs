@@ -217,7 +217,7 @@ public sealed class DashboardAuthorizationService : IDashboardAuthorizationServi
         );
     }
 
-    private static string? ExtractJwtToken(HttpContext context)
+    private string? ExtractJwtToken(HttpContext context)
     {
         // Authorization header (for XHR/API calls)
         var authHeader = context.Request.Headers["Authorization"].FirstOrDefault();
@@ -241,10 +241,12 @@ public sealed class DashboardAuthorizationService : IDashboardAuthorizationServi
                 return queryToken;
         }
 
-        // dashboard_token cookie (for browser page loads)
+        // HttpOnly session cookie (for browser page loads)
         if (
-            context.Request.Cookies.TryGetValue("dashboard_token", out var cookieToken)
-            && !string.IsNullOrEmpty(cookieToken)
+            context.Request.Cookies.TryGetValue(
+                _options.Auth.EffectiveCookieName,
+                out var cookieToken
+            ) && !string.IsNullOrEmpty(cookieToken)
         )
         {
             return cookieToken;

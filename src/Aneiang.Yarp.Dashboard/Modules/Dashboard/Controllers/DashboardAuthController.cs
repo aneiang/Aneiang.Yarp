@@ -24,6 +24,7 @@ public class DashboardAuthController : Controller
     private readonly string _defaultLocale;
     private readonly DashboardAuthMode _authMode;
     private readonly string? _jwtSecret;
+    private readonly string _cookieName;
     private readonly string? _jwtUsername;
     private readonly bool _enableTwoFactor;
     private readonly string? _twoFactorSecret;
@@ -71,6 +72,7 @@ public class DashboardAuthController : Controller
         _defaultLocale = opt.Locale;
         _authMode = opt.Auth.AuthMode;
         _jwtSecret = opt.Auth.JwtSecret;
+        _cookieName = opt.Auth.EffectiveCookieName;
         _jwtUsername = opt.Auth.JwtUsername;
         _enableTwoFactor = opt.Auth.EnableTwoFactor;
         _twoFactorSecret = opt.Auth.TwoFactorSecret;
@@ -275,7 +277,7 @@ public class DashboardAuthController : Controller
         }
 
         Response.Cookies.Append(
-            "dashboard_token",
+            _cookieName,
             token,
             new CookieOptions
             {
@@ -401,16 +403,13 @@ public class DashboardAuthController : Controller
     [HttpPost("logout")]
     public IActionResult Logout()
     {
-        if (
-            Request.Cookies.TryGetValue("dashboard_token", out var token)
-            && !string.IsNullOrEmpty(token)
-        )
+        if (Request.Cookies.TryGetValue(_cookieName, out var token) && !string.IsNullOrEmpty(token))
             _revocations.Revoke(
                 DashboardJwtHelper.ReadTokenId(token),
                 DateTimeOffset.UtcNow.Add(DashboardJwtHelper.Lifetime)
             );
 
-        Response.Cookies.Delete("dashboard_token");
+        Response.Cookies.Delete(_cookieName);
         return Json(new { code = 200, message = "Logged out successfully" });
     }
 
