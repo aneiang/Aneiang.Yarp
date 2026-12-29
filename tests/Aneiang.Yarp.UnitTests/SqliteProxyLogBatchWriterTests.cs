@@ -144,7 +144,10 @@ public class SqliteProxyLogBatchWriterTests
             await repo.WriteBatchAsync(metas, bodies, CancellationToken.None);
 
             var (items, total) = await repo.SearchAsync(
-                1, 10, traceId: "target-trace", ct: CancellationToken.None
+                1,
+                10,
+                traceId: "target-trace",
+                ct: CancellationToken.None
             );
 
             Assert.Equal(1, total);

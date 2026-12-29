@@ -25,8 +25,8 @@ internal sealed class Migration018_LogAggregationIndexes : ISchemaMigration
         await ExecuteAsync(
             conn,
             transaction,
-            "CREATE INDEX IF NOT EXISTS ix_proxy_logs_meta_time_event " +
-                "ON proxy_logs_meta(Timestamp, EventType);",
+            "CREATE INDEX IF NOT EXISTS ix_proxy_logs_meta_time_event "
+                + "ON proxy_logs_meta(Timestamp, EventType);",
             ct
         );
 
@@ -34,10 +34,9 @@ internal sealed class Migration018_LogAggregationIndexes : ISchemaMigration
         await ExecuteAsync(
             conn,
             transaction,
-            "CREATE INDEX IF NOT EXISTS ix_proxy_logs_meta_time_cluster " +
-                "ON proxy_logs_meta(Timestamp, ClusterId, EventType);",
+            "CREATE INDEX IF NOT EXISTS ix_proxy_logs_meta_time_cluster "
+                + "ON proxy_logs_meta(Timestamp, ClusterId, EventType);",
             ct
         );
     }
-
 }

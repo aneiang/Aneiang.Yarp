@@ -121,30 +121,36 @@ public class LogExportTests
             var bodies = new List<ProxyLogBodyEntity?>();
             for (var i = 0; i < 1200; i++)
             {
-                metas.Add(new ProxyLogMetaEntity
-                {
-                    Timestamp = DateTime.Now.AddSeconds(-i).ToString("O"),
-                    EventType = "ProxyResponse",
-                    Level = "Information",
-                    RouteId = i % 2 == 0 ? "target" : "other",
-                    ClusterId = "cluster",
-                    Method = "GET",
-                    UpstreamPath = "/api/" + i,
-                    StatusCode = 200,
-                    ElapsedMs = i,
-                });
+                metas.Add(
+                    new ProxyLogMetaEntity
+                    {
+                        Timestamp = DateTime.Now.AddSeconds(-i).ToString("O"),
+                        EventType = "ProxyResponse",
+                        Level = "Information",
+                        RouteId = i % 2 == 0 ? "target" : "other",
+                        ClusterId = "cluster",
+                        Method = "GET",
+                        UpstreamPath = "/api/" + i,
+                        StatusCode = 200,
+                        ElapsedMs = i,
+                    }
+                );
                 bodies.Add(new ProxyLogBodyEntity { Message = "body-" + i });
             }
             await repo.WriteBatchAsync(metas, bodies);
 
             var count = 0;
             var firstId = 0L;
-            await foreach (var entry in repo.StreamForExportAsync(new ProxyLogExportQuery
-            {
-                RouteId = "target",
-                MaxRows = 750,
-                IncludeBody = true,
-            }))
+            await foreach (
+                var entry in repo.StreamForExportAsync(
+                    new ProxyLogExportQuery
+                    {
+                        RouteId = "target",
+                        MaxRows = 750,
+                        IncludeBody = true,
+                    }
+                )
+            )
             {
                 if (count == 0)
                     firstId = entry.Meta.Id;
@@ -159,7 +165,9 @@ public class LogExportTests
             Assert.True(firstId > 0); // newest-first keyset ordering
 
             var capped = 0;
-            await foreach (var _ in repo.StreamForExportAsync(new ProxyLogExportQuery { MaxRows = 100 }))
+            await foreach (
+                var _ in repo.StreamForExportAsync(new ProxyLogExportQuery { MaxRows = 100 })
+            )
                 capped++;
             Assert.Equal(100, capped);
         }

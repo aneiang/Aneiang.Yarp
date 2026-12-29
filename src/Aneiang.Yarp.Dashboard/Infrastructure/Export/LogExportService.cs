@@ -55,16 +55,20 @@ public sealed class LogExportService : ILogExportService
         CancellationToken ct
     )
     {
-        var sink = Resolve(format) ?? throw new ArgumentException($"Unsupported log export format: {format}", nameof(format));
+        var sink = Resolve(format)
+            ?? throw new ArgumentException(
+                $"Unsupported log export format: {format}",
+                nameof(format)
+            );
         query.MaxRows = Math.Clamp(query.MaxRows, 1, MaxRowsCap);
 
         var entries = _repository.StreamForExportAsync(query, ct);
         var written = await sink.WriteAsync(output, query, entries, ct);
 
         _logger.LogInformation(
-            "Log export completed: format={Format} rows={Rows} maxRows={MaxRows} " +
-                "route={RouteId} cluster={ClusterId} trace={TraceId} " +
-                "from={StartTime:O} to={EndTime:O} includeBody={IncludeBody} by={RequestedBy}",
+            "Log export completed: format={Format} rows={Rows} maxRows={MaxRows} "
+                + "route={RouteId} cluster={ClusterId} trace={TraceId} "
+                + "from={StartTime:O} to={EndTime:O} includeBody={IncludeBody} by={RequestedBy}",
             sink.Format,
             written,
             query.MaxRows,

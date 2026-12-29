@@ -14,8 +14,11 @@ namespace Aneiang.Yarp.UnitTests;
 /// </summary>
 public class ProxyLogMinuteAggregationTests
 {
-    private static (SqliteProxyLogRepository Repo, SqliteConnectionFactory Factory, string Path)
-        BuildRepository()
+    private static (
+        SqliteProxyLogRepository Repo,
+        SqliteConnectionFactory Factory,
+        string Path
+    ) BuildRepository()
     {
         var path = Path.Combine(Path.GetTempPath(), $"agg-{Guid.NewGuid():N}.db");
         var options = new StorageOptions
@@ -60,7 +63,8 @@ public class ProxyLogMinuteAggregationTests
         var (repo, factory, path) = BuildRepository();
         try
         {
-            var metas = Enumerable.Range(0, 20)
+            var metas = Enumerable
+                .Range(0, 20)
                 .Select(i => Meta(1 + i * 10))
                 .Cast<ProxyLogMetaEntity>()
                 .ToList();

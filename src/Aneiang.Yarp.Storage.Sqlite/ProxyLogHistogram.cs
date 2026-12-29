@@ -14,7 +14,23 @@ internal static class ProxyLogHistogram
     /// by the matching entry below, bucket 15 is &gt; 60000 ms.
     /// </summary>
     internal static readonly double[] BucketUpperBounds =
-        [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 30000, 60000];
+    [
+        1,
+        2,
+        5,
+        10,
+        20,
+        50,
+        100,
+        200,
+        500,
+        1000,
+        2000,
+        5000,
+        10000,
+        30000,
+        60000,
+    ];
 
     internal const int BucketCount = 16; // 15 bounded buckets + one overflow bucket.
 
@@ -36,7 +52,10 @@ internal static class ProxyLogHistogram
     public static string Serialize(int[] counts)
     {
         if (counts.Length != BucketCount)
-            throw new ArgumentException("Histogram must contain exactly 16 buckets.", nameof(counts));
+            throw new ArgumentException(
+                "Histogram must contain exactly 16 buckets.",
+                nameof(counts)
+            );
         return string.Join(',', counts);
     }
 
@@ -49,7 +68,14 @@ internal static class ProxyLogHistogram
         var parts = text.Split(',');
         for (var i = 0; i < parts.Length && i < BucketCount; i++)
         {
-            if (int.TryParse(parts[i], NumberStyles.Integer, CultureInfo.InvariantCulture, out var value))
+            if (
+                int.TryParse(
+                    parts[i],
+                    NumberStyles.Integer,
+                    CultureInfo.InvariantCulture,
+                    out var value
+                )
+            )
                 result[i] = Math.Max(0, value);
         }
         return result;
@@ -89,9 +115,7 @@ internal static class ProxyLogHistogram
             }
 
             var lower = i == 0 ? 0d : BucketUpperBounds[i - 1];
-            var upper = i == BucketCount - 1
-                ? BucketUpperBounds[^1] * 2
-                : BucketUpperBounds[i];
+            var upper = i == BucketCount - 1 ? BucketUpperBounds[^1] * 2 : BucketUpperBounds[i];
             var within = counts[i] == 0 ? 0 : (rank - cumulative) / counts[i];
             return lower + Math.Clamp(within, 0, 1) * (upper - lower);
         }

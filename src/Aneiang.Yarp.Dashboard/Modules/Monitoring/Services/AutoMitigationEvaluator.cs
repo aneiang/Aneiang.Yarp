@@ -19,8 +19,8 @@ public static class AutoMitigationEvaluator
 
         return policy.Trigger switch
         {
-            MitigationTrigger.ErrorRate or MitigationTrigger.GatewayErrorRate =>
-                measurement.Value > policy.Threshold,
+            MitigationTrigger.ErrorRate or MitigationTrigger.GatewayErrorRate => measurement.Value
+                > policy.Threshold,
             MitigationTrigger.LatencyP99 or MitigationTrigger.ConsecutiveTimeouts =>
                 measurement.Value >= policy.Threshold,
             _ => false,
@@ -76,7 +76,11 @@ public static class AutoMitigationEvaluator
 
         if (policy.Action == MitigationActionKind.SwitchTimeout)
         {
-            if (route is null || !double.TryParse(policy.ActionValue, out var seconds) || seconds <= 0)
+            if (
+                route is null
+                || !double.TryParse(policy.ActionValue, out var seconds)
+                || seconds <= 0
+            )
             {
                 return new AutoMitigationDecision(
                     policy.Id,
@@ -85,15 +89,16 @@ public static class AutoMitigationEvaluator
                     cluster?.ClusterId,
                     measurement.Value,
                     measurement.Samples,
-                policy.DryRun,
-                false,
-                "SwitchTimeout requires a target route and a positive ActionValue in seconds",
-                policy.ActionValue
-            );
+                    policy.DryRun,
+                    false,
+                    "SwitchTimeout requires a target route and a positive ActionValue in seconds",
+                    policy.ActionValue
+                );
             }
 
             var targetMs = seconds * 1000;
-            var alreadyLarge = route.Timeout is { } current && current.TotalMilliseconds >= targetMs;
+            var alreadyLarge =
+                route.Timeout is { } current && current.TotalMilliseconds >= targetMs;
             return new AutoMitigationDecision(
                 policy.Id,
                 policy.Action,
@@ -126,9 +131,10 @@ public static class AutoMitigationEvaluator
             );
         }
 
-        var requested = policy.Action == MitigationActionKind.RestoreDestination
-            ? policy.Scope
-            : measurement.TopDestination;
+        var requested =
+            policy.Action == MitigationActionKind.RestoreDestination
+                ? policy.Scope
+                : measurement.TopDestination;
         var target = ResolveDestinationName(cluster, requested);
 
         if (string.IsNullOrWhiteSpace(target))
@@ -196,11 +202,7 @@ public static class AutoMitigationEvaluator
     /// Capacity guard: at least one node remains, at least half the original usable nodes stay
     /// available, and no more than <paramref name="maxStepPercent"/>% of nodes are drained at once.
     /// </summary>
-    public static bool CanDrain(
-        ClusterConfig cluster,
-        string destinationName,
-        int maxStepPercent
-    )
+    public static bool CanDrain(ClusterConfig cluster, string destinationName, int maxStepPercent)
     {
         var dests = cluster.Destinations;
         if (dests is null || dests.Count < 2 || !dests.ContainsKey(destinationName))
@@ -215,7 +217,10 @@ public static class AutoMitigationEvaluator
         if (usable - 1 < dests.Count * 0.5)
             return false;
 
-        var maxStep = Math.Max(1, (int)Math.Ceiling(dests.Count * Math.Clamp(maxStepPercent, 1, 50) / 100.0));
+        var maxStep = Math.Max(
+            1,
+            (int)Math.Ceiling(dests.Count * Math.Clamp(maxStepPercent, 1, 50) / 100.0)
+        );
         return 1 <= maxStep;
     }
 
@@ -241,10 +246,7 @@ public static class AutoMitigationEvaluator
     /// <summary>
     /// Maps a log destination origin (or an exact destination key) to the cluster's destination key.
     /// </summary>
-    public static string? ResolveDestinationName(
-        ClusterConfig cluster,
-        string? requested
-    )
+    public static string? ResolveDestinationName(ClusterConfig cluster, string? requested)
     {
         if (string.IsNullOrWhiteSpace(requested) || cluster.Destinations is null)
             return null;
@@ -254,7 +256,13 @@ public static class AutoMitigationEvaluator
         var normalized = NormalizeOrigin(requested!);
         foreach (var (name, destination) in cluster.Destinations)
         {
-            if (string.Equals(NormalizeOrigin(destination?.Address), normalized, StringComparison.OrdinalIgnoreCase))
+            if (
+                string.Equals(
+                    NormalizeOrigin(destination?.Address),
+                    normalized,
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
                 return name;
         }
         return null;

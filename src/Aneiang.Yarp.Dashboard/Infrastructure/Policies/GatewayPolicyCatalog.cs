@@ -253,24 +253,9 @@ public static class GatewayPolicyDefaults
             new(Cache30Seconds, GatewayPolicyKind.OutputCache, "缓存响应 30 秒", true),
             new(Cache5Minutes, GatewayPolicyKind.OutputCache, "缓存响应 5 分钟", true),
             new(Cache1Hour, GatewayPolicyKind.OutputCache, "缓存响应 1 小时", true),
-            new(
-                Timeout5Seconds,
-                GatewayPolicyKind.Timeout,
-                "路由超时 5 秒；超时返回 504",
-                true
-            ),
-            new(
-                Timeout30Seconds,
-                GatewayPolicyKind.Timeout,
-                "路由超时 30 秒；超时返回 504",
-                true
-            ),
-            new(
-                Timeout2Minutes,
-                GatewayPolicyKind.Timeout,
-                "路由超时 2 分钟；超时返回 504",
-                true
-            ),
+            new(Timeout5Seconds, GatewayPolicyKind.Timeout, "路由超时 5 秒；超时返回 504", true),
+            new(Timeout30Seconds, GatewayPolicyKind.Timeout, "路由超时 30 秒；超时返回 504", true),
+            new(Timeout2Minutes, GatewayPolicyKind.Timeout, "路由超时 2 分钟；超时返回 504", true),
         };
 
     /// <summary>

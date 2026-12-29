@@ -26,6 +26,7 @@ public sealed class ProxyLogStore : IProxyLogStore
 
     // Bounded Channel for persistence pipeline — DropNewest so logging never blocks proxy
     private readonly Channel<LogEntry> _persistenceChannel;
+
     // Error/slow entries get a separate lane: when the main channel is saturated, routine
     // traffic is sacrificed first while incident evidence still has a place to go.
     private readonly Channel<LogEntry> _priorityChannel;
@@ -153,7 +154,8 @@ public sealed class ProxyLogStore : IProxyLogStore
         var persistable = entry.EventType == LogEventType.ProxyResponse;
 
         // Write to persistence Channel only when persistence is enabled.
-        var persistenceEnabled = persistable
+        var persistenceEnabled =
+            persistable
             && (_runtimeSettings?.Current.PersistenceEnabled ?? _initialPersistenceEnabled);
         if (persistenceEnabled)
         {
@@ -165,7 +167,9 @@ public sealed class ProxyLogStore : IProxyLogStore
             // A saturated main channel must not lose incident evidence: let an error
             // entry fall back to the priority lane (and vice versa) before dropping.
             if (!written)
-                written = (highPriority ? _persistenceChannel : _priorityChannel).Writer.TryWrite(entry);
+                written = (highPriority ? _persistenceChannel : _priorityChannel).Writer.TryWrite(
+                    entry
+                );
 
             if (!written)
             {

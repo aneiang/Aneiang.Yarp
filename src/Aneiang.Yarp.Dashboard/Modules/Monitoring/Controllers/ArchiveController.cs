@@ -51,13 +51,7 @@ public class ArchiveController : Controller
     )
     {
         var rows = await _archives.ListAsync(keyword, status, limit, ct);
-        return Json(
-            new
-            {
-                code = 200,
-                data = rows.Select(ToDto).ToList(),
-            }
-        );
+        return Json(new { code = 200, data = rows.Select(ToDto).ToList() });
     }
 
     [HttpGet("api/archives/{id:long}")]
@@ -264,7 +258,9 @@ public class ArchiveController : Controller
         var items = page.Items;
         snapshot.SampleCount = items.Count;
         snapshot.Samples = items
-            .OrderByDescending(i => ProxyLogErrorClassifier.IsGatewayError(i.StatusCode, i.GatewayError))
+            .OrderByDescending(i =>
+                ProxyLogErrorClassifier.IsGatewayError(i.StatusCode, i.GatewayError)
+            )
             .ThenByDescending(i => i.StatusCode >= 400)
             .ThenByDescending(i => i.Timestamp)
             .Take(SampleSize)
@@ -465,13 +461,20 @@ public class ArchiveController : Controller
         }
         sb.AppendLine($"- 采样时间：{snapshot.CapturedAt:yyyy-MM-dd HH:mm:ss}");
         sb.AppendLine($"- 命中请求：{snapshot.TotalCount}");
-        sb.AppendLine($"- 错误请求：{snapshot.ErrorCount}（网关错误 {snapshot.GatewayErrorCount}，下游错误 {snapshot.DownstreamErrorCount}）");
+        sb.AppendLine(
+            $"- 错误请求：{snapshot.ErrorCount}（网关错误 {snapshot.GatewayErrorCount}，下游错误 {snapshot.DownstreamErrorCount}）"
+        );
         if (snapshot.StatusCodes.Count > 0)
         {
-            sb.AppendLine("- 状态码分布：" + string.Join(
-                "，",
-                snapshot.StatusCodes.OrderByDescending(p => p.Value).Select(p => $"{p.Key}×{p.Value}")
-            ));
+            sb.AppendLine(
+                "- 状态码分布："
+                    + string.Join(
+                        "，",
+                        snapshot
+                            .StatusCodes.OrderByDescending(p => p.Value)
+                            .Select(p => $"{p.Key}×{p.Value}")
+                    )
+            );
         }
         if (snapshot.TopEndpoints.Count > 0)
         {

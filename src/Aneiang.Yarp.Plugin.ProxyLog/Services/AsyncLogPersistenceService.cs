@@ -215,9 +215,8 @@ public sealed class AsyncLogPersistenceService : IProxyLogPersistenceService, IP
                     {
                         await WaitForEitherLaneAsync(main, priority, waitCts);
                     }
-                    catch (OperationCanceledException) when (
-                        flushDelay.IsCancellationRequested || ct.IsCancellationRequested
-                    )
+                    catch (OperationCanceledException)
+                        when (flushDelay.IsCancellationRequested || ct.IsCancellationRequested)
                     {
                         break;
                     }

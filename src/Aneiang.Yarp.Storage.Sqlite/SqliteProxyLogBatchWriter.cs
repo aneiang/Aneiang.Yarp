@@ -159,7 +159,10 @@ internal sealed class SqliteProxyLogBatchWriter
             + string.Join(", ", valueGroups)
             + " RETURNING Id";
         for (var p = 0; p < parameters.Count; p++)
-            cmd.Parameters.AddWithValue("@r" + (p / columns.Length) + "_" + (p % columns.Length), parameters[p] ?? DBNull.Value);
+            cmd.Parameters.AddWithValue(
+                "@r" + (p / columns.Length) + "_" + (p % columns.Length),
+                parameters[p] ?? DBNull.Value
+            );
 
         var ids = new long[count];
         await using var reader = await cmd.ExecuteReaderAsync(ct);
@@ -195,9 +198,7 @@ internal sealed class SqliteProxyLogBatchWriter
         var parameters = new List<object?>(rows.Count * 8);
         for (var i = 0; i < rows.Count; i++)
         {
-            valueGroups.Add(
-                $"(@m{i}, @msg{i}, @rb{i}, @rsb{i}, @rh{i}, @rsh{i}, @db{i}, @exc{i})"
-            );
+            valueGroups.Add($"(@m{i}, @msg{i}, @rb{i}, @rsb{i}, @rh{i}, @rsh{i}, @db{i}, @exc{i})");
             var b = rows[i].Body;
             parameters.Add(rows[i].MetaId);
             parameters.Add(b.Message);
@@ -216,22 +217,26 @@ internal sealed class SqliteProxyLogBatchWriter
             "INSERT INTO proxy_logs_body (MetaId, Message, RequestBody, ResponseBody, RequestHeaders, ResponseHeaders, DownstreamBody, Exception) VALUES "
             + string.Join(", ", valueGroups);
         for (var p = 0; p < parameters.Count; p++)
-            cmd.Parameters.AddWithValue("@" + BodyParamName(p % 8) + (p / 8), parameters[p] ?? DBNull.Value);
+            cmd.Parameters.AddWithValue(
+                "@" + BodyParamName(p % 8) + (p / 8),
+                parameters[p] ?? DBNull.Value
+            );
 
         await cmd.ExecuteNonQueryAsync(ct);
     }
 
-    private static string BodyParamName(int index) => index switch
-    {
-        0 => "m",
-        1 => "msg",
-        2 => "rb",
-        3 => "rsb",
-        4 => "rh",
-        5 => "rsh",
-        6 => "db",
-        _ => "exc",
-    };
+    private static string BodyParamName(int index) =>
+        index switch
+        {
+            0 => "m",
+            1 => "msg",
+            2 => "rb",
+            3 => "rsb",
+            4 => "rh",
+            5 => "rsh",
+            6 => "db",
+            _ => "exc",
+        };
 
     private static object? GetMetaValue(ProxyLogMetaEntity meta, string column) =>
         column switch
@@ -289,5 +294,4 @@ internal sealed class SqliteProxyLogBatchWriter
                 string.Join(", ", missing)
             );
     }
-
 }

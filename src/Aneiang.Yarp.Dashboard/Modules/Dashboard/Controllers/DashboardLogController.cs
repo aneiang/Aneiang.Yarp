@@ -112,11 +112,13 @@ public class DashboardLogController : Controller
 
         var sink = _exportService.Resolve(format);
         if (sink == null)
-            return BadRequest(new
-            {
-                code = 400,
-                message = $"Unsupported export format: {format}. Use csv or json.",
-            });
+            return BadRequest(
+                new
+                {
+                    code = 400,
+                    message = $"Unsupported export format: {format}. Use csv or json.",
+                }
+            );
 
         query.MaxRows = Math.Clamp(query.MaxRows, 1, 100_000);
         Response.ContentType = sink.ContentType;

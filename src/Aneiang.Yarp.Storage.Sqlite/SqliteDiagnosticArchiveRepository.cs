@@ -147,18 +147,16 @@ public sealed class SqliteDiagnosticArchiveRepository : IDiagnosticArchiveReposi
         cmd.Parameters.AddWithValue("@path", (object?)Clean(a.Path) ?? DBNull.Value);
         cmd.Parameters.AddWithValue("@filter", a.FilterJson ?? "{}");
         cmd.Parameters.AddWithValue("@summary", a.SummaryJson ?? "{}");
-        cmd.Parameters.AddWithValue(
-            "@recheck",
-            (object?)a.RecheckSummaryJson ?? DBNull.Value
-        );
+        cmd.Parameters.AddWithValue("@recheck", (object?)a.RecheckSummaryJson ?? DBNull.Value);
         cmd.Parameters.AddWithValue(
             "@recheckedAt",
-            a.RecheckedAt.HasValue
-                ? a.RecheckedAt.Value.ToString("O")
-                : DBNull.Value
+            a.RecheckedAt.HasValue ? a.RecheckedAt.Value.ToString("O") : DBNull.Value
         );
         cmd.Parameters.AddWithValue("@by", a.CreatedBy ?? string.Empty);
-        cmd.Parameters.AddWithValue("@created", a.CreatedAt == default ? now : a.CreatedAt.ToString("O"));
+        cmd.Parameters.AddWithValue(
+            "@created",
+            a.CreatedAt == default ? now : a.CreatedAt.ToString("O")
+        );
         cmd.Parameters.AddWithValue("@updated", now);
     }
 

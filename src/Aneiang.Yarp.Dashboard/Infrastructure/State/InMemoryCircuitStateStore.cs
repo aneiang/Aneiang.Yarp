@@ -266,9 +266,7 @@ public sealed class InMemoryCircuitStateStore : ICircuitStateStore
         && string.Equals(state.DestinationUid, "any", StringComparison.OrdinalIgnoreCase);
 
     private static string ClusterIdentityOf(CircuitStateInfo state) =>
-        string.IsNullOrWhiteSpace(state.ClusterUid)
-            ? state.ClusterKeySnapshot
-            : state.ClusterUid;
+        string.IsNullOrWhiteSpace(state.ClusterUid) ? state.ClusterKeySnapshot : state.ClusterUid;
 
     public void CleanupStale(TimeSpan threshold)
     {

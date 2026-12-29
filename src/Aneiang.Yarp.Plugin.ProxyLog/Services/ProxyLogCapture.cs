@@ -78,9 +78,7 @@ public sealed class ProxyLogCapture : IProxyLogCapture
         var gatewayError = forwarderError?.Error.ToString();
         var timedOut =
             context.Features.Get<IHttpRequestTimeoutFeature>() is
-            {
-                RequestTimeoutToken.IsCancellationRequested: true
-            };
+            { RequestTimeoutToken.IsCancellationRequested: true };
         if (timedOut)
             gatewayError ??= "RequestTimedOut";
 

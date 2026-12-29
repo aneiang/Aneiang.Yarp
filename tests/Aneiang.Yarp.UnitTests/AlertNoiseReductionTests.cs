@@ -1,7 +1,7 @@
 using Aneiang.Yarp.Dashboard.Modules.Alerting.Models;
 using Aneiang.Yarp.Dashboard.Modules.Alerting.Services;
-using Microsoft.Extensions.Options;
 using Aneiang.Yarp.Storage;
+using Microsoft.Extensions.Options;
 
 namespace Aneiang.Yarp.UnitTests;
 
@@ -11,8 +11,7 @@ namespace Aneiang.Yarp.UnitTests;
 /// </summary>
 public class AlertNoiseReductionTests
 {
-    private static AlertNoiseReductionService Build() =>
-        new(Options.Create(new StorageOptions()));
+    private static AlertNoiseReductionService Build() => new(Options.Create(new StorageOptions()));
 
     private static (MetricAlertRule Rule, MetricAlertIncident Incident) Pair(
         AlertScopeKind scopeKind,
@@ -48,9 +47,15 @@ public class AlertNoiseReductionTests
     public void BuildFingerprint_IsStablePerScopeAndKind()
     {
         var (rule, incident) = Pair(AlertScopeKind.Cluster, "c1");
-        Assert.Equal("cluster:c1:ErrorRate", AlertNoiseReductionService.BuildFingerprint(rule, incident));
+        Assert.Equal(
+            "cluster:c1:ErrorRate",
+            AlertNoiseReductionService.BuildFingerprint(rule, incident)
+        );
         var (route, _) = Pair(AlertScopeKind.Route, "r-orders");
-        Assert.Equal("route:r-orders:ErrorRate", AlertNoiseReductionService.BuildFingerprint(route, incident));
+        Assert.Equal(
+            "route:r-orders:ErrorRate",
+            AlertNoiseReductionService.BuildFingerprint(route, incident)
+        );
     }
 
     [Fact]
@@ -61,14 +66,29 @@ public class AlertNoiseReductionTests
         var global = Pair(AlertScopeKind.Global, null, id: "rg");
         var active = new[] { cluster };
 
-        var globalDecision = noise.Evaluate(global.Rule, global.Incident, active, DateTimeOffset.UtcNow);
+        var globalDecision = noise.Evaluate(
+            global.Rule,
+            global.Incident,
+            active,
+            DateTimeOffset.UtcNow
+        );
         Assert.False(globalDecision.Suppressed);
         Assert.True(globalDecision.DowngradedToInfo);
 
         // Route suppression requires a route -> cluster lookup; with no config service it is
         // not suppressed, so verify the global downgrade plus same-cluster grouping instead.
-        var secondClusterRule = Pair(AlertScopeKind.Cluster, "c1", MetricAlertKind.LatencyP99, "rl");
-        var grouped = noise.Evaluate(secondClusterRule.Rule, secondClusterRule.Incident, active, DateTimeOffset.UtcNow);
+        var secondClusterRule = Pair(
+            AlertScopeKind.Cluster,
+            "c1",
+            MetricAlertKind.LatencyP99,
+            "rl"
+        );
+        var grouped = noise.Evaluate(
+            secondClusterRule.Rule,
+            secondClusterRule.Incident,
+            active,
+            DateTimeOffset.UtcNow
+        );
         Assert.True(grouped.Suppressed);
         Assert.Contains("grouped", grouped.Reason);
     }

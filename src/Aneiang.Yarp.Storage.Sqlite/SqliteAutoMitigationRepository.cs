@@ -30,7 +30,8 @@ public sealed class SqliteAutoMitigationRepository : IAutoMitigationRepository
         await using var conn = _connections.CreateConnection();
         await conn.OpenAsync(ct);
         await using var cmd = conn.CreateCommand();
-        cmd.CommandText = $"SELECT {PolicyColumns} FROM auto_mitigation_policies ORDER BY CreatedAt DESC";
+        cmd.CommandText =
+            $"SELECT {PolicyColumns} FROM auto_mitigation_policies ORDER BY CreatedAt DESC";
         var list = new List<AutoMitigationPolicyEntity>();
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
@@ -186,7 +187,10 @@ public sealed class SqliteAutoMitigationRepository : IAutoMitigationRepository
         cmd.Parameters.AddWithValue("@dryRun", policy.DryRun ? 1 : 0);
         cmd.Parameters.AddWithValue("@createdBy", policy.CreatedBy);
         cmd.Parameters.AddWithValue("@createdAt", policy.CreatedAt);
-        cmd.Parameters.AddWithValue("@lastExecutedAt", (object?)policy.LastExecutedAt ?? DBNull.Value);
+        cmd.Parameters.AddWithValue(
+            "@lastExecutedAt",
+            (object?)policy.LastExecutedAt ?? DBNull.Value
+        );
         cmd.Parameters.AddWithValue("@lastAction", (object?)policy.LastAction ?? DBNull.Value);
     }
 

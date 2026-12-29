@@ -103,14 +103,17 @@ public class PluginConfigMigratorTests
         IPluginConfigurationMigrator shell = which switch
         {
             "retry" => new Aneiang.Yarp.Dashboard.Infrastructure.Plugin.RetryConfigMigrator(),
-            "circuitbreaker" => new Aneiang.Yarp.Dashboard.Infrastructure.Plugin.CircuitBreakerConfigMigrator(),
+            "circuitbreaker" =>
+                new Aneiang.Yarp.Dashboard.Infrastructure.Plugin.CircuitBreakerConfigMigrator(),
             "waf" => new Aneiang.Yarp.Dashboard.Infrastructure.Plugin.WafConfigMigrator(),
-            "ratelimit" => new Aneiang.Yarp.Dashboard.Infrastructure.Plugin.RateLimitConfigMigrator(),
+            "ratelimit" =>
+                new Aneiang.Yarp.Dashboard.Infrastructure.Plugin.RateLimitConfigMigrator(),
             "proxylog" => new Aneiang.Yarp.Dashboard.Infrastructure.Plugin.ProxyLogConfigMigrator(),
             _ => throw new ArgumentOutOfRangeException(nameof(which)),
         };
 
-        const string input = "{\"backoffBaseMs\":250,\"failureRateThreshold\":50,\"enabled\":true,\"limit\":100}";
+        const string input =
+            "{\"backoffBaseMs\":250,\"failureRateThreshold\":50,\"enabled\":true,\"limit\":100}";
         Assert.Equal(real.PluginId, shell.PluginId);
         Assert.Equal(real.FromVersion, shell.FromVersion);
         Assert.Equal(real.ToVersion, shell.ToVersion);

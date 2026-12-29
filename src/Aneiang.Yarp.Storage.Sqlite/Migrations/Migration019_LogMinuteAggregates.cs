@@ -48,15 +48,15 @@ internal sealed class Migration019_LogMinuteAggregates : ISchemaMigration
         await ExecuteAsync(
             conn,
             transaction,
-            "CREATE INDEX IF NOT EXISTS ix_proxy_log_minute_stats_bucket " +
-                "ON proxy_log_minute_stats(Bucket);",
+            "CREATE INDEX IF NOT EXISTS ix_proxy_log_minute_stats_bucket "
+                + "ON proxy_log_minute_stats(Bucket);",
             ct
         );
         await ExecuteAsync(
             conn,
             transaction,
-            "CREATE INDEX IF NOT EXISTS ix_proxy_log_minute_stats_bucket_cluster " +
-                "ON proxy_log_minute_stats(Bucket, ClusterId);",
+            "CREATE INDEX IF NOT EXISTS ix_proxy_log_minute_stats_bucket_cluster "
+                + "ON proxy_log_minute_stats(Bucket, ClusterId);",
             ct
         );
     }

@@ -324,9 +324,7 @@ public class GatewayPolicyCatalogTests
 
         var timeoutOptions = provider.GetRequiredService<IOptions<RequestTimeoutOptions>>().Value;
         foreach (
-            var info in GatewayPolicyDefaults.All.Where(p =>
-                p.Kind == GatewayPolicyKind.Timeout
-            )
+            var info in GatewayPolicyDefaults.All.Where(p => p.Kind == GatewayPolicyKind.Timeout)
         )
         {
             Assert.True(

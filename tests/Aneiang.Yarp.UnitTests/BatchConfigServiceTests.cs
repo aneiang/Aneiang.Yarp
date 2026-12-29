@@ -12,7 +12,12 @@ namespace Aneiang.Yarp.UnitTests;
 /// </summary>
 public class BatchConfigServiceTests
 {
-    private static (BatchConfigService Svc, DynamicConfigState State, FakePersister Persister, FakePublisher Publisher) Build()
+    private static (
+        BatchConfigService Svc,
+        DynamicConfigState State,
+        FakePersister Persister,
+        FakePublisher Publisher
+    ) Build()
     {
         var state = new DynamicConfigState();
         state.EnsureInitialized();
@@ -33,14 +38,12 @@ public class BatchConfigServiceTests
     private static RouteConfig Route(string id, string? cluster = null) =>
         new() { RouteId = id, ClusterId = cluster };
 
-    private static ClusterConfig Cluster(string id) =>
-        new() { ClusterId = id };
+    private static ClusterConfig Cluster(string id) => new() { ClusterId = id };
 
     private static DynamicRouteConfig DynRoute(string id, string? cluster = null) =>
         new() { Config = Route(id, cluster), ClusterUid = cluster };
 
-    private static DynamicClusterConfig DynCluster(string id) =>
-        new() { Config = Cluster(id) };
+    private static DynamicClusterConfig DynCluster(string id) => new() { Config = Cluster(id) };
 
     // ---------- ImportBatchAsync ----------
 
@@ -49,7 +52,10 @@ public class BatchConfigServiceTests
     {
         var (svc, state, _, pub) = Build();
 
-        var result = await svc.ImportBatchAsync(Array.Empty<ClusterConfig>(), Array.Empty<RouteConfig>());
+        var result = await svc.ImportBatchAsync(
+            Array.Empty<ClusterConfig>(),
+            Array.Empty<RouteConfig>()
+        );
 
         Assert.True(result.Success);
         Assert.Equal(0, state.Version);
@@ -85,10 +91,7 @@ public class BatchConfigServiceTests
         var clusterUid = state.Config.Clusters[0].ClusterUid;
         var routeUid = state.Config.Routes[0].RouteUid;
 
-        await svc.ImportBatchAsync(
-            new[] { Cluster("c1") },
-            new[] { Route("r1", "c1") }
-        );
+        await svc.ImportBatchAsync(new[] { Cluster("c1") }, new[] { Route("r1", "c1") });
 
         Assert.Single(state.Config.Clusters);
         Assert.Single(state.Config.Routes);
@@ -101,10 +104,7 @@ public class BatchConfigServiceTests
     {
         var (svc, state, _, _) = Build();
 
-        await svc.ImportBatchAsync(
-            Array.Empty<ClusterConfig>(),
-            new[] { Route("r1") }
-        );
+        await svc.ImportBatchAsync(Array.Empty<ClusterConfig>(), new[] { Route("r1") });
 
         Assert.Equal(int.MaxValue, state.Config.Routes[0].Config.Order);
     }
@@ -167,10 +167,7 @@ public class BatchConfigServiceTests
         state.Config.Clusters.Add(DynCluster("c1"));
         state.Config.Routes.Add(DynRoute("r1", "c1"));
 
-        var result = await svc.BatchDeleteRoutesAsync(
-            new[] { "r1" },
-            removeOrphanedClusters: true
-        );
+        var result = await svc.BatchDeleteRoutesAsync(new[] { "r1" }, removeOrphanedClusters: true);
 
         Assert.Equal(1, result.Succeeded);
         Assert.Empty(state.Config.Routes);
@@ -185,10 +182,7 @@ public class BatchConfigServiceTests
         state.Config.Routes.Add(DynRoute("r1", "c1"));
         state.Config.Routes.Add(DynRoute("r2", "c1"));
 
-        await svc.BatchDeleteRoutesAsync(
-            new[] { "r1" },
-            removeOrphanedClusters: true
-        );
+        await svc.BatchDeleteRoutesAsync(new[] { "r1" }, removeOrphanedClusters: true);
 
         Assert.Single(state.Config.Routes);
         Assert.Single(state.Config.Clusters);
@@ -261,10 +255,7 @@ public class BatchConfigServiceTests
         state.Config.Routes.Add(DynRoute("old"));
         state.Config.Clusters.Add(DynCluster("oldc"));
 
-        await svc.ReplaceAllConfig(
-            new[] { Route("new", "newc") },
-            new[] { Cluster("newc") }
-        );
+        await svc.ReplaceAllConfig(new[] { Route("new", "newc") }, new[] { Cluster("newc") });
 
         Assert.Single(state.Config.Routes);
         Assert.Single(state.Config.Clusters);
@@ -283,10 +274,7 @@ public class BatchConfigServiceTests
         var routeUid = state.Config.Routes[0].RouteUid;
         var clusterUid = state.Config.Clusters[0].ClusterUid;
 
-        await svc.ReplaceAllConfig(
-            new[] { Route("r1", "c1") },
-            new[] { Cluster("c1") }
-        );
+        await svc.ReplaceAllConfig(new[] { Route("r1", "c1") }, new[] { Cluster("c1") });
 
         Assert.Equal(routeUid, state.Config.Routes[0].RouteUid);
         Assert.Equal(clusterUid, state.Config.Clusters[0].ClusterUid);
@@ -297,8 +285,15 @@ public class BatchConfigServiceTests
     private sealed class FakePersister : IDynamicConfigPersister
     {
         public int SaveCount { get; private set; }
-        public Task<GatewayDynamicConfig> LoadAsync() => Task.FromResult(new GatewayDynamicConfig());
-        public Task SaveAsync(GatewayDynamicConfig config, string operationName, string? targetName = null)
+
+        public Task<GatewayDynamicConfig> LoadAsync() =>
+            Task.FromResult(new GatewayDynamicConfig());
+
+        public Task SaveAsync(
+            GatewayDynamicConfig config,
+            string operationName,
+            string? targetName = null
+        )
         {
             SaveCount++;
             return Task.CompletedTask;
@@ -309,29 +304,65 @@ public class BatchConfigServiceTests
     {
         public int PublishCount { get; private set; }
         public long LastVersion { get; private set; }
+
         public void Publish(GatewayDynamicConfig config, long version)
         {
             PublishCount++;
             LastVersion = version;
         }
+
         public ClusterConfig SanitizeCluster(ClusterConfig cluster) => cluster;
     }
 
     private sealed class FakeAuditLog : IConfigChangeAuditLog
     {
         public void Record(ConfigChangeAudit entry) { }
-        public void RecordSuccess(string action, string target, string? operatorName = null, string? clientIp = null, object? before = null, object? after = null) { }
-        public void RecordFailure(string action, string target, string errorMessage, string? operatorName = null) { }
-        public IReadOnlyList<ConfigChangeAudit> GetRecent(int count = 50) => Array.Empty<ConfigChangeAudit>();
-        public (IReadOnlyList<ConfigChangeAudit> Entries, int Total) GetPage(int page = 1, int pageSize = 50, string? action = null) => (Array.Empty<ConfigChangeAudit>(), 0);
+
+        public void RecordSuccess(
+            string action,
+            string target,
+            string? operatorName = null,
+            string? clientIp = null,
+            object? before = null,
+            object? after = null
+        ) { }
+
+        public void RecordFailure(
+            string action,
+            string target,
+            string errorMessage,
+            string? operatorName = null
+        ) { }
+
+        public IReadOnlyList<ConfigChangeAudit> GetRecent(int count = 50) =>
+            Array.Empty<ConfigChangeAudit>();
+
+        public (IReadOnlyList<ConfigChangeAudit> Entries, int Total) GetPage(
+            int page = 1,
+            int pageSize = 50,
+            string? action = null
+        ) => (Array.Empty<ConfigChangeAudit>(), 0);
+
         public int Count => 0;
         public long EvictedCount => 0;
+
         public bool TryDequeuePendingNotification(out PendingNotification notification)
         {
             notification = default;
             return false;
         }
-        public void InvokeOnConfigChanged(string eventType, string target, string? @operator, object? details) { }
-        public event Action<string, string, string?, object?>? OnConfigChanged { add { } remove { } }
+
+        public void InvokeOnConfigChanged(
+            string eventType,
+            string target,
+            string? @operator,
+            object? details
+        ) { }
+
+        public event Action<string, string, string?, object?>? OnConfigChanged
+        {
+            add { }
+            remove { }
+        }
     }
 }

@@ -43,10 +43,7 @@ public sealed class GatewaySmokeFixture : IAsyncLifetime
 
     public GatewaySmokeFixture()
     {
-        _root = Path.Combine(
-            Path.GetTempPath(),
-            "yarp-smoke-" + Guid.NewGuid().ToString("N")
-        );
+        _root = Path.Combine(Path.GetTempPath(), "yarp-smoke-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_root);
     }
 
@@ -87,13 +84,7 @@ public sealed class GatewaySmokeFixture : IAsyncLifetime
             new
             {
                 scope = "Route",
-                scopeIds = new[]
-                {
-                    "smoke-ok",
-                    "smoke-status",
-                    "smoke-cn",
-                    "smoke-slow",
-                },
+                scopeIds = new[] { "smoke-ok", "smoke-status", "smoke-cn", "smoke-slow" },
                 overwriteExisting = true,
                 bindings = new[]
                 {
@@ -171,7 +162,9 @@ public sealed class GatewaySmokeFixture : IAsyncLifetime
 
     public async Task<JsonElement> GetHistoryAsync(string query)
     {
-        var response = await Client.GetAsync($"/{GatewaySmokeFixture.DashboardPrefix}/api/logs/history?{query}");
+        var response = await Client.GetAsync(
+            $"/{GatewaySmokeFixture.DashboardPrefix}/api/logs/history?{query}"
+        );
         var body = await response.Content.ReadAsStringAsync();
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         using var doc = JsonDocument.Parse(body);
@@ -294,8 +287,8 @@ public sealed class GatewaySmokeFixture : IAsyncLifetime
     }
 
     private static string AddressOf(WebApplication app) =>
-        app.Services
-            .GetRequiredService<IServer>()
+        app
+            .Services.GetRequiredService<IServer>()
             .Features.Get<IServerAddressesFeature>()!
             .Addresses.First();
 }
@@ -313,11 +306,19 @@ public sealed class GatewayEndToEndSmokeTests(GatewaySmokeFixture fixture)
         var health = await fixture.Client.GetAsync("/health");
         Assert.Equal(HttpStatusCode.OK, health.StatusCode);
 
-        var loginPage = await fixture.Client.GetAsync($"/{GatewaySmokeFixture.DashboardPrefix}/login");
+        var loginPage = await fixture.Client.GetAsync(
+            $"/{GatewaySmokeFixture.DashboardPrefix}/login"
+        );
         Assert.Equal(HttpStatusCode.OK, loginPage.StatusCode);
-        Assert.Contains("login", await loginPage.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(
+            "login",
+            await loginPage.Content.ReadAsStringAsync(),
+            StringComparison.OrdinalIgnoreCase
+        );
 
-        var options = await fixture.Client.GetAsync($"/{GatewaySmokeFixture.DashboardPrefix}/api/logs/filter-options");
+        var options = await fixture.Client.GetAsync(
+            $"/{GatewaySmokeFixture.DashboardPrefix}/api/logs/filter-options"
+        );
         Assert.Equal(HttpStatusCode.OK, options.StatusCode);
     }
 
@@ -359,8 +360,7 @@ public sealed class GatewayEndToEndSmokeTests(GatewaySmokeFixture fixture)
         await using var conn = new SqliteConnection($"Data Source={fixture.DatabasePath}");
         await conn.OpenAsync();
         await using var cmd = conn.CreateCommand();
-        cmd.CommandText =
-            """
+        cmd.CommandText = """
             SELECT StatusCode, ElapsedMs, GatewayError, Destination,
                    RequestMetaId, ResponseMetaId, SearchText
             FROM proxy_logs_requests WHERE TraceId = @trace
@@ -388,15 +388,15 @@ public sealed class GatewayEndToEndSmokeTests(GatewaySmokeFixture fixture)
         var downstream = await fixture.Client.GetAsync("/api/status/500");
         Assert.Equal(HttpStatusCode.InternalServerError, downstream.StatusCode);
         Assert.Equal("smoke-backend", downstream.Headers.GetValues("X-Downstream").Single());
-        Assert.Equal(
-            "downstream-error-500",
-            await downstream.Content.ReadAsStringAsync()
-        );
+        Assert.Equal("downstream-error-500", await downstream.Content.ReadAsStringAsync());
 
         var downstreamRow = await AssertHistoryRowAsync("/api/status/500", 500, "smoke-status");
         Assert.True(
             downstreamRow.TryGetProperty("gatewayError", out var downErr)
-                && (downErr.ValueKind == JsonValueKind.Null || string.IsNullOrEmpty(downErr.GetString())),
+                && (
+                    downErr.ValueKind == JsonValueKind.Null
+                    || string.IsNullOrEmpty(downErr.GetString())
+                ),
             "Downstream 500 must not be mislabelled as a gateway error."
         );
 
@@ -441,16 +441,13 @@ public sealed class GatewayEndToEndSmokeTests(GatewaySmokeFixture fixture)
                 );
                 using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
                 var data = doc.RootElement.GetProperty("data");
-                var hasCluster = data
-                    .GetProperty("clusterIds")
+                var hasCluster = data.GetProperty("clusterIds")
                     .EnumerateArray()
                     .Any(x => x.GetString() == "smoke-cluster");
-                var hasRoute = data
-                    .GetProperty("routeIds")
+                var hasRoute = data.GetProperty("routeIds")
                     .EnumerateArray()
                     .Any(x => x.GetString() == "smoke-cn");
-                var hasStatus = data
-                    .GetProperty("statusCodes")
+                var hasStatus = data.GetProperty("statusCodes")
                     .EnumerateArray()
                     .Any(x => x.GetInt32() == 200);
                 return hasCluster && hasRoute && hasStatus ? data.Clone() : null;
@@ -459,40 +456,54 @@ public sealed class GatewayEndToEndSmokeTests(GatewaySmokeFixture fixture)
         );
         Assert.Contains(
             "smoke-cn",
-            optionsData.GetProperty("routeIds").EnumerateArray().Select(x => x.GetString()).ToArray()
+            optionsData
+                .GetProperty("routeIds")
+                .EnumerateArray()
+                .Select(x => x.GetString())
+                .ToArray()
         );
         Assert.Contains(
             200,
-            optionsData.GetProperty("statusCodes").EnumerateArray().Select(x => x.GetInt32()).ToArray()
+            optionsData
+                .GetProperty("statusCodes")
+                .EnumerateArray()
+                .Select(x => x.GetInt32())
+                .ToArray()
         );
 
         // >= 3 chars: FTS5 trigram index, must match Chinese substrings and query strings.
         var fts = await fixture.GetHistoryAsync(
             "keyword=" + Uri.EscapeDataString("中文路径") + "&windowHours=1"
         );
-        Assert.True(fts.GetProperty("totalCount").GetInt32() >= 1, "FTS5 trigram must find Chinese paths.");
+        Assert.True(
+            fts.GetProperty("totalCount").GetInt32() >= 1,
+            "FTS5 trigram must find Chinese paths."
+        );
 
         var ftsAscii = await fixture.GetHistoryAsync("keyword=smoke-cluster&windowHours=1");
-        Assert.True(ftsAscii.GetProperty("totalCount").GetInt32() >= 1, "FTS5 trigram must find ASCII substrings.");
+        Assert.True(
+            ftsAscii.GetProperty("totalCount").GetInt32() >= 1,
+            "FTS5 trigram must find ASCII substrings."
+        );
 
         // < 3 chars: LIKE fallback.
         var like = await fixture.GetHistoryAsync("keyword=cn&windowHours=1");
-        Assert.True(like.GetProperty("totalCount").GetInt32() >= 1, "Short keyword must fall back to LIKE.");
+        Assert.True(
+            like.GetProperty("totalCount").GetInt32() >= 1,
+            "Short keyword must fall back to LIKE."
+        );
 
         // Exact status / cluster / route dropdown filters.
         var filtered = await fixture.GetHistoryAsync(
             "clusterId=smoke-cluster&routeId=smoke-cn&statusCode=200&windowHours=1"
         );
         Assert.True(filtered.GetProperty("totalCount").GetInt32() >= 1);
-        Assert.All(
-            filtered.GetProperty("items").EnumerateArray(),
-            item =>
-            {
-                Assert.Equal(200, item.GetProperty("statusCode").GetInt32());
-                Assert.Equal("smoke-cn", item.GetProperty("routeId").GetString());
-                Assert.Equal("smoke-cluster", item.GetProperty("clusterId").GetString());
-            }
-        );
+        Assert.All(filtered.GetProperty("items").EnumerateArray(), item =>
+        {
+            Assert.Equal(200, item.GetProperty("statusCode").GetInt32());
+            Assert.Equal("smoke-cn", item.GetProperty("routeId").GetString());
+            Assert.Equal("smoke-cluster", item.GetProperty("clusterId").GetString());
+        });
     }
 
     [Fact]
@@ -502,11 +513,13 @@ public sealed class GatewayEndToEndSmokeTests(GatewaySmokeFixture fixture)
             $"/{GatewaySmokeFixture.DashboardPrefix}/api/plugin-bindings/plugins"
         );
         Assert.Equal(HttpStatusCode.OK, pluginsResponse.StatusCode);
-        using var pluginsDoc = JsonDocument.Parse(await pluginsResponse.Content.ReadAsStringAsync());
+        using var pluginsDoc = JsonDocument.Parse(
+            await pluginsResponse.Content.ReadAsStringAsync()
+        );
         var candidates = pluginsDoc
             .RootElement.GetProperty("data")
             .EnumerateArray()
-                .Where(p =>
+            .Where(p =>
                 p.GetProperty("enabled").GetBoolean()
                 && p.GetProperty("scopes").EnumerateArray().Any(s => s.GetString() == "Cluster")
                 && p.GetProperty("schemas").GetArrayLength() > 0
@@ -572,9 +585,8 @@ public sealed class GatewayEndToEndSmokeTests(GatewaySmokeFixture fixture)
         );
         var downstreamItems = downstreamOnly.GetProperty("items");
         Assert.True(downstreamItems.GetArrayLength() > 0);
-        Assert.All(
-            downstreamItems.EnumerateArray(),
-            item => Assert.Equal(500, item.GetProperty("statusCode").GetInt32())
+        Assert.All(downstreamItems.EnumerateArray(), item =>
+            Assert.Equal(500, item.GetProperty("statusCode").GetInt32())
         );
 
         var gatewayForStatusRoute = await fixture.GetHistoryAsync(
@@ -586,9 +598,8 @@ public sealed class GatewayEndToEndSmokeTests(GatewaySmokeFixture fixture)
             "routeId=smoke-slow&errorType=gateway&windowHours=1"
         );
         Assert.True(gatewayOnly.GetProperty("items").GetArrayLength() > 0);
-        Assert.All(
-            gatewayOnly.GetProperty("items").EnumerateArray(),
-            item => Assert.Equal(504, item.GetProperty("statusCode").GetInt32())
+        Assert.All(gatewayOnly.GetProperty("items").EnumerateArray(), item =>
+            Assert.Equal(504, item.GetProperty("statusCode").GetInt32())
         );
     }
 
@@ -638,9 +649,11 @@ public sealed class GatewayEndToEndSmokeTests(GatewaySmokeFixture fixture)
         Assert.True(snapshot.GetProperty("gatewayErrorCount").GetInt32() >= 1);
         Assert.Equal(0, snapshot.GetProperty("downstreamErrorCount").GetInt32());
         Assert.True(snapshot.GetProperty("samples").GetArrayLength() >= 1);
-        Assert.False(string.IsNullOrWhiteSpace(
-            snapshot.GetProperty("samples")[0].GetProperty("traceId").GetString()
-        ));
+        Assert.False(
+            string.IsNullOrWhiteSpace(
+                snapshot.GetProperty("samples")[0].GetProperty("traceId").GetString()
+            )
+        );
 
         var recheck = await fixture.Client.PostAsJsonAsync(
             $"/{GatewaySmokeFixture.DashboardPrefix}/api/archives/{id}/recheck",
@@ -649,15 +662,16 @@ public sealed class GatewayEndToEndSmokeTests(GatewaySmokeFixture fixture)
         Assert.Equal(HttpStatusCode.OK, recheck.StatusCode);
         using var recheckDoc = JsonDocument.Parse(await recheck.Content.ReadAsStringAsync());
         var rechecked = recheckDoc.RootElement.GetProperty("data");
-        Assert.True(rechecked.GetProperty("recheck").GetProperty("gatewayErrorCount").GetInt32() >= 1);
+        Assert.True(
+            rechecked.GetProperty("recheck").GetProperty("gatewayErrorCount").GetInt32() >= 1
+        );
 
         var list = await fixture.Client.GetAsync(
             $"/{GatewaySmokeFixture.DashboardPrefix}/api/archives?keyword=smoke"
         );
         using var listDoc = JsonDocument.Parse(await list.Content.ReadAsStringAsync());
-        Assert.Contains(
-            listDoc.RootElement.GetProperty("data").EnumerateArray(),
-            a => a.GetProperty("id").GetInt64() == id
+        Assert.Contains(listDoc.RootElement.GetProperty("data").EnumerateArray(), a =>
+            a.GetProperty("id").GetInt64() == id
         );
 
         var export = await fixture.Client.GetAsync(

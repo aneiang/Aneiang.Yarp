@@ -19,6 +19,7 @@ public sealed record AlertMaintenanceWindow
     public string? Scope { get; init; }
     public int StartHour { get; init; }
     public int EndHour { get; init; }
+
     /// <summary>Comma-separated day numbers: 0=Sunday … 6=Saturday. Empty = every day.</summary>
     public string DaysOfWeek { get; init; } = string.Empty;
     public bool Enabled { get; init; } = true;
@@ -68,7 +69,9 @@ public sealed class AlertNoiseReductionService
     private readonly object _gate = new();
 
     private readonly List<AlertMaintenanceWindow> _windows = new();
-    private readonly ConcurrentDictionary<string, DateTimeOffset> _lastSent = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, DateTimeOffset> _lastSent = new(
+        StringComparer.Ordinal
+    );
     private readonly ConcurrentDictionary<string, int> _batchCounts = new(StringComparer.Ordinal);
 
     private long _delivered;
@@ -102,7 +105,9 @@ public sealed class AlertNoiseReductionService
             window = window with { Id = Guid.NewGuid().ToString("N") };
         lock (_gate)
         {
-            _windows.RemoveAll(w => string.Equals(w.Id, window.Id, StringComparison.OrdinalIgnoreCase));
+            _windows.RemoveAll(w =>
+                string.Equals(w.Id, window.Id, StringComparison.OrdinalIgnoreCase)
+            );
             _windows.Add(window);
             Persist();
         }
@@ -112,9 +117,9 @@ public sealed class AlertNoiseReductionService
     {
         lock (_gate)
         {
-            var removed = _windows.RemoveAll(w =>
-                string.Equals(w.Id, id, StringComparison.OrdinalIgnoreCase)
-            ) > 0;
+            var removed =
+                _windows.RemoveAll(w => string.Equals(w.Id, id, StringComparison.OrdinalIgnoreCase))
+                > 0;
             if (removed)
                 Persist();
             return removed;
@@ -255,7 +260,11 @@ public sealed class AlertNoiseReductionService
                     : rule.ScopeKind switch
                     {
                         AlertScopeKind.Cluster => routes.Count(r =>
-                            string.Equals(r.ClusterId, rule.Scope, StringComparison.OrdinalIgnoreCase)
+                            string.Equals(
+                                r.ClusterId,
+                                rule.Scope,
+                                StringComparison.OrdinalIgnoreCase
+                            )
                         ),
                         AlertScopeKind.Route => 1,
                         _ => routes.Count,
@@ -274,7 +283,9 @@ public sealed class AlertNoiseReductionService
                     },
                     ct
                 );
-                sampleTrace = rows.FirstOrDefault(r => !string.IsNullOrWhiteSpace(r.TraceId))?.TraceId;
+                sampleTrace = rows.FirstOrDefault(r =>
+                    !string.IsNullOrWhiteSpace(r.TraceId)
+                )?.TraceId;
             }
         }
         catch
@@ -288,10 +299,10 @@ public sealed class AlertNoiseReductionService
         links.Add("Archive: /apigateway/archives");
         links.Add("Mitigate: /apigateway/auto-mitigation");
 
-        return
-            $"{baseMessage} Fingerprint: {BuildFingerprint(rule, incident)}."
+        return $"{baseMessage} Fingerprint: {BuildFingerprint(rule, incident)}."
             + $" Affected routes: {affectedRoutes}."
-            + " " + string.Join(" | ", links);
+            + " "
+            + string.Join(" | ", links);
     }
 
     /// <summary>Whether a rule falls inside an enabled maintenance window.</summary>
@@ -309,9 +320,10 @@ public sealed class AlertNoiseReductionService
                     continue;
 
                 var hour = local.Hour;
-                var inRange = w.StartHour <= w.EndHour
-                    ? hour >= w.StartHour && hour < w.EndHour
-                    : hour >= w.StartHour || hour < w.EndHour;
+                var inRange =
+                    w.StartHour <= w.EndHour
+                        ? hour >= w.StartHour && hour < w.EndHour
+                        : hour >= w.StartHour || hour < w.EndHour;
                 if (inRange)
                     return true;
             }
@@ -336,8 +348,11 @@ public sealed class AlertNoiseReductionService
     }
 
     private string? ResolveCluster(string routeId) =>
-        _config?.GetRoutes()
-            .FirstOrDefault(r => string.Equals(r.RouteId, routeId, StringComparison.OrdinalIgnoreCase))
+        _config
+            ?.GetRoutes()
+            .FirstOrDefault(r =>
+                string.Equals(r.RouteId, routeId, StringComparison.OrdinalIgnoreCase)
+            )
             ?.ClusterId;
 
     private static bool MatchesScope(AlertMaintenanceWindow w, MetricAlertRule rule)
@@ -372,13 +387,20 @@ public sealed class AlertNoiseReductionService
                 if (!System.IO.File.Exists(_path))
                     return;
                 var json = System.IO.File.ReadAllText(_path);
-                var loaded = JsonSerializer.Deserialize<List<AlertMaintenanceWindow>>(json, FileJson);
+                var loaded = JsonSerializer.Deserialize<List<AlertMaintenanceWindow>>(
+                    json,
+                    FileJson
+                );
                 if (loaded is not null)
                     _windows.AddRange(loaded);
             }
             catch (Exception ex)
             {
-                _logger?.LogWarning(ex, "Alert noise-reduction config at {Path} could not be read", _path);
+                _logger?.LogWarning(
+                    ex,
+                    "Alert noise-reduction config at {Path} could not be read",
+                    _path
+                );
             }
         }
     }
@@ -396,7 +418,11 @@ public sealed class AlertNoiseReductionService
         }
         catch (Exception ex)
         {
-            _logger?.LogWarning(ex, "Alert noise-reduction config could not be written to {Path}", _path);
+            _logger?.LogWarning(
+                ex,
+                "Alert noise-reduction config could not be written to {Path}",
+                _path
+            );
         }
     }
 

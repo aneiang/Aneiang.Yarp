@@ -613,7 +613,10 @@ public sealed class MetricAlertService : IMetricAlertService
             {
                 Id = "inc_" + Guid.NewGuid().ToString("n")[..12],
                 RuleId = rule.Id,
-                Fingerprint = AlertNoiseReductionService.BuildFingerprint(rule, new MetricAlertIncident { RuleId = rule.Id }),
+                Fingerprint = AlertNoiseReductionService.BuildFingerprint(
+                    rule,
+                    new MetricAlertIncident { RuleId = rule.Id }
+                ),
                 RuleName = rule.Name,
                 Kind = rule.Kind,
                 ScopeKind = rule.ScopeKind,
@@ -782,7 +785,9 @@ public sealed class MetricAlertService : IMetricAlertService
         {
             var active = _incidents
                 .Where(i => i.State == AlertIncidentState.Firing)
-                .Select(i => (Rule: _rules.TryGetValue(i.RuleId, out var r) ? r : rule, Incident: i))
+                .Select(i =>
+                    (Rule: _rules.TryGetValue(i.RuleId, out var r) ? r : rule, Incident: i)
+                )
                 .ToList();
             noiseDecision = _noise.Evaluate(rule, incident, active, now);
             if (noiseDecision.Suppressed)
@@ -829,7 +834,9 @@ public sealed class MetricAlertService : IMetricAlertService
         }
 
         var severity =
-            resolved || noiseDecision?.DowngradedToInfo == true ? "Info" : MapSeverity(rule.Severity);
+            resolved || noiseDecision?.DowngradedToInfo == true
+                ? "Info"
+                : MapSeverity(rule.Severity);
 
         if (!resolved && _noise is not null)
             message = await _noise.EnrichMessageAsync(rule, incident, message);

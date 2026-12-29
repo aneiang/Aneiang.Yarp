@@ -123,7 +123,6 @@ public class DynamicYarpConfigService : IDynamicYarpConfigService, IHostedServic
         CancellationToken cancellationToken = default
     ) => _lifecycle.SwitchEnvironmentAsync(environment, cancellationToken);
 
-
     /// <inheritdoc />
     public IReadOnlyList<RouteConfig> GetRoutes() => _routeManager.GetRoutes();
 

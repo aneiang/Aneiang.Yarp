@@ -33,10 +33,7 @@ public class RouteTimeoutIntegrationTests : IAsyncLifetime
 
     public RouteTimeoutIntegrationTests()
     {
-        _root = Path.Combine(
-            Path.GetTempPath(),
-            "yarp-timeout-" + Guid.NewGuid().ToString("N")
-        );
+        _root = Path.Combine(Path.GetTempPath(), "yarp-timeout-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_root);
     }
 
@@ -104,9 +101,7 @@ public class RouteTimeoutIntegrationTests : IAsyncLifetime
             )
             .Build();
 
-        var route = Assert.Single(
-            YarpConfigParser.ParseRoutes(configuration.GetSection("Routes"))
-        );
+        var route = Assert.Single(YarpConfigParser.ParseRoutes(configuration.GetSection("Routes")));
 
         Assert.Equal(TimeSpan.FromSeconds(1), route.Timeout);
         Assert.Equal("gw-timeout-5s", route.TimeoutPolicy);
@@ -175,8 +170,8 @@ public class RouteTimeoutIntegrationTests : IAsyncLifetime
     }
 
     private static string AddressOf(WebApplication app) =>
-        app.Services
-            .GetRequiredService<IServer>()
+        app
+            .Services.GetRequiredService<IServer>()
             .Features.Get<IServerAddressesFeature>()!
             .Addresses.First();
 }

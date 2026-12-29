@@ -491,7 +491,11 @@ public class AIService
                     {
                         // A malformed argument payload is treated as "no arguments" so the
                         // tool call still proceeds; the parse error is recorded for diagnosis.
-                        _logger.LogWarning(ex, "Invalid JSON arguments from LLM for tool {ToolName}", name);
+                        _logger.LogWarning(
+                            ex,
+                            "Invalid JSON arguments from LLM for tool {ToolName}",
+                            name
+                        );
                     }
                     var sw = System.Diagnostics.Stopwatch.StartNew();
                     var result = await _functionService.ExecuteReadToolAsync(name, parsedArgs);

@@ -20,8 +20,11 @@ namespace Aneiang.Yarp.UnitTests;
 /// </summary>
 public class IncidentTimelineServiceTests
 {
-    private static (IncidentTimelineService Service, SqliteProxyLogRepository Repo, string Path)
-        BuildService()
+    private static (
+        IncidentTimelineService Service,
+        SqliteProxyLogRepository Repo,
+        string Path
+    ) BuildService()
     {
         var path = Path.Combine(Path.GetTempPath(), $"incident-{Guid.NewGuid():N}.db");
         var options = new StorageOptions
@@ -121,7 +124,8 @@ public class IncidentTimelineServiceTests
         }
         finally
         {
-            if (File.Exists(path)) File.Delete(path);
+            if (File.Exists(path))
+                File.Delete(path);
         }
     }
 
@@ -135,16 +139,29 @@ public class IncidentTimelineServiceTests
             for (var i = 0; i < 3; i++)
             {
                 var tid = "bad-" + i;
-                await repo.RecordRequestStartedAsync(Start(tid, now.AddSeconds(-i), "http://back-bad"));
+                await repo.RecordRequestStartedAsync(
+                    Start(tid, now.AddSeconds(-i), "http://back-bad")
+                );
                 await repo.WriteBatchAsync(
-                    new[] { Completion(tid, now.AddSeconds(-i), 504, "ConnectFailure", "http://back-bad") },
+                    new[]
+                    {
+                        Completion(
+                            tid,
+                            now.AddSeconds(-i),
+                            504,
+                            "ConnectFailure",
+                            "http://back-bad"
+                        ),
+                    },
                     new ProxyLogBodyEntity?[] { null }
                 );
             }
             for (var i = 0; i < 3; i++)
             {
                 var tid = "good-" + i;
-                await repo.RecordRequestStartedAsync(Start(tid, now.AddSeconds(-i), "http://back-good"));
+                await repo.RecordRequestStartedAsync(
+                    Start(tid, now.AddSeconds(-i), "http://back-good")
+                );
                 await repo.WriteBatchAsync(
                     new[] { Completion(tid, now.AddSeconds(-i), 200, null, "http://back-good") },
                     new ProxyLogBodyEntity?[] { null }
@@ -159,7 +176,8 @@ public class IncidentTimelineServiceTests
         }
         finally
         {
-            if (File.Exists(path)) File.Delete(path);
+            if (File.Exists(path))
+                File.Delete(path);
         }
     }
 
@@ -183,7 +201,8 @@ public class IncidentTimelineServiceTests
         }
         finally
         {
-            if (File.Exists(path)) File.Delete(path);
+            if (File.Exists(path))
+                File.Delete(path);
         }
     }
 
@@ -212,7 +231,8 @@ public class IncidentTimelineServiceTests
         }
         finally
         {
-            if (File.Exists(path)) File.Delete(path);
+            if (File.Exists(path))
+                File.Delete(path);
         }
     }
 
@@ -241,45 +261,66 @@ public class IncidentTimelineServiceTests
         }
         finally
         {
-            if (File.Exists(path)) File.Delete(path);
+            if (File.Exists(path))
+                File.Delete(path);
         }
     }
 
     private sealed class FakePublisher : IGatewaySnapshotPublisher
     {
         public GatewaySnapshot Current => GatewaySnapshot.Empty;
+
         public GatewaySnapshot Publish(GatewaySnapshot snapshot) => snapshot;
     }
 
     private sealed class FakeLogQuery : IDashboardLogQueryService
     {
         public ProxyLogStoreSnapshot GetLogs(int count = 100) => new();
+
         public ProxyLogStoreSnapshot GetLogsPage(int page = 1, int pageSize = 100) => new();
+
         public void ClearLogs() { }
+
         public Task<ProxyLogSearchResult> GetHistoryLogsAsync(
             ProxyLogSearchRequest request,
             CancellationToken ct = default
         ) => Task.FromResult(new ProxyLogSearchResult());
-        public Task<ProxyLogDetailResult?> GetLogDetailAsync(long metaId, CancellationToken ct = default) =>
-            Task.FromResult<ProxyLogDetailResult?>(null);
-        public Task<ProxyLogFilterOptions> GetHistoryFilterOptionsAsync(CancellationToken ct = default) =>
-            Task.FromResult(new ProxyLogFilterOptions());
+
+        public Task<ProxyLogDetailResult?> GetLogDetailAsync(
+            long metaId,
+            CancellationToken ct = default
+        ) => Task.FromResult<ProxyLogDetailResult?>(null);
+
+        public Task<ProxyLogFilterOptions> GetHistoryFilterOptionsAsync(
+            CancellationToken ct = default
+        ) => Task.FromResult(new ProxyLogFilterOptions());
     }
 
     private sealed class FakeConfigPersistence : IConfigPersistenceService
     {
         public Task<JsonElement> ExportFullConfigAsync() =>
             Task.FromResult(JsonDocument.Parse("{}").RootElement.Clone());
-        public Task<ImportResult> ImportFullConfigAsync(JsonElement config, string? clientIp = null) =>
-            Task.FromResult(new ImportResult());
-        public Task<ConfigSnapshot> SaveSnapshotAsync(string? description = null, string? clientIp = null) =>
-            Task.FromResult(new ConfigSnapshot());
+
+        public Task<ImportResult> ImportFullConfigAsync(
+            JsonElement config,
+            string? clientIp = null
+        ) => Task.FromResult(new ImportResult());
+
+        public Task<ConfigSnapshot> SaveSnapshotAsync(
+            string? description = null,
+            string? clientIp = null
+        ) => Task.FromResult(new ConfigSnapshot());
+
         public Task<IReadOnlyList<ConfigSnapshot>> GetHistoryAsync() =>
             Task.FromResult<IReadOnlyList<ConfigSnapshot>>(Array.Empty<ConfigSnapshot>());
+
         public IReadOnlyList<ConfigSnapshot> GetHistory() => Array.Empty<ConfigSnapshot>();
+
         public Task<bool> RollbackAsync(string versionId, string? clientIp = null) =>
             Task.FromResult(false);
+
         public Task ClearHistoryAsync() => Task.CompletedTask;
+
         public ValidationResult ValidateConfig(JsonElement config) => new();
     }
 }

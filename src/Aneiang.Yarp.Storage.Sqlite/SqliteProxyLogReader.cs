@@ -206,8 +206,17 @@ internal sealed class SqliteProxyLogReader
         string? traceId
     ) =>
         QueryHelper.BuildWhereClause(
-            routeId, clusterId, level, statusCodeMin, statusCodeMax,
-            startTime, endTime, keyword, eventType, upstreamPath, traceId
+            routeId,
+            clusterId,
+            level,
+            statusCodeMin,
+            statusCodeMax,
+            startTime,
+            endTime,
+            keyword,
+            eventType,
+            upstreamPath,
+            traceId
         );
 
     private void AddSearchParams(
@@ -225,7 +234,17 @@ internal sealed class SqliteProxyLogReader
         string? traceId
     ) =>
         QueryHelper.AddParams(
-            command, routeId, clusterId, level, statusCodeMin, statusCodeMax,
-            startTime, endTime, keyword, eventType, upstreamPath, traceId
+            command,
+            routeId,
+            clusterId,
+            level,
+            statusCodeMin,
+            statusCodeMax,
+            startTime,
+            endTime,
+            keyword,
+            eventType,
+            upstreamPath,
+            traceId
         );
 }

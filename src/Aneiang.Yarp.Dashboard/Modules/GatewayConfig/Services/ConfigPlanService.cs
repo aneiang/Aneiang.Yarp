@@ -68,21 +68,42 @@ public sealed class ConfigPlanService
         );
 
         var findings = new List<ConfigPlanFinding>(parseErrors);
-        var validation = await _validator.ValidateBatchAsync(candidateRoutes, candidateClusters, ct);
-        findings.AddRange(
-            validation.Errors.Select(i =>
-                new ConfigPlanFinding("error", i.Field, i.Message, i.Hint)
-            )
+        var validation = await _validator.ValidateBatchAsync(
+            candidateRoutes,
+            candidateClusters,
+            ct
         );
         findings.AddRange(
-            validation.Warnings.Select(i =>
-                new ConfigPlanFinding("warning", i.Field, i.Message, i.Hint)
-            )
+            validation.Errors.Select(i => new ConfigPlanFinding(
+                "error",
+                i.Field,
+                i.Message,
+                i.Hint
+            ))
+        );
+        findings.AddRange(
+            validation.Warnings.Select(i => new ConfigPlanFinding(
+                "warning",
+                i.Field,
+                i.Message,
+                i.Hint
+            ))
         );
 
-        var impact = BuildImpact(currentRoutes, currentClusters, candidateRoutes, candidateClusters);
+        var impact = BuildImpact(
+            currentRoutes,
+            currentClusters,
+            candidateRoutes,
+            candidateClusters
+        );
         findings.AddRange(
-            CheckCapacityAndRoutes(currentRoutes, currentClusters, candidateRoutes, candidateClusters, impact)
+            CheckCapacityAndRoutes(
+                currentRoutes,
+                currentClusters,
+                candidateRoutes,
+                candidateClusters,
+                impact
+            )
         );
 
         var now = DateTime.UtcNow;
@@ -140,7 +161,8 @@ public sealed class ConfigPlanService
             RollbackPlan = new ConfigPlanRollback
             {
                 TargetVersion = currentVersion,
-                Description = $"回滚至当前运行版本 v{currentVersion}（预计影响 {traffic.AffectedPercent:F1}% 近 24h 流量）",
+                Description =
+                    $"回滚至当前运行版本 v{currentVersion}（预计影响 {traffic.AffectedPercent:F1}% 近 24h 流量）",
             },
         };
 
@@ -193,12 +215,16 @@ public sealed class ConfigPlanService
 
         var currentVersion = _executionPlans.Current.SnapshotVersion;
         var guard = expectedVersion ?? cached.Report.ExpectedVersion;
-        if (guard != cached.Report.ExpectedVersion || currentVersion != cached.Report.ExpectedVersion)
+        if (
+            guard != cached.Report.ExpectedVersion
+            || currentVersion != cached.Report.ExpectedVersion
+        )
             return (
                 new ConfigPlanApplyResult
                 {
                     Success = false,
-                    Message = $"配置版本已变更：预演基于 v{cached.Report.ExpectedVersion}，当前 v{currentVersion}，请重新预演",
+                    Message =
+                        $"配置版本已变更：预演基于 v{cached.Report.ExpectedVersion}，当前 v{currentVersion}，请重新预演",
                     AppliedVersion = currentVersion,
                 },
                 true
@@ -271,7 +297,10 @@ public sealed class ConfigPlanService
 
                 var rpRoutes = GetProperty(reverseProxy, "Routes", "routes");
                 var rpClusters = GetProperty(reverseProxy, "Clusters", "clusters");
-                if (rpRoutes.ValueKind != JsonValueKind.Object || rpClusters.ValueKind != JsonValueKind.Object)
+                if (
+                    rpRoutes.ValueKind != JsonValueKind.Object
+                    || rpClusters.ValueKind != JsonValueKind.Object
+                )
                 {
                     errors.Add(
                         new ConfigPlanFinding(
@@ -322,21 +351,31 @@ public sealed class ConfigPlanService
                     if (!string.IsNullOrWhiteSpace(clusterId))
                     {
                         var existing = clusters.FirstOrDefault(c =>
-                            string.Equals(c.ClusterId, clusterId, StringComparison.OrdinalIgnoreCase)
+                            string.Equals(
+                                c.ClusterId,
+                                clusterId,
+                                StringComparison.OrdinalIgnoreCase
+                            )
                         );
                         var destinations = existing?.Destinations is null
-                            ? new Dictionary<string, DestinationConfig>(StringComparer.OrdinalIgnoreCase)
+                            ? new Dictionary<string, DestinationConfig>(
+                                StringComparer.OrdinalIgnoreCase
+                            )
                             : new Dictionary<string, DestinationConfig>(
                                 existing.Destinations,
                                 StringComparer.OrdinalIgnoreCase
                             );
                         foreach (var dest in dests.EnumerateObject())
                         {
-                            var address = dest.Value.ValueKind == JsonValueKind.String
-                                ? dest.Value.GetString()
-                                : GetProperty(dest.Value, "address", "Address").GetString();
+                            var address =
+                                dest.Value.ValueKind == JsonValueKind.String
+                                    ? dest.Value.GetString()
+                                    : GetProperty(dest.Value, "address", "Address").GetString();
                             if (!string.IsNullOrWhiteSpace(address))
-                                destinations[dest.Name] = new DestinationConfig { Address = address };
+                                destinations[dest.Name] = new DestinationConfig
+                                {
+                                    Address = address,
+                                };
                         }
                         var updated = (existing ?? new ClusterConfig { ClusterId = clusterId }) with
                         {
@@ -450,8 +489,7 @@ public sealed class ConfigPlanService
                 impact.ChangedClusters.Add(id);
                 var delta = new ConfigPlanDestinationDelta { ClusterId = id };
                 var oldDests = current.Destinations ?? new Dictionary<string, DestinationConfig>();
-                var newDests =
-                    candidateClusterMap[id].Destinations
+                var newDests = candidateClusterMap[id].Destinations
                     ?? new Dictionary<string, DestinationConfig>();
                 foreach (var name in newDests.Keys)
                 {
@@ -500,12 +538,12 @@ public sealed class ConfigPlanService
     private static Dictionary<string, string>? SerializeHeaders(
         IReadOnlyList<RouteHeader>? headers
     ) =>
-        headers?.Select((h, i) =>
-            (
-                Key: $"{i}:{h.Name}",
-                Value: $"{HeaderValues(h)}|{h.IsCaseSensitive}|{h.Mode}"
+        headers
+            ?.Select(
+                (h, i) =>
+                    (Key: $"{i}:{h.Name}", Value: $"{HeaderValues(h)}|{h.IsCaseSensitive}|{h.Mode}")
             )
-        ).ToDictionary(x => x.Key, x => x.Value, StringComparer.OrdinalIgnoreCase);
+            .ToDictionary(x => x.Key, x => x.Value, StringComparer.OrdinalIgnoreCase);
 
     private static string HeaderValues(RouteHeader header) =>
         header.Values is null ? string.Empty : string.Join(',', header.Values);
@@ -552,9 +590,13 @@ public sealed class ConfigPlanService
             impact.AddedRoutes.Concat(impact.ChangedRoutes),
             StringComparer.OrdinalIgnoreCase
         );
-        var otherRoutes = candidateRoutes.Where(r => !changed.Contains(r.RouteId ?? string.Empty)).ToList();
+        var otherRoutes = candidateRoutes
+            .Where(r => !changed.Contains(r.RouteId ?? string.Empty))
+            .ToList();
 
-        foreach (var route in candidateRoutes.Where(r => changed.Contains(r.RouteId ?? string.Empty)))
+        foreach (
+            var route in candidateRoutes.Where(r => changed.Contains(r.RouteId ?? string.Empty))
+        )
         {
             var path = route.Match?.Path;
             if (string.IsNullOrWhiteSpace(path))
@@ -604,8 +646,7 @@ public sealed class ConfigPlanService
             }
 
             var usable = dests.Count(d =>
-                !string.IsNullOrWhiteSpace(d.Value?.Address)
-                && !IsZeroWeight(d.Value?.Metadata)
+                !string.IsNullOrWhiteSpace(d.Value?.Address) && !IsZeroWeight(d.Value?.Metadata)
             );
             if (usable == 0)
             {
@@ -622,8 +663,7 @@ public sealed class ConfigPlanService
             )
             {
                 var oldUsable = old.Destinations.Count(d =>
-                    !string.IsNullOrWhiteSpace(d.Value?.Address)
-                    && !IsZeroWeight(d.Value?.Metadata)
+                    !string.IsNullOrWhiteSpace(d.Value?.Address) && !IsZeroWeight(d.Value?.Metadata)
                 );
                 if (oldUsable > 0 && usable < oldUsable * 0.5)
                 {
@@ -668,14 +708,15 @@ public sealed class ConfigPlanService
 
         // A cluster deletion or destination change affects every route bound to that cluster.
         var changedClusters = new HashSet<string>(
-            impact.RemovedClusters.Concat(
-                impact.DestinationDeltas.Select(d => d.ClusterId)
-            ),
+            impact.RemovedClusters.Concat(impact.DestinationDeltas.Select(d => d.ClusterId)),
             StringComparer.OrdinalIgnoreCase
         );
         foreach (var route in candidateRoutes)
         {
-            if (!string.IsNullOrWhiteSpace(route.ClusterId) && changedClusters.Contains(route.ClusterId!))
+            if (
+                !string.IsNullOrWhiteSpace(route.ClusterId)
+                && changedClusters.Contains(route.ClusterId!)
+            )
                 routeIds.Add(route.RouteId ?? string.Empty);
         }
 
@@ -702,9 +743,7 @@ public sealed class ConfigPlanService
     )
     {
         var findings = new List<ConfigPlanFinding>();
-        var timed = candidateRoutes
-            .Where(r => r.Timeout is { } t && t > TimeSpan.Zero)
-            .ToList();
+        var timed = candidateRoutes.Where(r => r.Timeout is { } t && t > TimeSpan.Zero).ToList();
         if (timed.Count == 0)
             return findings;
 
@@ -712,7 +751,11 @@ public sealed class ConfigPlanService
         var p95ByRoute = stats
             .Where(s => !string.IsNullOrWhiteSpace(s.RouteId))
             .GroupBy(s => s.RouteId!, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => g.Max(s => s.P95LatencyMs), StringComparer.OrdinalIgnoreCase);
+            .ToDictionary(
+                g => g.Key,
+                g => g.Max(s => s.P95LatencyMs),
+                StringComparer.OrdinalIgnoreCase
+            );
 
         foreach (var route in timed)
         {

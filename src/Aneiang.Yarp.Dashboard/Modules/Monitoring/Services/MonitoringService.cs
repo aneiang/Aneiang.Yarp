@@ -45,7 +45,11 @@ public sealed class MonitoringService
     )
     {
         var items = await GetMergedEndpointsAsync(
-            windowMinutes, clusterId, ct, thresholdMs, bucketMinutes
+            windowMinutes,
+            clusterId,
+            ct,
+            thresholdMs,
+            bucketMinutes
         );
         var filtered = items
             .Where(e => e.SlowCount > 0)
@@ -74,25 +78,35 @@ public sealed class MonitoringService
     )
     {
         var items = await GetMergedEndpointsAsync(
-            windowMinutes, clusterId, ct, thresholdMs, bucketMinutes
+            windowMinutes,
+            clusterId,
+            ct,
+            thresholdMs,
+            bucketMinutes
         );
         var normalizedErrorType = ProxyLogErrorClassifier.NormalizeFilter(errorType);
         var filter = keyword?.Trim();
         var filtered = items
             .Where(e => e.ErrorCount > 0 || e.GatewayErrorCount > 0)
-            .Where(e => normalizedErrorType switch
-            {
-                ProxyLogErrorClassifier.Gateway => e.GatewayErrorCount > 0,
-                ProxyLogErrorClassifier.Downstream => e.DownstreamErrorCount > 0,
-                _ => true,
-            })
-            .Where(e => string.IsNullOrEmpty(filter)
+            .Where(e =>
+                normalizedErrorType switch
+                {
+                    ProxyLogErrorClassifier.Gateway => e.GatewayErrorCount > 0,
+                    ProxyLogErrorClassifier.Downstream => e.DownstreamErrorCount > 0,
+                    _ => true,
+                }
+            )
+            .Where(e =>
+                string.IsNullOrEmpty(filter)
                 || e.Path.Contains(filter, StringComparison.OrdinalIgnoreCase)
                 || e.Method.Contains(filter, StringComparison.OrdinalIgnoreCase)
-                || e.ClusterName.Contains(filter, StringComparison.OrdinalIgnoreCase))
-            .OrderByDescending(e => normalizedErrorType == ProxyLogErrorClassifier.Downstream
-                ? e.DownstreamErrorCount
-                : e.ErrorCount)
+                || e.ClusterName.Contains(filter, StringComparison.OrdinalIgnoreCase)
+            )
+            .OrderByDescending(e =>
+                normalizedErrorType == ProxyLogErrorClassifier.Downstream
+                    ? e.DownstreamErrorCount
+                    : e.ErrorCount
+            )
             .ThenByDescending(e => e.GatewayErrorCount)
             .ToList();
 
@@ -183,7 +197,8 @@ public sealed class MonitoringService
                 startTime.Minute / bucketMinutes * bucketMinutes,
                 0
             );
-            var bucketCount = (int)Math.Ceiling((now - firstBucket).TotalMinutes / bucketMinutes) + 1;
+            var bucketCount =
+                (int)Math.Ceiling((now - firstBucket).TotalMinutes / bucketMinutes) + 1;
 
             ServiceOfflineSegment? open = null;
             for (var i = 0; i < bucketCount; i++)
@@ -192,19 +207,20 @@ public sealed class MonitoringService
                 byBucket.TryGetValue(bucketTime, out var bucket);
                 var requestCount = bucket?.RequestCount ?? 0;
                 var gatewayErrors = bucket?.GatewayErrorCount ?? 0;
-                var status = requestCount == 0
-                    ? 0
-                    : gatewayErrors >= threshold
-                        ? 2
-                        : 1;
+                var status =
+                    requestCount == 0 ? 0
+                    : gatewayErrors >= threshold ? 2
+                    : 1;
 
-                item.Timeline.Add(new ServiceTimelinePoint
-                {
-                    Time = bucketTime,
-                    Status = status,
-                    Requests = requestCount,
-                    GatewayErrors = gatewayErrors,
-                });
+                item.Timeline.Add(
+                    new ServiceTimelinePoint
+                    {
+                        Time = bucketTime,
+                        Status = status,
+                        Requests = requestCount,
+                        GatewayErrors = gatewayErrors,
+                    }
+                );
 
                 if (status == 2)
                 {
@@ -248,15 +264,17 @@ public sealed class MonitoringService
             item.OfflineSegmentTotal = item.OfflineSegments.Count;
             if (item.OfflineSegments.Count > MaxOfflineSegments)
             {
-                item.OfflineSegments = item.OfflineSegments
-                    .TakeLast(MaxOfflineSegments)
-                    .ToList();
+                item.OfflineSegments = item.OfflineSegments.TakeLast(MaxOfflineSegments).ToList();
             }
             return item;
         });
 
         var all = tasks
-            .OrderBy(s => s.Status == "offline" ? 0 : s.Status == "online" ? 1 : 2)
+            .OrderBy(s =>
+                s.Status == "offline" ? 0
+                : s.Status == "online" ? 1
+                : 2
+            )
             .ThenBy(s => s.ClusterName, StringComparer.Ordinal)
             .ToList();
 
@@ -314,15 +332,16 @@ public sealed class MonitoringService
         var minutes = Math.Clamp(windowMinutes, 1, 10080);
         var startTime = DateTime.Now.AddMinutes(-minutes);
         var stats = await _logs.GetEndpointStatsAsync(startTime, clusterId, ct);
-        var slowBuckets = thresholdMs <= 0
-            ? []
-            : await _logs.GetSlowEndpointBucketsAsync(
-                startTime,
-                bucketMinutes,
-                thresholdMs,
-                clusterId,
-                ct
-            );
+        var slowBuckets =
+            thresholdMs <= 0
+                ? []
+                : await _logs.GetSlowEndpointBucketsAsync(
+                    startTime,
+                    bucketMinutes,
+                    thresholdMs,
+                    clusterId,
+                    ct
+                );
 
         var patterns = _routes
             .GetRoutes()
@@ -331,11 +350,7 @@ public sealed class MonitoringService
                 r => string.IsNullOrEmpty(r.RouteKey) ? r.RouteId : r.RouteKey,
                 StringComparer.Ordinal
             )
-            .ToDictionary(
-                g => g.Key,
-                g => g.First().Match!.Path!,
-                StringComparer.Ordinal
-            );
+            .ToDictionary(g => g.Key, g => g.First().Match!.Path!, StringComparer.Ordinal);
 
         var clusterNames = _clusters
             .GetClusters()
@@ -349,10 +364,16 @@ public sealed class MonitoringService
         // routes are weighted by sample count; this is an approximation, not a global sort.
         var merged = new Dictionary<string, EndpointMonitorItem>(StringComparer.Ordinal);
 
-        EndpointMonitorItem GetOrAdd(string? method, string? rawPath, string? routeId, string? clusterId)
+        EndpointMonitorItem GetOrAdd(
+            string? method,
+            string? rawPath,
+            string? routeId,
+            string? clusterId
+        )
         {
             var normalized = EndpointPathNormalizer.Normalize(
-                rawPath, patterns.GetValueOrDefault(routeId ?? string.Empty)
+                rawPath,
+                patterns.GetValueOrDefault(routeId ?? string.Empty)
             );
             var verb = string.IsNullOrEmpty(method) ? "ANY" : method!;
             var key = $"{verb}\u0001{normalized}\u0001{clusterId}";
@@ -378,10 +399,11 @@ public sealed class MonitoringService
         {
             var item = GetOrAdd(stat.Method, stat.UpstreamPath, stat.RouteId, stat.ClusterId);
             var weight = item.TotalCount + stat.TotalCount;
-            item.AvgLatencyMs = weight == 0
-                ? 0
-                : (item.AvgLatencyMs * item.TotalCount + stat.AvgLatencyMs * stat.TotalCount)
-                    / weight;
+            item.AvgLatencyMs =
+                weight == 0
+                    ? 0
+                    : (item.AvgLatencyMs * item.TotalCount + stat.AvgLatencyMs * stat.TotalCount)
+                        / weight;
             item.P50LatencyMs = Math.Max(item.P50LatencyMs, stat.P50LatencyMs);
             item.P95LatencyMs = Math.Max(item.P95LatencyMs, stat.P95LatencyMs);
             item.P99LatencyMs = Math.Max(item.P99LatencyMs, stat.P99LatencyMs);
@@ -399,7 +421,12 @@ public sealed class MonitoringService
         var slowBucketsByKey = new Dictionary<string, HashSet<DateTime>>(StringComparer.Ordinal);
         foreach (var bucket in slowBuckets)
         {
-            var item = GetOrAdd(bucket.Method, bucket.UpstreamPath, bucket.RouteId, bucket.ClusterId);
+            var item = GetOrAdd(
+                bucket.Method,
+                bucket.UpstreamPath,
+                bucket.RouteId,
+                bucket.ClusterId
+            );
             var key = $"{item.Method}\u0001{item.Path}\u0001{item.ClusterId}";
             slowByKey[key] = item;
             if (!activeBuckets.TryGetValue(key, out var active))
@@ -412,8 +439,10 @@ public sealed class MonitoringService
                 slowSet = new HashSet<DateTime>();
                 slowBucketsByKey[key] = slowSet;
             }
-            if (bucket.RequestCount > 0) active.Add(bucket.TimeBucket);
-            if (bucket.SlowCount <= 0) continue;
+            if (bucket.RequestCount > 0)
+                active.Add(bucket.TimeBucket);
+            if (bucket.SlowCount <= 0)
+                continue;
 
             item.SlowCount += bucket.SlowCount;
             slowSet.Add(bucket.TimeBucket);
@@ -426,15 +455,13 @@ public sealed class MonitoringService
             var slowCount = slowBucketsByKey.GetValueOrDefault(pair.Key)?.Count ?? 0;
             item.ActiveBuckets = activeCount;
             item.SlowBuckets = slowCount;
-            item.SlowRatio = item.TotalCount == 0
-                ? 0
-                : 100d * item.SlowCount / item.TotalCount;
+            item.SlowRatio = item.TotalCount == 0 ? 0 : 100d * item.SlowCount / item.TotalCount;
             // Persistent when most calls are slow, or when slow requests recur in
             // at least half of the buckets that had traffic.
-            item.SlowPattern = item.SlowRatio >= 50
-                || (slowCount >= 2 && slowCount * 2 >= activeCount)
-                ? "persistent"
-                : "occasional";
+            item.SlowPattern =
+                item.SlowRatio >= 50 || (slowCount >= 2 && slowCount * 2 >= activeCount)
+                    ? "persistent"
+                    : "occasional";
         }
 
         return merged.Values.ToList();

@@ -194,7 +194,11 @@ public class ConfigDiagnosticsController : ControllerBase
     )
     {
         long? expectedVersion = ConfigConcurrency.ReadExpectedVersion(Request);
-        if (!expectedVersion.HasValue && body.HasValue && body.Value.ValueKind == JsonValueKind.Object)
+        if (
+            !expectedVersion.HasValue
+            && body.HasValue
+            && body.Value.ValueKind == JsonValueKind.Object
+        )
         {
             if (
                 body.Value.TryGetProperty("expectedVersion", out var v)
@@ -212,9 +216,30 @@ public class ConfigDiagnosticsController : ControllerBase
         if (result is null)
             return NotFound(new { code = 404, message = "Plan not found or expired" });
         if (conflict)
-            return Conflict(new { code = 409, data = result, message = result.Message });
+            return Conflict(
+                new
+                {
+                    code = 409,
+                    data = result,
+                    message = result.Message,
+                }
+            );
         return result.Success
-            ? Ok(new { code = 200, data = result, message = result.Message })
-            : BadRequest(new { code = 400, data = result, message = result.Message });
+            ? Ok(
+                new
+                {
+                    code = 200,
+                    data = result,
+                    message = result.Message,
+                }
+            )
+            : BadRequest(
+                new
+                {
+                    code = 400,
+                    data = result,
+                    message = result.Message,
+                }
+            );
     }
 }

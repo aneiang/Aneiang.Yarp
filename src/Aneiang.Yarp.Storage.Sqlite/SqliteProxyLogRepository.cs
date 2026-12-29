@@ -145,17 +145,17 @@ public sealed class SqliteProxyLogRepository : IProxyLogRepository
         await DeleteExpiredChunksAsync(
             conn,
             ct,
-            "DELETE FROM proxy_logs_body WHERE MetaId IN (" +
-                "SELECT m.Id FROM proxy_logs_meta m WHERE m.Timestamp < datetime('now', @days || ' days') " +
-                "LIMIT 1000)",
+            "DELETE FROM proxy_logs_body WHERE MetaId IN ("
+                + "SELECT m.Id FROM proxy_logs_meta m WHERE m.Timestamp < datetime('now', @days || ' days') "
+                + "LIMIT 1000)",
             bodyRetentionDays
         );
         await DeleteExpiredChunksAsync(
             conn,
             ct,
-            "DELETE FROM proxy_logs_meta WHERE Id IN (" +
-                "SELECT Id FROM proxy_logs_meta WHERE Timestamp < datetime('now', @days || ' days') " +
-                "LIMIT 1000)",
+            "DELETE FROM proxy_logs_meta WHERE Id IN ("
+                + "SELECT Id FROM proxy_logs_meta WHERE Timestamp < datetime('now', @days || ' days') "
+                + "LIMIT 1000)",
             metaRetentionDays
         );
 
@@ -165,8 +165,7 @@ public sealed class SqliteProxyLogRepository : IProxyLogRepository
         // Minute aggregates are bounded by the same retention as the meta rows they summarize.
         // One DELETE is enough here: there are at most a few rows per minute and endpoint.
         await using var aggregateCmd = conn.CreateCommand();
-        aggregateCmd.CommandText =
-            "DELETE FROM proxy_log_minute_stats WHERE Bucket < @cutoff";
+        aggregateCmd.CommandText = "DELETE FROM proxy_log_minute_stats WHERE Bucket < @cutoff";
         aggregateCmd.Parameters.AddWithValue(
             "@cutoff",
             DateTime.Now.AddDays(-metaRetentionDays).ToString("yyyy-MM-dd'T'HH:mm")

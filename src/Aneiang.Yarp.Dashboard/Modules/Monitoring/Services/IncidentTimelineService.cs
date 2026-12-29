@@ -129,8 +129,7 @@ public sealed class IncidentTimelineService
 
         var filtered = string.IsNullOrWhiteSpace(gatewayError)
             ? rows
-            : rows
-                .Where(r =>
+            : rows.Where(r =>
                     string.Equals(r.GatewayError, gatewayError, StringComparison.OrdinalIgnoreCase)
                 )
                 .ToList();
@@ -176,11 +175,7 @@ public sealed class IncidentTimelineService
         CancellationToken ct
     )
     {
-        var baseline = new IncidentBaseline
-        {
-            RouteId = routeId,
-            WindowMinutes = windowMinutes,
-        };
+        var baseline = new IncidentBaseline { RouteId = routeId, WindowMinutes = windowMinutes };
         if (string.IsNullOrWhiteSpace(routeId))
             return baseline;
 
@@ -209,8 +204,7 @@ public sealed class IncidentTimelineService
         baseline.ErrorRate =
             baseline.TotalCount == 0 ? 0 : (double)baseline.ErrorCount / baseline.TotalCount;
 
-        var elapsed = rows
-            .Where(r => r.ElapsedMs.HasValue)
+        var elapsed = rows.Where(r => r.ElapsedMs.HasValue)
             .Select(r => r.ElapsedMs!.Value)
             .OrderBy(v => v)
             .ToList();
@@ -220,8 +214,7 @@ public sealed class IncidentTimelineService
             baseline.P95Ms = elapsed[Math.Clamp(index, 0, elapsed.Count - 1)];
         }
 
-        baseline.Destinations = rows
-            .GroupBy(r => r.Destination ?? "(unknown)")
+        baseline.Destinations = rows.GroupBy(r => r.Destination ?? "(unknown)")
             .Select(g => new IncidentBucket
             {
                 Name = g.Key,
@@ -292,8 +285,7 @@ public sealed class IncidentTimelineService
             },
             ct
         );
-        return rows
-            .Where(r => !string.Equals(r.TraceId, row.TraceId, StringComparison.Ordinal))
+        return rows.Where(r => !string.Equals(r.TraceId, row.TraceId, StringComparison.Ordinal))
             .OrderByDescending(r => r.StartedAt)
             .Take(10)
             .Select(ToSample)
@@ -371,9 +363,7 @@ public sealed class IncidentTimelineService
                 $"事故窗口内有 {configChanges.Count} 次配置变更，最近一次：{configChanges[0].Description ?? configChanges[0].VersionId}"
             );
             if (row.ConfigVersion.HasValue && currentVersion > row.ConfigVersion.Value)
-                evidence.Add(
-                    $"请求使用配置版本 v{row.ConfigVersion}，当前为 v{currentVersion}"
-                );
+                evidence.Add($"请求使用配置版本 v{row.ConfigVersion}，当前为 v{currentVersion}");
         }
         if (baseline != null && baseline.TotalCount > 0)
             evidence.Add(

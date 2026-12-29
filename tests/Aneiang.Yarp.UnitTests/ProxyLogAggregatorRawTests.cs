@@ -56,7 +56,10 @@ public class ProxyLogAggregatorRawTests
                 await cmd.ExecuteNonQueryAsync();
             }
 
-            var writer = new SqliteProxyLogBatchWriter(factory, NullLogger<SqliteProxyLogBatchWriter>.Instance);
+            var writer = new SqliteProxyLogBatchWriter(
+                factory,
+                NullLogger<SqliteProxyLogBatchWriter>.Instance
+            );
             await writer.EnsureInitializedAsync(CancellationToken.None);
             var aggregator = new SqliteProxyLogAggregator(factory, writer);
             var ct = CancellationToken.None;

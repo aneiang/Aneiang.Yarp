@@ -76,8 +76,7 @@ public sealed class YarpRequestCaptureMiddleware
                 routeId,
                 defaults,
                 out var settings
-            )
-            || _filter.IsSkippedRequest(context)
+            ) || _filter.IsSkippedRequest(context)
         )
         {
             await _next(context);
@@ -87,7 +86,8 @@ public sealed class YarpRequestCaptureMiddleware
         // Decide sampling once, up front. An unsampled request skips the expensive body
         // buffering and sanitization now; the same decision is reused after the response.
         // 5xx and slow requests are forced back in by ILogFilter.ShouldLog at that point.
-        var sampled = !settings.SamplingEnabled || Random.Shared.NextDouble() <= settings.SamplingRate;
+        var sampled =
+            !settings.SamplingEnabled || Random.Shared.NextDouble() <= settings.SamplingRate;
         context.Items[ProxyLogSampleKeys.Sampled] = sampled;
 
         // ── Phase 1: Capture request data (before _next) ──
@@ -111,10 +111,10 @@ public sealed class YarpRequestCaptureMiddleware
                     Method = context.Request.Method,
                     Path = upstreamPath,
                     RouteId = routeId,
-                    ClusterId = context.GetEndpoint()
+                    ClusterId = context
+                        .GetEndpoint()
                         ?.Metadata.GetMetadata<RouteModel>()
-                        ?.Config
-                        ?.ClusterId,
+                        ?.Config?.ClusterId,
                     ConfigVersion = plan.SnapshotVersion,
                     InstanceId = InstanceId,
                     PluginChain = BuildPluginChain(plan, routeId),

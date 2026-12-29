@@ -15,8 +15,11 @@ namespace Aneiang.Yarp.UnitTests;
 /// </summary>
 public class ProxyLogRequestStoreTests
 {
-    private static (SqliteProxyLogRepository Repo, SqliteConnectionFactory Factory, string Path)
-        BuildRepository()
+    private static (
+        SqliteProxyLogRepository Repo,
+        SqliteConnectionFactory Factory,
+        string Path
+    ) BuildRepository()
     {
         var path = Path.Combine(Path.GetTempPath(), $"reqlog-{Guid.NewGuid():N}.db");
         var options = new StorageOptions
@@ -39,7 +42,11 @@ public class ProxyLogRequestStoreTests
         return (repo, factory, path);
     }
 
-    private static ProxyLogRequestStart Start(string traceId, DateTime at, string path = "/api/orders") =>
+    private static ProxyLogRequestStart Start(
+        string traceId,
+        DateTime at,
+        string path = "/api/orders"
+    ) =>
         new()
         {
             StartedAt = at,
@@ -50,7 +57,11 @@ public class ProxyLogRequestStoreTests
             ClusterId = "cluster-a",
         };
 
-    private static ProxyLogMetaEntity Completion(string traceId, DateTime at, string path = "/api/orders") =>
+    private static ProxyLogMetaEntity Completion(
+        string traceId,
+        DateTime at,
+        string path = "/api/orders"
+    ) =>
         new()
         {
             Timestamp = at.ToString("O"),
@@ -105,7 +116,8 @@ public class ProxyLogRequestStoreTests
         }
         finally
         {
-            if (File.Exists(path)) File.Delete(path);
+            if (File.Exists(path))
+                File.Delete(path);
         }
     }
 
@@ -138,7 +150,8 @@ public class ProxyLogRequestStoreTests
         }
         finally
         {
-            if (File.Exists(path)) File.Delete(path);
+            if (File.Exists(path))
+                File.Delete(path);
         }
     }
 
@@ -182,7 +195,8 @@ public class ProxyLogRequestStoreTests
         }
         finally
         {
-            if (File.Exists(path)) File.Delete(path);
+            if (File.Exists(path))
+                File.Delete(path);
         }
     }
 
@@ -193,15 +207,15 @@ public class ProxyLogRequestStoreTests
         try
         {
             var now = DateTime.Now;
-            var metas = new[]
-            {
-                Completion("a", now),
-                Completion("b", now.AddMilliseconds(1)),
-            };
+            var metas = new[] { Completion("a", now), Completion("b", now.AddMilliseconds(1)) };
             metas[1].RouteId = "route-b";
             metas[1].ClusterId = "cluster-b";
             metas[1].StatusCode = 503;
-            await repo.WriteBatchAsync(metas, new ProxyLogBodyEntity?[] { null, null }, CancellationToken.None);
+            await repo.WriteBatchAsync(
+                metas,
+                new ProxyLogBodyEntity?[] { null, null },
+                CancellationToken.None
+            );
 
             var options = await repo.GetRequestFilterOptionsAsync(CancellationToken.None);
             Assert.Equal(new[] { "cluster-a", "cluster-b" }, options.ClusterIds);
@@ -210,7 +224,8 @@ public class ProxyLogRequestStoreTests
         }
         finally
         {
-            if (File.Exists(path)) File.Delete(path);
+            if (File.Exists(path))
+                File.Delete(path);
         }
     }
 
@@ -241,7 +256,8 @@ public class ProxyLogRequestStoreTests
         }
         finally
         {
-            if (File.Exists(path)) File.Delete(path);
+            if (File.Exists(path))
+                File.Delete(path);
         }
     }
 
@@ -258,8 +274,7 @@ public class ProxyLogRequestStoreTests
             {
                 await conn.OpenAsync();
                 await using var cmd = conn.CreateCommand();
-                cmd.CommandText =
-                    """
+                cmd.CommandText = """
                     INSERT INTO proxy_logs_meta
                         (Timestamp, EventType, Level, RouteId, ClusterId, Method, UpstreamPath,
                          StatusCode, ElapsedMs, TraceId, HasRequestBody, HasResponseBody, DownstreamUrl)
@@ -297,7 +312,8 @@ public class ProxyLogRequestStoreTests
         }
         finally
         {
-            if (File.Exists(path)) File.Delete(path);
+            if (File.Exists(path))
+                File.Delete(path);
         }
     }
 

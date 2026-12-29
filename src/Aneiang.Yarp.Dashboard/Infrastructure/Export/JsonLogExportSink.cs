@@ -20,7 +20,10 @@ public sealed class JsonLogExportSink : ILogExportSink
         CancellationToken ct
     )
     {
-        await using var writer = new Utf8JsonWriter(output, new JsonWriterOptions { Indented = false });
+        await using var writer = new Utf8JsonWriter(
+            output,
+            new JsonWriterOptions { Indented = false }
+        );
         writer.WriteStartArray();
 
         long count = 0;

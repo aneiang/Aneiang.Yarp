@@ -62,7 +62,10 @@ internal sealed class SqliteProxyLogAggregator
             FROM proxy_log_minute_stats
             WHERE Bucket >= @from {clusterFilter}
             """;
-        cmd.Parameters.AddWithValue("@from", fromTime.ToString(BucketFormat, CultureInfo.InvariantCulture));
+        cmd.Parameters.AddWithValue(
+            "@from",
+            fromTime.ToString(BucketFormat, CultureInfo.InvariantCulture)
+        );
         if (clusterId != null)
             cmd.Parameters.AddWithValue("@cluster", clusterId);
 
@@ -71,24 +74,28 @@ internal sealed class SqliteProxyLogAggregator
         while (await reader.ReadAsync(ct))
         {
             var histogramOrdinal = reader.GetOrdinal("Histogram");
-            rows.Add(new AggregateRow
-            {
-                Bucket = reader.GetString(0),
-                RouteId = reader.GetString(1),
-                ClusterId = reader.GetString(2),
-                Method = reader.GetString(3),
-                Path = reader.GetString(4),
-                TotalCount = reader.GetInt64(5),
-                ErrorCount = reader.GetInt64(6),
-                ServerErrorCount = reader.GetInt64(7),
-                GatewayErrorCount = reader.GetInt64(8),
-                SlowCount = reader.GetInt64(9),
-                LatencySum = reader.IsDBNull(10) ? 0 : reader.GetDouble(10),
-                LatencySampleCount = reader.IsDBNull(11) ? 0 : reader.GetInt64(11),
-                Histogram = ProxyLogHistogram.Deserialize(
-                    reader.IsDBNull(histogramOrdinal) ? null : reader.GetString(histogramOrdinal)
-                ),
-            });
+            rows.Add(
+                new AggregateRow
+                {
+                    Bucket = reader.GetString(0),
+                    RouteId = reader.GetString(1),
+                    ClusterId = reader.GetString(2),
+                    Method = reader.GetString(3),
+                    Path = reader.GetString(4),
+                    TotalCount = reader.GetInt64(5),
+                    ErrorCount = reader.GetInt64(6),
+                    ServerErrorCount = reader.GetInt64(7),
+                    GatewayErrorCount = reader.GetInt64(8),
+                    SlowCount = reader.GetInt64(9),
+                    LatencySum = reader.IsDBNull(10) ? 0 : reader.GetDouble(10),
+                    LatencySampleCount = reader.IsDBNull(11) ? 0 : reader.GetInt64(11),
+                    Histogram = ProxyLogHistogram.Deserialize(
+                        reader.IsDBNull(histogramOrdinal)
+                            ? null
+                            : reader.GetString(histogramOrdinal)
+                    ),
+                }
+            );
         }
         return rows;
     }
@@ -239,16 +246,18 @@ internal sealed class SqliteProxyLogAggregator
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
         {
-            result.Add(new ProxyLogTrafficBucket
-            {
-                TimeBucket = DateTime.Parse(
-                    reader.GetString(0),
-                    CultureInfo.InvariantCulture,
-                    DateTimeStyles.RoundtripKind
-                ),
-                RequestCount = reader.GetInt32(1),
-                ErrorCount = reader.IsDBNull(2) ? 0 : reader.GetInt32(2),
-            });
+            result.Add(
+                new ProxyLogTrafficBucket
+                {
+                    TimeBucket = DateTime.Parse(
+                        reader.GetString(0),
+                        CultureInfo.InvariantCulture,
+                        DateTimeStyles.RoundtripKind
+                    ),
+                    RequestCount = reader.GetInt32(1),
+                    ErrorCount = reader.IsDBNull(2) ? 0 : reader.GetInt32(2),
+                }
+            );
         }
         return result;
     }
@@ -278,10 +287,7 @@ internal sealed class SqliteProxyLogAggregator
             issue.TotalCount += (int)Math.Min(int.MaxValue, row.TotalCount);
             issue.ErrorCount += (int)Math.Min(int.MaxValue, row.ErrorCount);
         }
-        return issues.Values
-            .OrderByDescending(i => i.ErrorCount)
-            .Take(count)
-            .ToList();
+        return issues.Values.OrderByDescending(i => i.ErrorCount).Take(count).ToList();
     }
 
     private async Task<List<ProxyLogRouteIssue>> GetTopIssuesFromRawAsync(
@@ -311,12 +317,14 @@ internal sealed class SqliteProxyLogAggregator
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
         {
-            result.Add(new ProxyLogRouteIssue
-            {
-                RouteId = reader.IsDBNull(0) ? null : reader.GetString(0),
-                TotalCount = reader.GetInt32(1),
-                ErrorCount = reader.IsDBNull(2) ? 0 : reader.GetInt32(2),
-            });
+            result.Add(
+                new ProxyLogRouteIssue
+                {
+                    RouteId = reader.IsDBNull(0) ? null : reader.GetString(0),
+                    TotalCount = reader.GetInt32(1),
+                    ErrorCount = reader.IsDBNull(2) ? 0 : reader.GetInt32(2),
+                }
+            );
         }
         return result;
     }
@@ -361,11 +369,18 @@ internal sealed class SqliteProxyLogAggregator
         if (rows.Count == 0)
             return await GetEndpointStatsFromRawAsync(conn, startTime, clusterId, ct);
 
-        var groups = new Dictionary<
-            (string Method, string Path, string RouteId, string ClusterId),
-            (long Total, long Errors, long GatewayErrors, double LatencySum,
-             long LatencySamples, int[] Histogram)
-        >();
+        var groups =
+            new Dictionary<
+                (string Method, string Path, string RouteId, string ClusterId),
+                (
+                    long Total,
+                    long Errors,
+                    long GatewayErrors,
+                    double LatencySum,
+                    long LatencySamples,
+                    int[] Histogram
+                )
+            >();
 
         foreach (var row in rows)
         {
@@ -387,22 +402,23 @@ internal sealed class SqliteProxyLogAggregator
         var result = new List<ProxyLogEndpointStat>(groups.Count);
         foreach (var ((method, path, route, cluster), group) in groups)
         {
-            result.Add(new ProxyLogEndpointStat
-            {
-                Method = method,
-                UpstreamPath = path,
-                RouteId = route,
-                ClusterId = cluster,
-                TotalCount = (int)Math.Min(int.MaxValue, group.Total),
-                ErrorCount = (int)Math.Min(int.MaxValue, group.Errors),
-                GatewayErrorCount = (int)Math.Min(int.MaxValue, group.GatewayErrors),
-                AvgLatencyMs = group.LatencySamples > 0
-                    ? group.LatencySum / group.LatencySamples
-                    : 0,
-                P50LatencyMs = ProxyLogHistogram.Quantile(group.Histogram, 0.50),
-                P95LatencyMs = ProxyLogHistogram.Quantile(group.Histogram, 0.95),
-                P99LatencyMs = ProxyLogHistogram.Quantile(group.Histogram, 0.99),
-            });
+            result.Add(
+                new ProxyLogEndpointStat
+                {
+                    Method = method,
+                    UpstreamPath = path,
+                    RouteId = route,
+                    ClusterId = cluster,
+                    TotalCount = (int)Math.Min(int.MaxValue, group.Total),
+                    ErrorCount = (int)Math.Min(int.MaxValue, group.Errors),
+                    GatewayErrorCount = (int)Math.Min(int.MaxValue, group.GatewayErrors),
+                    AvgLatencyMs =
+                        group.LatencySamples > 0 ? group.LatencySum / group.LatencySamples : 0,
+                    P50LatencyMs = ProxyLogHistogram.Quantile(group.Histogram, 0.50),
+                    P95LatencyMs = ProxyLogHistogram.Quantile(group.Histogram, 0.95),
+                    P99LatencyMs = ProxyLogHistogram.Quantile(group.Histogram, 0.99),
+                }
+            );
         }
         return result.OrderByDescending(s => s.TotalCount).ToList();
     }
@@ -515,7 +531,8 @@ internal sealed class SqliteProxyLogAggregator
         var groups = new Dictionary<(string ClusterId, DateTime Bucket), ProxyLogStatusBucket>();
         foreach (var row in rows)
         {
-            var minute = (long)Math.Floor((ParseBucket(row.Bucket) - DateTime.UnixEpoch).TotalMinutes);
+            var minute = (long)
+                Math.Floor((ParseBucket(row.Bucket) - DateTime.UnixEpoch).TotalMinutes);
             var aligned = DateTime.UnixEpoch.AddMinutes(minute / buckets * buckets);
             var key = (row.ClusterId, aligned);
             if (!groups.TryGetValue(key, out var bucket))

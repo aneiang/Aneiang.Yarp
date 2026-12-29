@@ -17,17 +17,15 @@ public sealed class AutoMitigationService
     private readonly IAutoMitigationRepository _repository;
     private readonly IProxyLogRepository _logs;
 
-    public AutoMitigationService(
-        IAutoMitigationRepository repository,
-        IProxyLogRepository logs
-    )
+    public AutoMitigationService(IAutoMitigationRepository repository, IProxyLogRepository logs)
     {
         _repository = repository;
         _logs = logs;
     }
 
-    public Task<List<AutoMitigationPolicyEntity>> ListPoliciesAsync(CancellationToken ct = default) =>
-        _repository.ListPoliciesAsync(ct);
+    public Task<List<AutoMitigationPolicyEntity>> ListPoliciesAsync(
+        CancellationToken ct = default
+    ) => _repository.ListPoliciesAsync(ct);
 
     public Task<List<AutoMitigationActionEntity>> ListActionsAsync(
         string? policyId = null,
@@ -94,7 +92,8 @@ public sealed class AutoMitigationService
                 new ProxyLogRequestQuery
                 {
                     RouteId = policy.ScopeKind == MitigationScopeKind.Route ? policy.Scope : null,
-                    ClusterId = policy.ScopeKind == MitigationScopeKind.Cluster ? policy.Scope : null,
+                    ClusterId =
+                        policy.ScopeKind == MitigationScopeKind.Cluster ? policy.Scope : null,
                     StartTime = start,
                     EndTime = end,
                     Page = 1,
@@ -112,10 +111,11 @@ public sealed class AutoMitigationService
 
             var value = policy.Trigger switch
             {
-                MitigationTrigger.GatewayErrorRate =>
-                    completed.Count(r => !string.IsNullOrWhiteSpace(r.GatewayError)) / (double)total,
-                MitigationTrigger.ErrorRate =>
-                    completed.Count(r => r.StatusCode >= 500) / (double)total,
+                MitigationTrigger.GatewayErrorRate => completed.Count(r =>
+                    !string.IsNullOrWhiteSpace(r.GatewayError)
+                ) / (double)total,
+                MitigationTrigger.ErrorRate => completed.Count(r => r.StatusCode >= 500)
+                    / (double)total,
                 MitigationTrigger.LatencyP99 => Percentile(
                     completed.Select(r => r.ElapsedMs ?? 0).ToList(),
                     0.99
@@ -124,9 +124,9 @@ public sealed class AutoMitigationService
                 _ => 0,
             };
 
-            var failures = completed.Where(r =>
-                !string.IsNullOrWhiteSpace(r.GatewayError) || r.StatusCode >= 500
-            ).ToList();
+            var failures = completed
+                .Where(r => !string.IsNullOrWhiteSpace(r.GatewayError) || r.StatusCode >= 500)
+                .ToList();
             string? topDestination = null;
             var topShare = 0.0;
             if (failures.Count > 0)

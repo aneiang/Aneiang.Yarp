@@ -23,10 +23,18 @@ public sealed class AutoMitigationSupervisor : BackgroundService
     private readonly MetricAlertOptions _options;
     private readonly ILogger<AutoMitigationSupervisor> _logger;
 
-    private readonly ConcurrentDictionary<string, DateTimeOffset> _breachSince = new(StringComparer.Ordinal);
-    private readonly ConcurrentDictionary<string, DateTimeOffset> _lastExecuted = new(StringComparer.Ordinal);
-    private readonly ConcurrentDictionary<string, DateTimeOffset> _pendingVerification = new(StringComparer.Ordinal);
-    private readonly ConcurrentDictionary<string, DateTimeOffset> _drainedAt = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, DateTimeOffset> _breachSince = new(
+        StringComparer.Ordinal
+    );
+    private readonly ConcurrentDictionary<string, DateTimeOffset> _lastExecuted = new(
+        StringComparer.Ordinal
+    );
+    private readonly ConcurrentDictionary<string, DateTimeOffset> _pendingVerification = new(
+        StringComparer.Ordinal
+    );
+    private readonly ConcurrentDictionary<string, DateTimeOffset> _drainedAt = new(
+        StringComparer.Ordinal
+    );
 
     public AutoMitigationSupervisor(
         AutoMitigationService service,
@@ -84,10 +92,7 @@ public sealed class AutoMitigationSupervisor : BackgroundService
     }
 
     /// <summary>One evaluation pass over all enabled policies (also callable for dry-run tests).</summary>
-    public async Task EvaluateOnceAsync(
-        DateTimeOffset now,
-        CancellationToken ct = default
-    )
+    public async Task EvaluateOnceAsync(DateTimeOffset now, CancellationToken ct = default)
     {
         var policies = await _service.ListPoliciesAsync(ct);
         var routes = _config.GetRoutes();
@@ -170,23 +175,30 @@ public sealed class AutoMitigationSupervisor : BackgroundService
             if (!breaching || !_breachSince.TryGetValue(policy.Id, out var start))
                 continue;
 
-            var last = _lastExecuted.TryGetValue(policy.Id, out var prev)
-                ? prev
-                : entity.LastExecutedAt is null
-                    ? (DateTimeOffset?)null
-                    : DateTimeOffset.TryParse(entity.LastExecutedAt, out var parsed)
-                        ? parsed
-                        : null;
+            var last =
+                _lastExecuted.TryGetValue(policy.Id, out var prev) ? prev
+                : entity.LastExecutedAt is null ? (DateTimeOffset?)null
+                : DateTimeOffset.TryParse(entity.LastExecutedAt, out var parsed) ? parsed
+                : null;
 
             if (!AutoMitigationEvaluator.IsReadyToAct(policy, start, now, last))
                 continue;
 
-            var chosen = AutoMitigationEvaluator.PickDecision(policy, measurement, routes, clusters);
+            var chosen = AutoMitigationEvaluator.PickDecision(
+                policy,
+                measurement,
+                routes,
+                clusters
+            );
             var result = await _executor.ExecuteAsync(policy, chosen, ct);
             _lastExecuted[policy.Id] = now;
             _breachSince.TryRemove(policy.Id, out _);
 
-            if (result.Success && !result.DryRun && chosen.Action == MitigationActionKind.DrainDestination)
+            if (
+                result.Success
+                && !result.DryRun
+                && chosen.Action == MitigationActionKind.DrainDestination
+            )
                 _pendingVerification[policy.Id] = now.AddSeconds(VerificationDelaySeconds);
         }
     }

@@ -83,9 +83,7 @@ public sealed class AlertDigestSupervisor : BackgroundService
         var actions = await _mitigation.ListActionsAsync(null, 100, ct);
         var cutoff = DateTimeOffset.UtcNow.AddHours(-6);
         var recentActions = actions
-            .Where(a =>
-                DateTimeOffset.TryParse(a.ExecutedAt, out var t) && t >= cutoff
-            )
+            .Where(a => DateTimeOffset.TryParse(a.ExecutedAt, out var t) && t >= cutoff)
             .ToList();
 
         var lines = new List<string>
@@ -98,20 +96,25 @@ public sealed class AlertDigestSupervisor : BackgroundService
         {
             lines.Add(
                 "Top active: "
-                + string.Join(
-                    "; ",
-                    active
-                        .Take(5)
-                        .Select(i =>
-                            $"{i.ScopeKind}:{i.Scope ?? "global"} {i.RuleName}={i.LastValue:G4}"
-                        )
-                )
+                    + string.Join(
+                        "; ",
+                        active
+                            .Take(5)
+                            .Select(i =>
+                                $"{i.ScopeKind}:{i.Scope ?? "global"} {i.RuleName}={i.LastValue:G4}"
+                            )
+                    )
             );
         }
         lines.Add("Dashboard: /apigateway/overview | /apigateway/auto-mitigation");
 
         var message = string.Join("\n", lines);
-        _dispatcher.EnqueueAlert("AlertDigest", "global", message, active.Count > 0 ? "Warning" : "Info");
+        _dispatcher.EnqueueAlert(
+            "AlertDigest",
+            "global",
+            message,
+            active.Count > 0 ? "Warning" : "Info"
+        );
         return message;
     }
 }

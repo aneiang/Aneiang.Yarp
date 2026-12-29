@@ -65,12 +65,20 @@ public sealed class MitigationExecutor
                 },
                 ct
             );
-            return new AutoMitigationActionResult(false, policy.DryRun, decision.Reason, beforeVersion, beforeVersion, decision.Target);
+            return new AutoMitigationActionResult(
+                false,
+                policy.DryRun,
+                decision.Reason,
+                beforeVersion,
+                beforeVersion,
+                decision.Target
+            );
         }
 
         if (policy.DryRun)
         {
-            var dryMessage = $"[DRY-RUN] {decision.Reason} (metric={decision.Value:G4}, samples={decision.Samples})";
+            var dryMessage =
+                $"[DRY-RUN] {decision.Reason} (metric={decision.Value:G4}, samples={decision.Samples})";
             await RecordAsync(
                 new AutoMitigationActionEntity
                 {
@@ -89,7 +97,14 @@ public sealed class MitigationExecutor
                 ct
             );
             Notify(policy, decision, dryMessage);
-            return new AutoMitigationActionResult(true, true, dryMessage, beforeVersion, beforeVersion, decision.Target);
+            return new AutoMitigationActionResult(
+                true,
+                true,
+                dryMessage,
+                beforeVersion,
+                beforeVersion,
+                decision.Target
+            );
         }
 
         try
@@ -120,18 +135,21 @@ public sealed class MitigationExecutor
                     },
                     ct
                 );
-                return new AutoMitigationActionResult(false, false, reason, beforeVersion, beforeVersion, decision.Target);
+                return new AutoMitigationActionResult(
+                    false,
+                    false,
+                    reason,
+                    beforeVersion,
+                    beforeVersion,
+                    decision.Target
+                );
             }
 
-            await _config.ReplaceAllConfig(
-                routes,
-                clusters,
-                "auto-mitigation",
-                "auto-mitigation"
-            );
+            await _config.ReplaceAllConfig(routes, clusters, "auto-mitigation", "auto-mitigation");
             var afterVersion = _executionPlans.Current.SnapshotVersion;
 
-            var message = $"{decision.Reason} (metric={decision.Value:G4}, samples={decision.Samples})";
+            var message =
+                $"{decision.Reason} (metric={decision.Value:G4}, samples={decision.Samples})";
             await RecordAsync(
                 new AutoMitigationActionEntity
                 {
@@ -159,7 +177,14 @@ public sealed class MitigationExecutor
                 beforeVersion,
                 afterVersion
             );
-            return new AutoMitigationActionResult(true, false, message, beforeVersion, afterVersion, decision.Target);
+            return new AutoMitigationActionResult(
+                true,
+                false,
+                message,
+                beforeVersion,
+                afterVersion,
+                decision.Target
+            );
         }
         catch (Exception ex)
         {
@@ -182,7 +207,14 @@ public sealed class MitigationExecutor
                 },
                 ct
             );
-            return new AutoMitigationActionResult(false, false, msg, beforeVersion, beforeVersion, decision.Target);
+            return new AutoMitigationActionResult(
+                false,
+                false,
+                msg,
+                beforeVersion,
+                beforeVersion,
+                decision.Target
+            );
         }
     }
 
@@ -198,10 +230,20 @@ public sealed class MitigationExecutor
             a.Success
             && !a.DryRunMode()
             && a.Action == nameof(MitigationActionKind.DrainDestination)
-            && (target is null || string.Equals(a.Target, target, StringComparison.OrdinalIgnoreCase))
+            && (
+                target is null
+                || string.Equals(a.Target, target, StringComparison.OrdinalIgnoreCase)
+            )
         );
         if (drain?.Target is null)
-            return new AutoMitigationActionResult(false, policy.DryRun, "No drained destination to restore", null, null, null);
+            return new AutoMitigationActionResult(
+                false,
+                policy.DryRun,
+                "No drained destination to restore",
+                null,
+                null,
+                null
+            );
 
         var decision = new AutoMitigationDecision(
             policy.Id,
@@ -258,7 +300,11 @@ public sealed class MitigationExecutor
         }
     }
 
-    private void Notify(AutoMitigationPolicy policy, AutoMitigationDecision decision, string message)
+    private void Notify(
+        AutoMitigationPolicy policy,
+        AutoMitigationDecision decision,
+        string message
+    )
     {
         try
         {
@@ -288,9 +334,14 @@ public sealed class MitigationExecutor
         {
             var cluster = clusters[i];
             if (
-                decision.Action is MitigationActionKind.DrainDestination
-                    or MitigationActionKind.RestoreDestination
-                && string.Equals(cluster.ClusterId, decision.ClusterId, StringComparison.OrdinalIgnoreCase)
+                decision.Action
+                    is MitigationActionKind.DrainDestination
+                        or MitigationActionKind.RestoreDestination
+                && string.Equals(
+                    cluster.ClusterId,
+                    decision.ClusterId,
+                    StringComparison.OrdinalIgnoreCase
+                )
                 && cluster.Destinations is not null
                 && decision.Target is not null
                 && cluster.Destinations.TryGetValue(decision.Target, out var destination)
@@ -298,10 +349,17 @@ public sealed class MitigationExecutor
             {
                 var metadata = destination.Metadata is null
                     ? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-                    : new Dictionary<string, string>(destination.Metadata, StringComparer.OrdinalIgnoreCase);
-                metadata["weight"] = decision.Action == MitigationActionKind.DrainDestination ? "0" : "1";
+                    : new Dictionary<string, string>(
+                        destination.Metadata,
+                        StringComparer.OrdinalIgnoreCase
+                    );
+                metadata["weight"] =
+                    decision.Action == MitigationActionKind.DrainDestination ? "0" : "1";
                 var updated = destination with { Metadata = metadata };
-                var dests = new Dictionary<string, DestinationConfig>(cluster.Destinations, StringComparer.OrdinalIgnoreCase)
+                var dests = new Dictionary<string, DestinationConfig>(
+                    cluster.Destinations,
+                    StringComparer.OrdinalIgnoreCase
+                )
                 {
                     [decision.Target] = updated,
                 };
@@ -315,8 +373,11 @@ public sealed class MitigationExecutor
             for (var i = 0; i < routes.Count; i++)
             {
                 if (
-                    string.Equals(routes[i].RouteId, decision.Target, StringComparison.OrdinalIgnoreCase)
-                    && double.TryParse(decision.ActionValue, out var seconds)
+                    string.Equals(
+                        routes[i].RouteId,
+                        decision.Target,
+                        StringComparison.OrdinalIgnoreCase
+                    ) && double.TryParse(decision.ActionValue, out var seconds)
                 )
                 {
                     routes[i] = routes[i] with { Timeout = TimeSpan.FromSeconds(seconds) };

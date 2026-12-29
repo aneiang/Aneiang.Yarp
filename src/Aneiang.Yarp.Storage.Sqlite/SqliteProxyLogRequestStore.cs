@@ -45,8 +45,7 @@ internal sealed class SqliteProxyLogRequestStore
         await using var conn = _connections.CreateConnection();
         await conn.OpenAsync(ct);
         await using var cmd = conn.CreateCommand();
-        cmd.CommandText =
-            """
+        cmd.CommandText = """
             INSERT INTO proxy_logs_requests
                 (StartedAt, TraceId, Method, Path, RouteId, ClusterId, SearchText,
                  ConfigVersion, InstanceId, PluginChain)
@@ -110,8 +109,7 @@ internal sealed class SqliteProxyLogRequestStore
     {
         await using var updateCmd = conn.CreateCommand();
         updateCmd.Transaction = tx;
-        updateCmd.CommandText =
-            """
+        updateCmd.CommandText = """
             UPDATE proxy_logs_requests SET
                 Method = COALESCE(@m, Method),
                 Path = COALESCE(@p, Path),
@@ -130,8 +128,7 @@ internal sealed class SqliteProxyLogRequestStore
 
         await using var insertCmd = conn.CreateCommand();
         insertCmd.Transaction = tx;
-        insertCmd.CommandText =
-            """
+        insertCmd.CommandText = """
             INSERT OR IGNORE INTO proxy_logs_requests
                 (StartedAt, TraceId, Method, Path, RouteId, ClusterId,
                  StatusCode, ElapsedMs, GatewayError, Destination,
@@ -178,7 +175,10 @@ internal sealed class SqliteProxyLogRequestStore
             updateCmd.Parameters.AddWithValue("@isreq", isRequestMeta ? 1 : 0);
             updateCmd.Parameters.AddWithValue("@mid", metaIds[i]);
             updateCmd.Parameters.AddWithValue("@reqmid", isRequestMeta ? metaIds[i] : DBNull.Value);
-            updateCmd.Parameters.AddWithValue("@respmid", isRequestMeta ? DBNull.Value : metaIds[i]);
+            updateCmd.Parameters.AddWithValue(
+                "@respmid",
+                isRequestMeta ? DBNull.Value : metaIds[i]
+            );
             updateCmd.Parameters.AddWithValue("@search", search);
             updateCmd.Parameters.AddWithValue("@st", meta.Timestamp ?? "");
             updateCmd.Parameters.AddWithValue("@tid", meta.TraceId);
@@ -201,7 +201,10 @@ internal sealed class SqliteProxyLogRequestStore
             insertCmd.Parameters.AddWithValue("@ge", (object?)meta.GatewayError ?? DBNull.Value);
             insertCmd.Parameters.AddWithValue("@dest", (object?)destination ?? DBNull.Value);
             insertCmd.Parameters.AddWithValue("@reqmid", isRequestMeta ? metaIds[i] : DBNull.Value);
-            insertCmd.Parameters.AddWithValue("@respmid", isRequestMeta ? DBNull.Value : metaIds[i]);
+            insertCmd.Parameters.AddWithValue(
+                "@respmid",
+                isRequestMeta ? DBNull.Value : metaIds[i]
+            );
             insertCmd.Parameters.AddWithValue("@search", search);
             await insertCmd.ExecuteNonQueryAsync(ct);
         }
@@ -308,10 +311,7 @@ internal sealed class SqliteProxyLogRequestStore
             }
             else
             {
-                var escaped = keyword
-                    .Replace("\\", "\\\\")
-                    .Replace("%", "\\%")
-                    .Replace("_", "\\_");
+                var escaped = keyword.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
                 where.Append(" AND r.SearchText LIKE @kwlike ESCAPE '\\'");
                 parameters.Add(("@kwlike", $"%{escaped}%"));
             }
@@ -323,8 +323,7 @@ internal sealed class SqliteProxyLogRequestStore
         var total = await GetCachedCountAsync(conn, query, where.ToString(), parameters, ct);
 
         await using var cmd = conn.CreateCommand();
-        cmd.CommandText =
-            $"""
+        cmd.CommandText = $"""
             SELECT r.Id, r.StartedAt, r.TraceId, r.Method, r.Path, r.RouteId, r.ClusterId,
                    r.StatusCode, r.ElapsedMs, r.GatewayError, r.Destination,
                    r.RequestMetaId, r.ResponseMetaId, r.SearchText,
@@ -373,9 +372,11 @@ internal sealed class SqliteProxyLogRequestStore
             query.DefaultWindowHours
         );
         var nowTicks = DateTime.UtcNow.Ticks;
-        if (!query.BypassCountCache
+        if (
+            !query.BypassCountCache
             && _countCache.TryGetValue(key, out var cached)
-            && cached.ExpiresAtTicks > nowTicks)
+            && cached.ExpiresAtTicks > nowTicks
+        )
             return cached.Count;
 
         await using var cmd = conn.CreateCommand();
@@ -423,22 +424,16 @@ internal sealed class SqliteProxyLogRequestStore
         };
     }
 
-    public async Task CleanupAsync(
-        SqliteConnection conn,
-        int retentionDays,
-        CancellationToken ct
-    )
+    public async Task CleanupAsync(SqliteConnection conn, int retentionDays, CancellationToken ct)
     {
-        var cutoff = DateTime.Now
-            .AddDays(-Math.Max(1, retentionDays))
-            .ToString("O");
+        var cutoff = DateTime.Now.AddDays(-Math.Max(1, retentionDays)).ToString("O");
         while (true)
         {
             await using var cmd = conn.CreateCommand();
             cmd.CommandTimeout = 30;
             cmd.CommandText =
-                "DELETE FROM proxy_logs_requests WHERE Id IN (" +
-                "SELECT Id FROM proxy_logs_requests WHERE StartedAt < @cutoff LIMIT 1000)";
+                "DELETE FROM proxy_logs_requests WHERE Id IN ("
+                + "SELECT Id FROM proxy_logs_requests WHERE StartedAt < @cutoff LIMIT 1000)";
             cmd.Parameters.AddWithValue("@cutoff", cutoff);
             var deleted = await cmd.ExecuteNonQueryAsync(ct);
             if (deleted < 1000)

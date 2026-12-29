@@ -39,9 +39,17 @@ internal sealed class SqliteProxyLogExportReader
         var maxRows = Math.Clamp(query.MaxRows, 1, 100_000);
         var queryHelper = QueryHelper;
         var where = queryHelper.BuildWhereClause(
-            query.RouteId, query.ClusterId, query.Level, query.StatusCodeMin,
-            query.StatusCodeMax, query.StartTime, query.EndTime, query.Keyword,
-            query.EventType, query.UpstreamPath, query.TraceId
+            query.RouteId,
+            query.ClusterId,
+            query.Level,
+            query.StatusCodeMin,
+            query.StatusCodeMax,
+            query.StartTime,
+            query.EndTime,
+            query.Keyword,
+            query.EventType,
+            query.UpstreamPath,
+            query.TraceId
         );
 
         await using var conn = _connections.CreateConnection();
@@ -74,9 +82,18 @@ internal sealed class SqliteProxyLogExportReader
             cmd.Parameters.AddWithValue("@lastId", lastId);
             cmd.Parameters.AddWithValue("@lim", Math.Min(BatchSize, maxRows - emitted));
             queryHelper.AddParams(
-                cmd, query.RouteId, query.ClusterId, query.Level, query.StatusCodeMin,
-                query.StatusCodeMax, query.StartTime, query.EndTime, query.Keyword,
-                query.EventType, query.UpstreamPath, query.TraceId
+                cmd,
+                query.RouteId,
+                query.ClusterId,
+                query.Level,
+                query.StatusCodeMin,
+                query.StatusCodeMax,
+                query.StartTime,
+                query.EndTime,
+                query.Keyword,
+                query.EventType,
+                query.UpstreamPath,
+                query.TraceId
             );
 
             var rows = new List<(ProxyLogMetaEntity Meta, ProxyLogBodyEntity? Body)>();
@@ -84,10 +101,7 @@ internal sealed class SqliteProxyLogExportReader
             {
                 while (await reader.ReadAsync(ct))
                 {
-                    rows.Add((
-                        MapMeta(reader),
-                        query.IncludeBody ? MapBody(reader) : null
-                    ));
+                    rows.Add((MapMeta(reader), query.IncludeBody ? MapBody(reader) : null));
                 }
             }
             if (rows.Count == 0)

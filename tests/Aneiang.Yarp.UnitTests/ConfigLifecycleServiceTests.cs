@@ -14,10 +14,13 @@ namespace Aneiang.Yarp.UnitTests;
 /// </summary>
 public class ConfigLifecycleServiceTests
 {
-    private static (ConfigLifecycleService Svc, DynamicConfigState State, FakePersister Persister, FakePublisher Publisher, FakeEnvironments Envs) Build(
-        string runtime = "prod",
-        string current = "prod"
-    )
+    private static (
+        ConfigLifecycleService Svc,
+        DynamicConfigState State,
+        FakePersister Persister,
+        FakePublisher Publisher,
+        FakeEnvironments Envs
+    ) Build(string runtime = "prod", string current = "prod")
     {
         var state = new DynamicConfigState();
         state.EnsureInitialized();
@@ -43,7 +46,10 @@ public class ConfigLifecycleServiceTests
         var (svc, state, persister, publisher, _) = Build();
         persister.LoadResult = new GatewayDynamicConfig
         {
-            Routes = new() { new DynamicRouteConfig { Config = new RouteConfig { RouteId = "r1" } } },
+            Routes = new()
+            {
+                new DynamicRouteConfig { Config = new RouteConfig { RouteId = "r1" } },
+            },
         };
 
         await svc.LoadOnStartupAsync();
@@ -68,7 +74,10 @@ public class ConfigLifecycleServiceTests
     public async Task LoadOnStartup_MergesStaticRoutes_AndMarksThemAsConfigSource()
     {
         var (svc, state, _, _, _) = Build();
-        state.StaticRoutes = new[] { new RouteConfig { RouteId = "static-r", ClusterId = "c1" } };
+        state.StaticRoutes = new[]
+        {
+            new RouteConfig { RouteId = "static-r", ClusterId = "c1" },
+        };
         state.StaticClusters = new[] { new ClusterConfig { ClusterId = "c1" } };
 
         await svc.LoadOnStartupAsync();
@@ -88,8 +97,16 @@ public class ConfigLifecycleServiceTests
         {
             Routes = new()
             {
-                new DynamicRouteConfig { Config = new RouteConfig { RouteId = "stale" }, Source = "config" },
-                new DynamicRouteConfig { Config = new RouteConfig { RouteId = "dynamic" }, Source = "dynamic" },
+                new DynamicRouteConfig
+                {
+                    Config = new RouteConfig { RouteId = "stale" },
+                    Source = "config",
+                },
+                new DynamicRouteConfig
+                {
+                    Config = new RouteConfig { RouteId = "dynamic" },
+                    Source = "dynamic",
+                },
             },
         };
         state.StaticRoutes = Array.Empty<RouteConfig>();
@@ -135,7 +152,10 @@ public class ConfigLifecycleServiceTests
         var (svc, state, persister, _, _) = Build(runtime: "prod", current: "prod");
         persister.LoadResult = new GatewayDynamicConfig
         {
-            Routes = new() { new DynamicRouteConfig { Config = new RouteConfig { RouteId = "from-staging" } } },
+            Routes = new()
+            {
+                new DynamicRouteConfig { Config = new RouteConfig { RouteId = "from-staging" } },
+            },
         };
 
         await svc.SwitchEnvironmentAsync("staging");
@@ -150,8 +170,8 @@ public class ConfigLifecycleServiceTests
         var (svc, _, persister, _, envs) = Build(runtime: "prod", current: "prod");
         persister.ThrowOnLoad = true;
 
-        await Assert.ThrowsAsync<InvalidOperationException>(
-            () => svc.SwitchEnvironmentAsync("staging")
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            svc.SwitchEnvironmentAsync("staging")
         );
         Assert.Equal("prod", envs.CurrentEnvironment);
     }
@@ -161,8 +181,8 @@ public class ConfigLifecycleServiceTests
     {
         var (svc, _, _, _, envs) = Build(runtime: "prod", current: "prod");
 
-        await Assert.ThrowsAsync<ArgumentException>(
-            () => svc.SwitchEnvironmentAsync("does-not-exist")
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            svc.SwitchEnvironmentAsync("does-not-exist")
         );
         Assert.Equal("prod", envs.CurrentEnvironment);
     }
@@ -182,7 +202,11 @@ public class ConfigLifecycleServiceTests
             return Task.FromResult(LoadResult);
         }
 
-        public Task SaveAsync(GatewayDynamicConfig config, string operationName, string? targetName = null)
+        public Task SaveAsync(
+            GatewayDynamicConfig config,
+            string operationName,
+            string? targetName = null
+        )
         {
             SaveCount++;
             return Task.CompletedTask;
@@ -193,11 +217,13 @@ public class ConfigLifecycleServiceTests
     {
         public int PublishCount { get; private set; }
         public long LastVersion { get; private set; }
+
         public void Publish(GatewayDynamicConfig config, long version)
         {
             PublishCount++;
             LastVersion = version;
         }
+
         public ClusterConfig SanitizeCluster(ClusterConfig cluster) => cluster;
     }
 
@@ -218,12 +244,23 @@ public class ConfigLifecycleServiceTests
         public string CurrentEnvironment { get; private set; }
         public IReadOnlyList<StorageEnvironmentInfo> Environments { get; }
         public bool IsEditingRuntime =>
-            string.Equals(CurrentEnvironment, RuntimeEnvironment, StringComparison.OrdinalIgnoreCase);
+            string.Equals(
+                CurrentEnvironment,
+                RuntimeEnvironment,
+                StringComparison.OrdinalIgnoreCase
+            );
 
         public void SwitchTo(string environment)
         {
-            if (!Environments.Any(e => string.Equals(e.Name, environment, StringComparison.OrdinalIgnoreCase)))
-                throw new ArgumentException($"Unknown environment: {environment}", nameof(environment));
+            if (
+                !Environments.Any(e =>
+                    string.Equals(e.Name, environment, StringComparison.OrdinalIgnoreCase)
+                )
+            )
+                throw new ArgumentException(
+                    $"Unknown environment: {environment}",
+                    nameof(environment)
+                );
             CurrentEnvironment = environment;
         }
     }

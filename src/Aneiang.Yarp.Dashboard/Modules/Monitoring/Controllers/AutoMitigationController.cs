@@ -58,7 +58,10 @@ public sealed class AutoMitigationController : ControllerBase
             return BadRequest(new { code = 400, message = string.Join("; ", errors) });
 
         var saved = await _service.SavePolicyAsync(
-            policy with { Id = string.Empty },
+            policy with
+            {
+                Id = string.Empty,
+            },
             User?.Identity?.Name ?? "dashboard-user",
             ct
         );
@@ -82,7 +85,14 @@ public sealed class AutoMitigationController : ControllerBase
         if (existing is null)
             return NotFound(new { code = 404, message = "Policy not found" });
 
-        var saved = await _service.SavePolicyAsync(policy with { Id = existing.Id }, createdBy: existing.CreatedBy, ct);
+        var saved = await _service.SavePolicyAsync(
+            policy with
+            {
+                Id = existing.Id,
+            },
+            createdBy: existing.CreatedBy,
+            ct
+        );
         return Ok(new { code = 200, data = saved });
     }
 
@@ -143,7 +153,18 @@ public sealed class AutoMitigationController : ControllerBase
             _config.GetClusters()
         );
         var result = await _executor.ExecuteAsync(policy, decision, ct);
-        return Ok(new { code = 200, data = new { measurement, decision, result } });
+        return Ok(
+            new
+            {
+                code = 200,
+                data = new
+                {
+                    measurement,
+                    decision,
+                    result,
+                },
+            }
+        );
     }
 
     /// <summary>Restore the most recently drained destination for this policy.</summary>
@@ -157,6 +178,13 @@ public sealed class AutoMitigationController : ControllerBase
             return NotFound(new { code = 404, message = "Policy not found" });
 
         var result = await _executor.RestoreAsync(AutoMitigationService.ToModel(entity), null, ct);
-        return Ok(new { code = 200, data = result, message = result.Message });
+        return Ok(
+            new
+            {
+                code = 200,
+                data = result,
+                message = result.Message,
+            }
+        );
     }
 }

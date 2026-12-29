@@ -543,7 +543,15 @@ public sealed class PluginBindingsController : ControllerBase
         if (!TryParseScope(request.Scope, out var scope))
             return BadRequest(new { code = 400, message = "Scope must be Route or Cluster." });
 
-        var specs = new List<(string PluginId, string ConfigJson, bool Enabled, int SchemaVersion, int Order, string Version)>();
+        var specs =
+            new List<(
+                string PluginId,
+                string ConfigJson,
+                bool Enabled,
+                int SchemaVersion,
+                int Order,
+                string Version
+            )>();
         var seenPlugins = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var item in request.Bindings)
         {
@@ -559,7 +567,11 @@ public sealed class PluginBindingsController : ControllerBase
 
             if (!seenPlugins.Add(pluginId))
                 return BadRequest(
-                    new { code = 400, message = $"Plugin '{pluginId}' appears more than once in bindings." }
+                    new
+                    {
+                        code = 400,
+                        message = $"Plugin '{pluginId}' appears more than once in bindings.",
+                    }
                 );
 
             if (item.Enabled && !_pluginManager.IsPluginEnabled(pluginId))
@@ -612,7 +624,14 @@ public sealed class PluginBindingsController : ControllerBase
                 );
 
             specs.Add(
-                (pluginId, normalizedJson, item.Enabled, item.SchemaVersion, item.Order, manifest.Version)
+                (
+                    pluginId,
+                    normalizedJson,
+                    item.Enabled,
+                    item.SchemaVersion,
+                    item.Order,
+                    manifest.Version
+                )
             );
         }
 
@@ -630,7 +649,9 @@ public sealed class PluginBindingsController : ControllerBase
                 var scopeId = (rawScopeId ?? string.Empty).Trim();
                 if (string.IsNullOrWhiteSpace(scopeId))
                 {
-                    items.Add(new BatchItemResult(scopeId, false, $"{scope} target UID is required."));
+                    items.Add(
+                        new BatchItemResult(scopeId, false, $"{scope} target UID is required.")
+                    );
                     continue;
                 }
 

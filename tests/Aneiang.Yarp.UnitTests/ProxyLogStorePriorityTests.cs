@@ -9,7 +9,11 @@ namespace Aneiang.Yarp.UnitTests;
 /// </summary>
 public class ProxyLogStorePriorityTests
 {
-    private static LogEntry Entry(string level, double elapsedMs = 5, LogEventType eventType = LogEventType.ProxyResponse) =>
+    private static LogEntry Entry(
+        string level,
+        double elapsedMs = 5,
+        LogEventType eventType = LogEventType.ProxyResponse
+    ) =>
         new()
         {
             Timestamp = DateTime.UtcNow,

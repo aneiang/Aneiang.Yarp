@@ -67,10 +67,18 @@ public class AutoMitigationTests
     public void IsBreaching_RequiresSamplesAndFullWindow()
     {
         var policy = Policy();
-        Assert.False(AutoMitigationEvaluator.IsBreaching(policy, new MitigationMeasurement(0.5, 5, 60)));
-        Assert.False(AutoMitigationEvaluator.IsBreaching(policy, new MitigationMeasurement(0.5, 30, 10)));
-        Assert.False(AutoMitigationEvaluator.IsBreaching(policy, new MitigationMeasurement(0.05, 30, 60)));
-        Assert.True(AutoMitigationEvaluator.IsBreaching(policy, new MitigationMeasurement(0.2, 30, 60)));
+        Assert.False(
+            AutoMitigationEvaluator.IsBreaching(policy, new MitigationMeasurement(0.5, 5, 60))
+        );
+        Assert.False(
+            AutoMitigationEvaluator.IsBreaching(policy, new MitigationMeasurement(0.5, 30, 10))
+        );
+        Assert.False(
+            AutoMitigationEvaluator.IsBreaching(policy, new MitigationMeasurement(0.05, 30, 60))
+        );
+        Assert.True(
+            AutoMitigationEvaluator.IsBreaching(policy, new MitigationMeasurement(0.2, 30, 60))
+        );
     }
 
     [Fact]
@@ -108,7 +116,11 @@ public class AutoMitigationTests
             ClusterId = "c1",
             Destinations = new Dictionary<string, DestinationConfig>
             {
-                ["a"] = new() { Address = "http://a", Metadata = new Dictionary<string, string> { ["weight"] = "0" } },
+                ["a"] = new()
+                {
+                    Address = "http://a",
+                    Metadata = new Dictionary<string, string> { ["weight"] = "0" },
+                },
                 ["b"] = new() { Address = "http://b" },
                 ["c"] = new() { Address = "http://c" },
             },
@@ -120,7 +132,11 @@ public class AutoMitigationTests
     public void PickDecision_ConcentratedFailure_DrainsFailingDestination()
     {
         var policy = Policy();
-        var cluster = Cluster(("a", "http://10.0.0.1:8080"), ("b", "http://10.0.0.2:8080"), ("c", "http://10.0.0.3:8080"));
+        var cluster = Cluster(
+            ("a", "http://10.0.0.1:8080"),
+            ("b", "http://10.0.0.2:8080"),
+            ("c", "http://10.0.0.3:8080")
+        );
         var measurement = new MitigationMeasurement(
             0.4,
             100,
@@ -129,7 +145,12 @@ public class AutoMitigationTests
             TopDestinationShare: 0.9
         );
 
-        var decision = AutoMitigationEvaluator.PickDecision(policy, measurement, [Route()], [cluster]);
+        var decision = AutoMitigationEvaluator.PickDecision(
+            policy,
+            measurement,
+            [Route()],
+            [cluster]
+        );
 
         Assert.True(decision.CanExecute);
         Assert.Equal(MitigationActionKind.DrainDestination, decision.Action);
@@ -144,7 +165,12 @@ public class AutoMitigationTests
         var cluster = Cluster(("a", "http://a"), ("b", "http://b"), ("c", "http://c"));
         var measurement = new MitigationMeasurement(0.4, 100, 60, "http://a", 0.2);
 
-        var decision = AutoMitigationEvaluator.PickDecision(policy, measurement, [Route()], [cluster]);
+        var decision = AutoMitigationEvaluator.PickDecision(
+            policy,
+            measurement,
+            [Route()],
+            [cluster]
+        );
 
         Assert.False(decision.CanExecute);
         Assert.Contains("dispersed", decision.Reason, StringComparison.OrdinalIgnoreCase);
@@ -161,20 +187,33 @@ public class AutoMitigationTests
             MitigationScopeKind.Route,
             "r1"
         );
-        var decision = AutoMitigationEvaluator.PickDecision(timeoutPolicy, measurement, [Route()], [cluster]);
+        var decision = AutoMitigationEvaluator.PickDecision(
+            timeoutPolicy,
+            measurement,
+            [Route()],
+            [cluster]
+        );
         Assert.True(decision.CanExecute);
         Assert.Equal("r1", decision.Target);
         Assert.Equal("30", decision.ActionValue);
 
         var rateLimit = Policy(action: MitigationActionKind.ApplyRateLimit);
-        var refused = AutoMitigationEvaluator.PickDecision(rateLimit, measurement, [Route()], [cluster]);
+        var refused = AutoMitigationEvaluator.PickDecision(
+            rateLimit,
+            measurement,
+            [Route()],
+            [cluster]
+        );
         Assert.False(refused.CanExecute);
     }
 
     [Fact]
     public async Task Migration023_PoliciesAndActions_RoundTrip()
     {
-        var path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"am-{Guid.NewGuid():N}.db");
+        var path = System.IO.Path.Combine(
+            System.IO.Path.GetTempPath(),
+            $"am-{Guid.NewGuid():N}.db"
+        );
         try
         {
             var services = new ServiceCollection();

@@ -3,6 +3,14 @@
 ###############################################################################
 * text=auto
 
+# CSharpier enforces endOfLine: lf. Pin these source/config formats to LF in both
+# the repository and the working tree so Windows checkouts (core.autocrlf=true)
+# do not produce line-ending-only formatting diffs.
+*.cs text eol=lf
+*.csproj text eol=lf
+*.props text eol=lf
+*.targets text eol=lf
+
 ###############################################################################
 # Set default behavior for command prompt diff.
 #

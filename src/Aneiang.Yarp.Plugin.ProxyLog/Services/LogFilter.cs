@@ -119,7 +119,10 @@ public sealed class LogFilter : ILogFilter
 
         // Sampling: reuse the decision cached at request start so the body-capture work
         // done (or skipped) there agrees with the final record decision.
-        if (context.Items.TryGetValue(ProxyLogSampleKeys.Sampled, out var cached) && cached is bool sampled)
+        if (
+            context.Items.TryGetValue(ProxyLogSampleKeys.Sampled, out var cached)
+            && cached is bool sampled
+        )
             return sampled;
 
         return _sampler.ShouldSample();

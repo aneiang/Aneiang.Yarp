@@ -40,7 +40,10 @@ internal sealed class ProxyLogRequestBackfillService : BackgroundService
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Proxy log request-table backfill failed; will retry on next start");
+            _logger.LogWarning(
+                ex,
+                "Proxy log request-table backfill failed; will retry on next start"
+            );
         }
     }
 
@@ -84,8 +87,7 @@ internal sealed class ProxyLogRequestBackfillService : BackgroundService
                 await using (var progressCmd = conn.CreateCommand())
                 {
                     progressCmd.Transaction = tx;
-                    progressCmd.CommandText =
-                        """
+                    progressCmd.CommandText = """
                         INSERT INTO proxy_logs_request_backfill (Id, LastMetaId, Completed, UpdatedAt)
                         VALUES (1, @last, @done, @at)
                         ON CONFLICT(Id) DO UPDATE SET
@@ -124,7 +126,8 @@ internal sealed class ProxyLogRequestBackfillService : BackgroundService
     {
         await using var cmd = conn.CreateCommand();
         cmd.CommandTimeout = 30;
-        cmd.CommandText = "SELECT LastMetaId, Completed FROM proxy_logs_request_backfill WHERE Id = 1";
+        cmd.CommandText =
+            "SELECT LastMetaId, Completed FROM proxy_logs_request_backfill WHERE Id = 1";
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         if (await reader.ReadAsync(ct))
             return (reader.GetInt64(0), reader.GetInt32(1) != 0);
@@ -140,8 +143,7 @@ internal sealed class ProxyLogRequestBackfillService : BackgroundService
     {
         await using var cmd = conn.CreateCommand();
         cmd.CommandTimeout = 30;
-        cmd.CommandText =
-            """
+        cmd.CommandText = """
             INSERT INTO proxy_logs_request_backfill (Id, LastMetaId, Completed, UpdatedAt)
             VALUES (1, @last, @done, @at)
             ON CONFLICT(Id) DO UPDATE SET
@@ -178,10 +180,7 @@ internal sealed class ProxyLogRequestBackfillService : BackgroundService
         return list;
     }
 
-    private static ProxyLogMetaEntity MapMeta(
-        SqliteDataReader r,
-        HashSet<string> columns
-    )
+    private static ProxyLogMetaEntity MapMeta(SqliteDataReader r, HashSet<string> columns)
     {
         string? Str(string name)
         {

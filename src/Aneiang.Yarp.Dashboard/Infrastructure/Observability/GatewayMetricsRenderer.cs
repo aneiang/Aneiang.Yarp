@@ -48,23 +48,34 @@ public sealed class GatewayMetricsRenderer
         // Optional: only present when the proxy-log plugin is loaded. A gateway that
         // forwards without logging must still render a clean exposition.
         var persistence =
-            _services.GetService(typeof(IProxyLogPersistenceService)) as IProxyLogPersistenceService;
+            _services.GetService(typeof(IProxyLogPersistenceService))
+            as IProxyLogPersistenceService;
         var store = _services.GetService(typeof(IProxyLogStore)) as IProxyLogStore;
         if (persistence is null && store is null)
             return;
 
-        sb.AppendLine("# HELP gateway_log_entries_written_total Log entries persisted to SQLite since startup.");
+        sb.AppendLine(
+            "# HELP gateway_log_entries_written_total Log entries persisted to SQLite since startup."
+        );
         sb.AppendLine("# TYPE gateway_log_entries_written_total counter");
-        sb.Append("gateway_log_entries_written_total ").Append(persistence?.WrittenCount ?? 0).AppendLine();
+        sb.Append("gateway_log_entries_written_total ")
+            .Append(persistence?.WrittenCount ?? 0)
+            .AppendLine();
 
-        sb.AppendLine("# HELP gateway_log_entries_dropped_total Log entries dropped when the persistence channel was full.");
+        sb.AppendLine(
+            "# HELP gateway_log_entries_dropped_total Log entries dropped when the persistence channel was full."
+        );
         sb.AppendLine("# TYPE gateway_log_entries_dropped_total counter");
-        sb.Append("gateway_log_entries_dropped_total ").Append(persistence?.DroppedCount ?? 0).AppendLine();
+        sb.Append("gateway_log_entries_dropped_total ")
+            .Append(persistence?.DroppedCount ?? 0)
+            .AppendLine();
 
         if (store is null)
             return;
 
-        sb.AppendLine("# HELP gateway_log_buffer_bytes Estimated memory held by buffered and queued log entries.");
+        sb.AppendLine(
+            "# HELP gateway_log_buffer_bytes Estimated memory held by buffered and queued log entries."
+        );
         sb.AppendLine("# TYPE gateway_log_buffer_bytes gauge");
         sb.Append("gateway_log_buffer_bytes ").Append(store.GetEstimatedMemoryBytes()).AppendLine();
     }
